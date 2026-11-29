@@ -1243,6 +1243,11 @@ namespace UnityEngine.Rendering.Universal
         {
             material.SetFloat(ShaderConstants._Chroma_Params, m_ChromaticAberration.intensity.value * 0.05f);
 
+            if (m_UseHDRPEffects)
+                HDRPUberCommon.SetupChromaticAberration(material, m_ChromaticAberration);
+            else
+                HDRPUberCommon.ResetChromaticAberration(material);
+
             if (m_ChromaticAberration.IsActive())
                 material.EnableKeyword(ShaderKeywordStrings.ChromaticAberration);
         }
@@ -1282,6 +1287,12 @@ namespace UnityEngine.Rendering.Universal
 
             material.SetVector(ShaderConstants._Vignette_Params1, v1);
             material.SetVector(ShaderConstants._Vignette_Params2, v2);
+
+            bool useHDRPVignette = m_UseHDRPEffects && (xrPass == null || !xrPass.enabled);
+            if (useHDRPVignette)
+                HDRPUberCommon.SetupVignette(material, m_Vignette);
+            else
+                HDRPUberCommon.ResetVignette(material);
         }
 
 #endregion

@@ -1,6 +1,6 @@
 # 26-PP-Improve（修订）：把 HDRP 效果迁移进 URP 后处理，不引入 HDRP 兼容层
 
-**状态：** P0b 已实现并完成 D3D11 编辑器 + Player/RenderDoc 验证（2026-11-29）；父版 1e-6 与 D3D12/Vulkan 门禁未取。本文不是签收。
+**状态：** P0b 与 P1 已实现并完成 D3D11 编辑器 + Player/RenderDoc 验证（2026-11-29）；父版 1e-6、HDR/UI、D3D12/Vulkan 门禁未取。本文不是签收。
 **基线：** `cba2517`（P0a 着色器切片）；计划/基线提交 `47f7c82`、`448a7f3`、`9e81686`。
 **范围变更：** 放弃“整套替换 HDRP PostProcessing 栈 + HDRP 兼容层”的方案。**不移植** HDRP Exposure、HDRP Volume 组件、`HDCamera`/`FrameSettings`/`HDShaderIDs`/`HDUtils`、RenderGraph shim、3D LUT、TAAU 以及依赖 HDRP 相机/质量参数的选项。**主要迁移** Bloom、UberPost、DoF、TAA 等效果算法，宿主仍是 URP 的 `PostProcessPass`，曝光/颜色分级/Final/UI/HDR 输出继续使用 URP 语义。
 
@@ -128,6 +128,14 @@ Assets/Tests/PostProcessing/  // 独立夹具/Profile/Renderer/PlayMode
 
 完成判据：
 - 每项 Uber 功能 on/off A/B；URP LUT/tonemap 不变；HDR 输出/UI 不变；variant 数记录。
+
+**实施记录（2026-11-29）：**
+- URP Volume 增加 HDRP 参数：`ChromaticAberration.spectralLut/maxSamples`、`Vignette.mode/mask/opacity/roundness`（`VignetteMode` 枚举 + `VignetteModeParameter`）。旧 Profile 缺省仍为 procedural。
+- 新增 `Runtime/PostProcessing/HDRP/HDRPUberCommon.cs`：内置 3x1 spectral LUT（无外部 LUT 时）、HDRP CA/vignette 参数打包与纹理绑定。
+- `UberPost.shader`：在 `useHDRPEffects` 下用运行时 `_Chroma_HDRP`/`_Vignette_HDRP` 分支启用 HDRP spectral CA（最多 24 采样）和 HDRP vignette（procedural roundness + masked mask/opacity）；URP 路径保留固定 3 样本 CA 与 URP `ApplyVignette`。
+- Lens distortion 在 URP 与 HDRP 的 C# 打包和 `DistortUV` 已一致，无需改动；LUT、tonemap、`postExposure`、grain/dither 保持 URP；bloom dirt 保持 URP 语义（`dirtIntensity` 不乘 bloom intensity）。
+- 已取证据：`validation/p1/Player/`。三帧 D3D11 抓帧（URP / HDRP procedural / HDRP masked）；HDRP Uber draw 绑定 3x1 spectral LUT 与 64x64 mask（`get_resource_usage` = `PS_Resource`）；三帧共用像素 shader `ResourceId::8688`，未新增 `multi_compile` 变体；halo mean delta 0.00959、masked halo 0.276 vs procedural 0.499；120 帧 RT 23→23。
+- 未取：HDR/UI 输出、D3D12/Vulkan、XR、父版 1e-6、观感签收。
 
 ### P2 TAA（3–4 天）
 

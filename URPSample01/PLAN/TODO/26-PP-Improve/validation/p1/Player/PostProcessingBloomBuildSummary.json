@@ -1,0 +1,10 @@
+{
+    "result": "Succeeded",
+    "totalErrors": 0,
+    "totalWarnings": 1285,
+    "totalSizeBytes": 198490844,
+    "totalTimeSeconds": 21.6817159,
+    "executablePath": "E:\\GitHub\\Glx.CustomURP\\URPSample01\\PLAN/TODO/26-PP-Improve/validation/p1/Player\\PostProcessingBloomPlayer.exe",
+    "graphicsDeviceType": "Direct3D11",
+    "unityVersion": "2022.3.62f1"
+}

@@ -18,6 +18,7 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
     public UniversalRenderPipelineAsset pipelineAsset;
     public UniversalRendererData rendererData;
     public VolumeProfile volumeProfile;
+    public Texture2D vignetteMask;
 
     const int RenderWidth = 1280;
     const int RenderHeight = 720;
@@ -32,6 +33,7 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
 
     Camera m_Camera;
     UniversalAdditionalCameraData m_CameraData;
+    Vignette m_Vignette;
     RenderDocApi m_RenderDoc;
     string m_OutputDirectory;
 
@@ -52,6 +54,10 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
             throw new InvalidOperationException("The Bloom player camera has no UniversalAdditionalCameraData.");
         if (rendererData == null)
             throw new InvalidOperationException("The Bloom player scene has no renderer data reference.");
+
+        var volume = FindObjectOfType<Volume>();
+        if (volume != null && volume.sharedProfile != null && volume.sharedProfile.TryGet<Vignette>(out var vignette))
+            m_Vignette = vignette;
     }
 
     IEnumerator Start()
@@ -101,12 +107,16 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
         m_Log.AppendLine("renderDoc=" + m_Report.renderDocVersion);
 
         m_Report.urp = new PostProcessingBloomCaseResult { name = "URP" };
-        yield return RenderCase(false, m_Report.urp);
-        m_Log.AppendLine($"URP: capture={m_Report.urp.captureSucceeded} center={m_Report.urp.centerLuminance:F5} halo={m_Report.urp.haloLuminance:F5}");
+        yield return RenderCase(false, VignetteMode.Procedural, "PP_Bloom_URP", m_Report.urp);
+        m_Log.AppendLine($"URP: capture={m_Report.urp.captureSucceeded} center={m_Report.urp.centerLuminance:F5} halo={m_Report.urp.haloLuminance:F5} edge={m_Report.urp.edgeLuminance:F5}");
 
         m_Report.hdrp = new PostProcessingBloomCaseResult { name = "HDRP" };
-        yield return RenderCase(true, m_Report.hdrp);
-        m_Log.AppendLine($"HDRP: capture={m_Report.hdrp.captureSucceeded} center={m_Report.hdrp.centerLuminance:F5} halo={m_Report.hdrp.haloLuminance:F5}");
+        yield return RenderCase(true, VignetteMode.Procedural, "PP_Bloom_HDRP", m_Report.hdrp);
+        m_Log.AppendLine($"HDRP: capture={m_Report.hdrp.captureSucceeded} center={m_Report.hdrp.centerLuminance:F5} halo={m_Report.hdrp.haloLuminance:F5} edge={m_Report.hdrp.edgeLuminance:F5}");
+
+        m_Report.hdrpMasked = new PostProcessingBloomCaseResult { name = "HDRP-Masked" };
+        yield return RenderCase(true, VignetteMode.Masked, "PP_Bloom_HDRP_Masked", m_Report.hdrpMasked);
+        m_Log.AppendLine($"HDRP masked: capture={m_Report.hdrpMasked.captureSucceeded} edge={m_Report.hdrpMasked.edgeLuminance:F5}");
 
         if (m_Report.urp.pixels != null && m_Report.hdrp.pixels != null)
         {
@@ -115,6 +125,7 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
         }
 
         // The HDRP path stays enabled for the leak smoke.
+        SetVignetteMode(VignetteMode.Procedural);
         rendererData.useHDRPEffects = true;
         yield return WaitFrames(ToggleSettleFrames);
         m_Report.renderTexturesBeforeLeak = CountRenderTextures();
@@ -129,19 +140,19 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
         m_Report.completed = true;
     }
 
-    IEnumerator RenderCase(bool useHDRP, PostProcessingBloomCaseResult result)
+    IEnumerator RenderCase(bool useHDRP, VignetteMode vignetteMode, string captureName, PostProcessingBloomCaseResult result)
     {
         rendererData.useHDRPEffects = useHDRP;
+        SetVignetteMode(vignetteMode);
         m_CameraData.resetHistory = true;
         yield return WaitFrames(ToggleSettleFrames);
 
         if (m_RenderDoc != null)
         {
-            var name = useHDRP ? "PP_Bloom_HDRP" : "PP_Bloom_URP";
             result.captureTriggered = true;
             int before = (int)m_RenderDoc.GetNumCaptures();
             result.captureCountBefore = before;
-            m_RenderDoc.SetCaptureFilePathTemplate(Path.Combine(m_OutputDirectory, name));
+            m_RenderDoc.SetCaptureFilePathTemplate(Path.Combine(m_OutputDirectory, captureName));
             m_RenderDoc.TriggerCapture();
 
             int frames = 0;
@@ -157,14 +168,14 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
             if (result.captureSucceeded)
                 result.capture = m_RenderDoc.GetCapturePath((uint)(after - 1));
             else
-                m_Log.AppendLine(name + ": capture count did not increase.");
+                m_Log.AppendLine(captureName + ": capture count did not increase.");
         }
 
         yield return new WaitForEndOfFrame();
         var screenshot = ScreenCapture.CaptureScreenshotAsTexture();
         if (screenshot != null)
         {
-            var pngPath = Path.Combine(m_OutputDirectory, (useHDRP ? "PP_Bloom_HDRP" : "PP_Bloom_URP") + ".png");
+            var pngPath = Path.Combine(m_OutputDirectory, captureName + ".png");
             File.WriteAllBytes(pngPath, screenshot.EncodeToPNG());
             result.screenshot = pngPath;
             result.pixels = screenshot.GetPixels32();
@@ -175,7 +186,20 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
         }
         else
         {
-            m_Log.AppendLine((useHDRP ? "HDRP" : "URP") + ": screenshot unavailable.");
+            m_Log.AppendLine(captureName + ": screenshot unavailable.");
+        }
+    }
+
+    void SetVignetteMode(VignetteMode mode)
+    {
+        if (m_Vignette == null)
+            return;
+
+        m_Vignette.mode.Override(mode);
+        if (mode == VignetteMode.Masked)
+        {
+            m_Vignette.mask.Override(vignetteMask);
+            m_Vignette.opacity.Override(1f);
         }
     }
 
@@ -188,6 +212,9 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
 
         result.centerLuminance = Luminance(result.pixels[cy * width + cx]);
         result.backgroundLuminance = Luminance(result.pixels[(height - 20) * width + 20]);
+        result.edgeLuminance = 0.5f * (
+            Luminance(result.pixels[cy * width + 20]) +
+            Luminance(result.pixels[cy * width + (width - 21)]));
 
         float haloMax = 0f;
         float haloSum = 0f;
@@ -267,10 +294,14 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
             issues.Add("URP bloom capture did not complete.");
         if (m_Report.hdrp == null || !m_Report.hdrp.captureSucceeded)
             issues.Add("HDRP bloom capture did not complete.");
+        if (m_Report.hdrpMasked == null || !m_Report.hdrpMasked.captureSucceeded)
+            issues.Add("HDRP masked vignette capture did not complete.");
         if (m_Report.urp != null && m_Report.urp.nonFinitePixels > 0)
             issues.Add("URP screenshot has non-finite pixels.");
         if (m_Report.hdrp != null && m_Report.hdrp.nonFinitePixels > 0)
             issues.Add("HDRP screenshot has non-finite pixels.");
+        if (m_Report.hdrpMasked != null && m_Report.hdrpMasked.nonFinitePixels > 0)
+            issues.Add("HDRP masked screenshot has non-finite pixels.");
         if (m_Report.hdrp != null && m_Report.hdrp.haloLuminance <= m_Report.hdrp.backgroundLuminance + 0.001f)
             issues.Add("HDRP bloom halo is not above the background.");
         if (m_Report.urp != null && m_Report.urp.haloLuminance <= m_Report.urp.backgroundLuminance + 0.001f)
@@ -457,6 +488,7 @@ public sealed class PostProcessingBloomPlayerReport
     public string renderDocVersion;
     public PostProcessingBloomCaseResult urp;
     public PostProcessingBloomCaseResult hdrp;
+    public PostProcessingBloomCaseResult hdrpMasked;
     public float imageMeanDelta;
     public float haloMeanDelta;
     public int haloChangedPixels;
@@ -489,6 +521,7 @@ public sealed class PostProcessingBloomCaseResult
     public float haloLuminance;
     public float haloMaxLuminance;
     public float backgroundLuminance;
+    public float edgeLuminance;
     public int nonFinitePixels;
 
     [NonSerialized] public Color32[] pixels;

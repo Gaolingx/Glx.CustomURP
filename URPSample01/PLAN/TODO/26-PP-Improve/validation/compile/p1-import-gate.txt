@@ -1,0 +1,16 @@
+Unity 2022.3.62f1, Windows editor, D3D11 import gate after the P1 Uber changes.
+
+Command (run from the repository root):
+  "D:/Program Files/Unity/Hub/Editor/2022.3.62f1/Editor/Unity.exe" \
+    -batchmode -quit \
+    -projectPath "URPSample01" \
+    -logFile "URPSample01/Logs/pp-p1-import2.log"
+
+Result:
+  exit code                       0
+  "Shader error" count            0
+  "error CS" count                0
+
+Scope:
+  C# compilation and D3D11 editor shader import only. The P1 player run is
+  recorded under validation/p1/Player/.

@@ -17,7 +17,7 @@ public static class PostProcessingBloomPlayerSetup
     const string RendererPath = "Assets/Settings/URP-HighFidelity-Renderer.asset";
     const string ProfilePath = "Assets/Tests/PostProcessing/Profiles/PostProcessingBloomProfile.asset";
     const string MaterialRoot = "Assets/Tests/PostProcessing/Materials";
-    const string OutputRoot = "PLAN/TODO/26-PP-Improve/validation/p0b/Player";
+    const string OutputRoot = "PLAN/TODO/26-PP-Improve/validation/p1/Player";
 
     [MenuItem("Tests/Post Processing/Create Bloom Player Scene")]
     public static void CreateScene()
@@ -35,6 +35,14 @@ public static class PostProcessingBloomPlayerSetup
             throw new InvalidOperationException("URP-HighFidelity pipeline or renderer data is missing.");
 
         var profile = CreateProfile();
+        var vignetteMask = CreateVignetteMask();
+        var vignette = profile.TryGet<Vignette>(out var existingVignette) ? existingVignette : null;
+        if (vignette != null)
+        {
+            vignette.mask.Override(vignetteMask);
+            EditorUtility.SetDirty(vignette);
+        }
+
         var floorMaterial = CreateLitMaterial(
             MaterialRoot + "/PostProcessingBloomFloor.mat", "PostProcessingBloomFloor",
             new Color(0.03f, 0.03f, 0.035f), 0f, 0.2f, false, Color.black);
@@ -90,6 +98,7 @@ public static class PostProcessingBloomPlayerSetup
         verification.pipelineAsset = pipeline;
         verification.rendererData = rendererData;
         verification.volumeProfile = profile;
+        verification.vignetteMask = vignetteMask;
 
         Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
         EditorSceneManager.SaveScene(scene, ScenePath);
@@ -187,8 +196,57 @@ public static class PostProcessingBloomPlayerSetup
         tonemapping.mode.Override(TonemappingMode.Neutral);
         AssetDatabase.AddObjectToAsset(tonemapping, profile);
 
+        var chromaticAberration = profile.Add<ChromaticAberration>(true);
+        chromaticAberration.intensity.Override(0.5f);
+        chromaticAberration.maxSamples.Override(6);
+        AssetDatabase.AddObjectToAsset(chromaticAberration, profile);
+
+        var vignette = profile.Add<Vignette>(true);
+        vignette.mode.Override(VignetteMode.Procedural);
+        vignette.intensity.Override(0.4f);
+        vignette.smoothness.Override(0.3f);
+        vignette.roundness.Override(0.5f);
+        vignette.rounded.Override(true);
+        vignette.opacity.Override(1f);
+        AssetDatabase.AddObjectToAsset(vignette, profile);
+
         EditorUtility.SetDirty(profile);
         return profile;
+    }
+
+    static Texture2D CreateVignetteMask()
+    {
+        const string path = "Assets/Tests/PostProcessing/Textures/PostProcessingBloomVignetteMask.asset";
+        var existing = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        if (existing != null)
+            return existing;
+
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        const int size = 64;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false, true)
+        {
+            name = "PostProcessingBloomVignetteMask",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp,
+        };
+
+        var pixels = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x + 0.5f) / size * 2f - 1f;
+                float dy = (y + 0.5f) / size * 2f - 1f;
+                float radius = Mathf.Sqrt(dx * dx + dy * dy);
+                float alpha = 1f - Mathf.SmoothStep(0.35f, 0.95f, radius);
+                pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+            }
+        }
+
+        texture.SetPixels(pixels);
+        texture.Apply();
+        AssetDatabase.CreateAsset(texture, path);
+        return texture;
     }
 
     static Material CreateLitMaterial(

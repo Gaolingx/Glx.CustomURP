@@ -20,6 +20,7 @@ Shader "Hidden/Universal Render Pipeline/UberPost"
         #endif
 
         #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
+        #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
         #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Filtering.hlsl"
         #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/ScreenCoordOverride.hlsl"
 #if defined(HDR_ENCODING)
@@ -48,6 +49,8 @@ Shader "Hidden/Universal Render Pipeline/UberPost"
         TEXTURE2D(_UserLut);
         TEXTURE2D(_BlueNoise_Texture);
         TEXTURE2D_X(_OverlayUITexture);
+        TEXTURE2D(_ChromaSpectralLut);
+        TEXTURE2D(_VignetteMask);
 
         float4 _Lut_Params;
         float4 _UserLut_Params;
@@ -55,6 +58,12 @@ Shader "Hidden/Universal Render Pipeline/UberPost"
         float _Bloom_RGBM;
         float _Bloom_HDRP;
         float4 _BloomThreshold;
+        float4 _ChromaHDRP_Params;
+        float _Chroma_HDRP;
+        float _Vignette_HDRP;
+        float4 _VignetteHDRP_Params1;
+        float4 _VignetteHDRP_Params2;
+        float4 _VignetteColor;
         float4 _LensDirt_Params;
         float _LensDirt_Intensity;
         float4 _Distortion_Params1;
@@ -154,17 +163,47 @@ Shader "Hidden/Universal Render Pipeline/UberPost"
 
             #if _CHROMATIC_ABERRATION
             {
-                // Very fast version of chromatic aberration from HDRP using 3 samples and hardcoded
-                // spectral lut. Performs significantly better on lower end GPUs.
-                float2 coords = 2.0 * uv - 1.0;
-                float2 end = uv - coords * dot(coords, coords) * ChromaAmount;
-                float2 delta = (end - uv) / 3.0;
+                UNITY_BRANCH
+                if (_Chroma_HDRP > 0.0)
+                {
+                    // HDRP spectral chromatic aberration: integrate the spectrum with as many
+                    // taps as the screen-space displacement needs, capped by maxSamples.
+                    float2 coords = 2.0 * uv - 1.0;
+                    float2 end = uv - coords * dot(coords, coords) * _ChromaHDRP_Params.x;
+                    float2 diff = end - uv;
+                    int samples = clamp(int(length(_ScreenParams.xy * diff / 2.0)), 3, int(_ChromaHDRP_Params.y));
+                    float2 delta = diff / samples;
+                    float2 pos = uv;
+                    float3 sum = 0.0;
+                    float3 filterSum = 0.0;
 
-                half r = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, SCREEN_COORD_REMOVE_SCALEBIAS(uvDistorted)                ).x;
-                half g = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, SCREEN_COORD_REMOVE_SCALEBIAS(DistortUV(delta + uv)      )).y;
-                half b = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, SCREEN_COORD_REMOVE_SCALEBIAS(DistortUV(delta * 2.0 + uv))).z;
+                    for (int i = 0; i < samples; i++)
+                    {
+                        float t = (i + 0.5) / samples;
+                        float3 s = SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_LinearClamp,
+                            SCREEN_COORD_REMOVE_SCALEBIAS(DistortUV(pos)), 0.0).xyz;
+                        float3 filter = SAMPLE_TEXTURE2D_LOD(_ChromaSpectralLut, sampler_LinearClamp, float2(t, 0.0), 0.0).xyz;
+                        sum += s * filter;
+                        filterSum += filter;
+                        pos += delta;
+                    }
 
-                color = half3(r, g, b);
+                    color = sum / filterSum;
+                }
+                else
+                {
+                    // Very fast version of chromatic aberration from HDRP using 3 samples and hardcoded
+                    // spectral lut. Performs significantly better on lower end GPUs.
+                    float2 coords = 2.0 * uv - 1.0;
+                    float2 end = uv - coords * dot(coords, coords) * ChromaAmount;
+                    float2 delta = (end - uv) / 3.0;
+
+                    half r = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, SCREEN_COORD_REMOVE_SCALEBIAS(uvDistorted)                ).x;
+                    half g = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, SCREEN_COORD_REMOVE_SCALEBIAS(DistortUV(delta + uv)      )).y;
+                    half b = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, SCREEN_COORD_REMOVE_SCALEBIAS(DistortUV(delta * 2.0 + uv))).z;
+
+                    color = half3(r, g, b);
+                }
             }
             #else
             {
@@ -239,7 +278,28 @@ Shader "Hidden/Universal Render Pipeline/UberPost"
             // effects anyway. Lower-end devices would limit themselves to on-tile compatible effect
             // and thus this shouldn't too much of a problem (famous last words).
             UNITY_BRANCH
-            if (VignetteIntensity > 0)
+            if (_Vignette_HDRP > 0.0)
+            {
+                uint vignetteMode = (uint)_VignetteHDRP_Params1.z;
+                UNITY_BRANCH
+                if (vignetteMode == 0u) // Procedural
+                {
+                    float2 d = abs(uvDistorted - _VignetteHDRP_Params1.xy) * _VignetteHDRP_Params2.x;
+                    d.x *= lerp(1.0, _ScreenParams.x / _ScreenParams.y, _VignetteHDRP_Params2.w);
+                    d = pow(saturate(d), _VignetteHDRP_Params2.z);
+                    float vfactor = pow(saturate(1.0 - dot(d, d)), _VignetteHDRP_Params2.y);
+                    color *= lerp(_VignetteColor.xyz, (1.0).xxx, vfactor);
+                }
+                else // Masked
+                {
+                    float vfactor = SAMPLE_TEXTURE2D_LOD(_VignetteMask, sampler_LinearClamp,
+                        SCREEN_COORD_REMOVE_SCALEBIAS(uvDistorted), 0.0).w;
+                    vfactor = FastSRGBToLinear(vfactor);
+                    float3 newColor = color * lerp(_VignetteColor.xyz, (1.0).xxx, vfactor);
+                    color = lerp(color, newColor, _VignetteColor.w);
+                }
+            }
+            else if (VignetteIntensity > 0)
             {
             #ifdef USING_STEREO_MATRICES
                 // With XR, the views can use asymmetric FOV which will have the center of each

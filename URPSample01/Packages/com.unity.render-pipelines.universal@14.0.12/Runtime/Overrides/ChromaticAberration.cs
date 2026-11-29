@@ -15,6 +15,19 @@ namespace UnityEngine.Rendering.Universal
         [Tooltip("Use the slider to set the strength of the Chromatic Aberration effect.")]
         public ClampedFloatParameter intensity = new ClampedFloatParameter(0f, 0f, 1f);
 
+        /// <summary>
+        /// Specifies a Texture which shifts the hue of chromatic aberrations.
+        /// </summary>
+        [Tooltip("Specifies a Texture which shifts the hue of chromatic aberrations.")]
+        public Texture2DParameter spectralLut = new Texture2DParameter(null);
+
+        /// <summary>
+        /// Controls the maximum number of samples used by the spectral chromatic aberration.
+        /// A lower sample number improves performance.
+        /// </summary>
+        [Tooltip("Controls the maximum number of samples used by the spectral chromatic aberration. A lower sample number improves performance.")]
+        public ClampedIntParameter maxSamples = new ClampedIntParameter(6, 3, 24);
+
         /// <inheritdoc/>
         public bool IsActive() => intensity.value > 0f;
 
