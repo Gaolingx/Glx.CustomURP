@@ -1,6 +1,6 @@
 # 26-PP-Improve（修订）：把 HDRP 效果迁移进 URP 后处理，不引入 HDRP 兼容层
 
-**状态：** P0b 与 P1 已实现并完成 D3D11 编辑器 + Player/RenderDoc 验证（2026-11-29）；父版 1e-6、HDR/UI、D3D12/Vulkan 门禁未取。本文不是签收。
+**状态：** P0b、P1 与 P3（DoF）已实现并完成 D3D11 编辑器 + Player/RenderDoc 验证（2026-11-29）；P2（TAA）暂缓；父版 1e-6、HDR/UI、D3D12/Vulkan 门禁未取。本文不是签收。
 **基线：** `cba2517`（P0a 着色器切片）；计划/基线提交 `47f7c82`、`448a7f3`、`9e81686`。
 **范围变更：** 放弃“整套替换 HDRP PostProcessing 栈 + HDRP 兼容层”的方案。**不移植** HDRP Exposure、HDRP Volume 组件、`HDCamera`/`FrameSettings`/`HDShaderIDs`/`HDUtils`、RenderGraph shim、3D LUT、TAAU 以及依赖 HDRP 相机/质量参数的选项。**主要迁移** Bloom、UberPost、DoF、TAA 等效果算法，宿主仍是 URP 的 `PostProcessPass`，曝光/颜色分级/Final/UI/HDR 输出继续使用 URP 语义。
 
@@ -137,7 +137,9 @@ Assets/Tests/PostProcessing/  // 独立夹具/Profile/Renderer/PlayMode
 - 已取证据：`validation/p1/Player/`。三帧 D3D11 抓帧（URP / HDRP procedural / HDRP masked）；HDRP Uber draw 绑定 3x1 spectral LUT 与 64x64 mask（`get_resource_usage` = `PS_Resource`）；三帧共用像素 shader `ResourceId::8688`，未新增 `multi_compile` 变体；halo mean delta 0.00959、masked halo 0.276 vs procedural 0.499；120 帧 RT 23→23。
 - 未取：HDR/UI 输出、D3D12/Vulkan、XR、父版 1e-6、观感签收。
 
-### P2 TAA（3–4 天）
+### P2 TAA（3–4 天）— 暂缓
+
+> **2026-11-29 用户决定暂缓本阶段，保留 URP 自带 TAA，先做 P3。** 前置研究结论：HDRP TAA 不能整套直搬（4 pass、prev/next 双 history、R16_SFloat velocity magnitude、stencil 排除、HDCamera 全局）；可行路线是只搬 POST_DOF 档算法核进 URP 单 pass。该研究不推翻本节范围，仅作为后续恢复 P2 的输入。恢复 P2 时优先按 P2a（累积核）→ P2b（权重打包）→ P2c（MV rejection）切分。
 
 交付：
 - 把 HDRP `TemporalAntialiasing.hlsl` 的累积、MV rejection、anti-ringing、history contrast 移植进 URP `TemporalAA.hlsl`；参数来自 `TemporalAA.cs`，不使用 HDCamera/TAAU/POST_DOF。
@@ -156,6 +158,15 @@ Assets/Tests/PostProcessing/  // 独立夹具/Profile/Renderer/PlayMode
 
 完成判据：
 - 近/远焦 Bokeh A/B；焦点/光圈/焦距/叶片数参数映射；DoF off 与父版一致；GPU 时间记录；GLES3 不执行。
+
+**实施记录（2026-11-29）：**
+- 采用 HDRP 14.0.12 的 physically based 链（不是 plan 里按旧版列出的 9 段手动链）：`DoFCircleOfConfusion`（只保留 `KMainCoCPhysical`）、`DepthOfFieldMip`（`KMainColorCopy`）、`DoFCoCMinMax`、`DoFMinMaxDilate`、`DoFGather`、`DoFCombine`；`DoFGatherUtils.hlsl`/`DepthOfFieldCommon.hlsl` 一并进包。HDRP include 改成 `HDRPPostProcessShim.hlsl`；`RaytracingSampling.hlsl` 去掉（`USE_BLUE_NOISE` 关闭，走 RNG 路径）；Mip 的 `_InputTexture` 改为只读，避免给相机颜色做 UAV 拷贝。vendor 原文件保持逐字节基线。
+- `PostProcessData.ShaderResources` 增加 6 个 ComputeShader 引用并写入 `PostProcessData.asset` GUID。
+- 新增 `Runtime/PostProcessing/HDRP/HDRPDepthOfField.cs`：URP `DepthOfField` 的 focusDistance/aperture/focalLength/highQualitySampling 映射到物理 CoC；半分辨率 gather；全部中间 RT 用 UAV；far/near blur cap 用 HDRP 默认 8/4，sample 7/5；CoC 用相机 sensorSize/gateFit。`PostProcessPass.DoDepthOfField` 在 `useHDRPEffects` + compute/UAV + 线性 + 非 MSAA/正交 + 深度附件可用时走 HDRP，否则回退 URP Bokeh。
+- 证据：`validation/compile/p3-import-gate.log`（exit 0，0 shader/0 C# error）、`validation/runtime/p3-EditMode-2026-11-29.xml`（613/612，唯一失败同既有 SSR 断言）、`validation/p3/Player/`。Bokeh marker 内 HDRP 6 dispatch + 1 blit，URP 0 dispatch + 5 draw；CoC 常量缓冲 `(10.667, 5.333, 447.73, 7.021)`；DoF off vs HDRP Δ0.00514，URP vs HDRP Δ0.00846；120 帧 RT 19→19，托管 +704 B。
+- 有意分歧：无 CoC 历史/TAA 复投影、无蓝噪声、圆形物理孔径（URP 叶片参数不生效）、`ENABLE_ALPHA` 关闭、MSAA/正交回退 URP。
+- 未取：Vulkan/D3D12、叶片孔径、CoC 历史、GPU 时间、观感签收。
+- 已知成本：RTHandle 给 `_HDRPDoFColorPyramid` 分配完整 mip 链（1280x720 为 11 mip，约 4.9 MB），当前只采样 mip0/1；后续可改成固定 2 mip 的分配。
 
 ### P4 平台与集成收尾（2–3 天）
 

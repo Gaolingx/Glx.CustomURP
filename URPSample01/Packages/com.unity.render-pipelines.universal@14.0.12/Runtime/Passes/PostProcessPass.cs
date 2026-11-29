@@ -81,6 +81,9 @@ namespace UnityEngine.Rendering.Universal
         readonly HDRPBloom m_HDRPBloom;
         readonly GraphicsFormat m_HDRPBloomFormat;
         readonly bool m_HDRPBloomSupported;
+        readonly HDRPDepthOfField m_HDRPDepthOfField;
+        readonly GraphicsFormat m_HDRPDofFormat;
+        readonly bool m_HDRPDofSupported;
 
         int m_DitheringTextureIndex;
         RenderTargetIdentifier[] m_MRT2;
@@ -201,6 +204,15 @@ namespace UnityEngine.Rendering.Universal
                     m_HDRPBloomFormat = HDRPBloom.SelectFormat(m_DefaultHDRFormat);
             }
             m_HDRPBloomSupported = m_HDRPBloom != null && m_HDRPBloom.isValid && m_HDRPBloomFormat != GraphicsFormat.None;
+
+            m_HDRPDofFormat = GraphicsFormat.None;
+            if (m_UseHDRPEffects && !m_UseRGBM && QualitySettings.activeColorSpace == ColorSpace.Linear)
+            {
+                m_HDRPDepthOfField = new HDRPDepthOfField(data.shaders);
+                if (m_HDRPDepthOfField.isValid)
+                    m_HDRPDofFormat = HDRPBloom.SelectFormat(m_DefaultHDRFormat);
+            }
+            m_HDRPDofSupported = m_HDRPDepthOfField != null && m_HDRPDepthOfField.isValid && m_HDRPDofFormat != GraphicsFormat.None;
         }
 
         /// <summary>
@@ -228,6 +240,7 @@ namespace UnityEngine.Rendering.Universal
             m_EdgeStencilTexture?.Release();
             m_TempTarget?.Release();
             m_TempTarget2?.Release();
+            m_HDRPDepthOfField?.Dispose();
         }
 
         /// <summary>
@@ -713,7 +726,20 @@ namespace UnityEngine.Rendering.Universal
             if (m_DepthOfField.mode.value == DepthOfFieldMode.Gaussian)
                 DoGaussianDepthOfField(camera, cmd, source, destination, pixelRect);
             else if (m_DepthOfField.mode.value == DepthOfFieldMode.Bokeh)
+            {
+                if (TryDoHDRPDepthOfField(camera, cmd, source, destination))
+                    return;
+
                 DoBokehDepthOfField(cmd, source, destination, pixelRect);
+            }
+        }
+
+        bool TryDoHDRPDepthOfField(Camera camera, CommandBuffer cmd, RTHandle source, RTHandle destination)
+        {
+            if (!m_UseHDRPEffects || !m_HDRPDofSupported || camera.orthographic || m_Descriptor.msaaSamples > 1)
+                return false;
+
+            return m_HDRPDepthOfField.Render(cmd, camera, m_DepthOfField, m_Descriptor, m_HDRPDofFormat, source, m_Depth, destination);
         }
 
         void DoGaussianDepthOfField(Camera camera, CommandBuffer cmd, RTHandle source, RTHandle destination, Rect pixelRect)

@@ -10,6 +10,12 @@ using UnityEngine.Profiling;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
+public enum PostProcessingVerificationMode
+{
+    Bloom,
+    DepthOfField,
+}
+
 // P0b Bloom verification in a standalone player. One executable renders the same scene with
 // UniversalRendererData.useHDRPEffects off (URP bloom) and on (HDRP bloom), triggers one
 // RenderDoc capture per case through the in-application API, and records PNG/metric evidence.
@@ -19,6 +25,7 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
     public UniversalRendererData rendererData;
     public VolumeProfile volumeProfile;
     public Texture2D vignetteMask;
+    public PostProcessingVerificationMode mode = PostProcessingVerificationMode.Bloom;
 
     const int RenderWidth = 1280;
     const int RenderHeight = 720;
@@ -99,6 +106,12 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
 
     IEnumerator RunVerification()
     {
+        if (mode == PostProcessingVerificationMode.DepthOfField)
+        {
+            yield return RunDofVerification();
+            yield break;
+        }
+
         yield return WaitFrames(WarmupFrames);
 
         m_RenderDoc = RenderDocApi.Load(m_OutputDirectory, m_Log);
@@ -138,6 +151,150 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
 
         Evaluate();
         m_Report.completed = true;
+    }
+
+    IEnumerator RunDofVerification()
+    {
+        yield return WaitFrames(WarmupFrames);
+
+        m_RenderDoc = RenderDocApi.Load(m_OutputDirectory, m_Log);
+        m_Report.renderDocAvailable = m_RenderDoc != null;
+        m_Report.renderDocVersion = m_RenderDoc != null ? m_RenderDoc.Version : "unavailable";
+        m_Log.AppendLine("renderDoc=" + m_Report.renderDocVersion);
+
+        if (volumeProfile == null || !volumeProfile.TryGet<DepthOfField>(out var dof))
+            throw new InvalidOperationException("The DoF player scene profile has no DepthOfField.");
+
+        dof.mode.Override(DepthOfFieldMode.Off);
+        m_Report.dofOff = new PostProcessingBloomCaseResult { name = "DoF-Off" };
+        yield return RenderCase(false, VignetteMode.Procedural, "PP_DoF_Off", m_Report.dofOff);
+        m_Log.AppendLine($"DoF off: capture={m_Report.dofOff.captureSucceeded}");
+
+        dof.mode.Override(DepthOfFieldMode.Bokeh);
+        dof.focusDistance.Override(6f);
+        dof.aperture.Override(1f);
+        dof.focalLength.Override(50f);
+        dof.highQualitySampling.Override(true);
+
+        m_Report.dofUrp = new PostProcessingBloomCaseResult { name = "DoF-URP" };
+        yield return RenderCase(false, VignetteMode.Procedural, "PP_DoF_URP", m_Report.dofUrp);
+        m_Log.AppendLine($"DoF URP: capture={m_Report.dofUrp.captureSucceeded}");
+
+        m_Report.dofHdrp = new PostProcessingBloomCaseResult { name = "DoF-HDRP" };
+        yield return RenderCase(true, VignetteMode.Procedural, "PP_DoF_HDRP", m_Report.dofHdrp);
+        m_Log.AppendLine($"DoF HDRP: capture={m_Report.dofHdrp.captureSucceeded}");
+
+        if (m_Report.dofOff.pixels != null && m_Report.dofHdrp.pixels != null)
+        {
+            int width = Mathf.Min(m_Report.dofOff.width, m_Report.dofHdrp.width);
+            int height = Mathf.Min(m_Report.dofOff.height, m_Report.dofHdrp.height);
+            var farRect = MakeRegion(width, height, 0.43f, 0.48f, 110);
+            var nearRect = MakeRegion(width, height, 0.84f, 0.64f, 110);
+            m_Report.dofFarSharpnessOff = Sharpness(m_Report.dofOff.pixels, width, height, farRect);
+            m_Report.dofFarSharpnessHdrp = Sharpness(m_Report.dofHdrp.pixels, width, height, farRect);
+            m_Report.dofNearSharpnessOff = Sharpness(m_Report.dofOff.pixels, width, height, nearRect);
+            m_Report.dofNearSharpnessHdrp = Sharpness(m_Report.dofHdrp.pixels, width, height, nearRect);
+            m_Log.AppendLine($"DoF sharpness: far {m_Report.dofFarSharpnessOff:F5}->{m_Report.dofFarSharpnessHdrp:F5} near {m_Report.dofNearSharpnessOff:F5}->{m_Report.dofNearSharpnessHdrp:F5}");
+        }
+
+        if (m_Report.dofUrp.pixels != null && m_Report.dofHdrp.pixels != null)
+        {
+            int width = Mathf.Min(m_Report.dofUrp.width, m_Report.dofHdrp.width);
+            int height = Mathf.Min(m_Report.dofUrp.height, m_Report.dofHdrp.height);
+            m_Report.dofImageMeanDelta = MeanLuminanceDelta(m_Report.dofUrp.pixels, m_Report.dofHdrp.pixels, width, height);
+            m_Log.AppendLine($"DoF URP vs HDRP mean delta={m_Report.dofImageMeanDelta:F5}");
+        }
+
+        if (m_Report.dofOff.pixels != null && m_Report.dofHdrp.pixels != null)
+        {
+            int width = Mathf.Min(m_Report.dofOff.width, m_Report.dofHdrp.width);
+            int height = Mathf.Min(m_Report.dofOff.height, m_Report.dofHdrp.height);
+            m_Report.dofOffHdrpMeanDelta = MeanLuminanceDelta(m_Report.dofOff.pixels, m_Report.dofHdrp.pixels, width, height);
+            m_Log.AppendLine($"DoF off vs HDRP mean delta={m_Report.dofOffHdrpMeanDelta:F5}");
+        }
+
+        rendererData.useHDRPEffects = true;
+        yield return WaitFrames(ToggleSettleFrames);
+        m_Report.renderTexturesBeforeLeak = CountRenderTextures();
+        m_Report.managedMemoryBeforeLeak = Profiler.GetTotalAllocatedMemoryLong();
+        yield return WaitFrames(LeakFrames);
+        m_Report.renderTexturesAfterLeak = CountRenderTextures();
+        m_Report.managedMemoryAfterLeak = Profiler.GetTotalAllocatedMemoryLong();
+        m_Report.renderTextureDelta = m_Report.renderTexturesAfterLeak - m_Report.renderTexturesBeforeLeak;
+        m_Log.AppendLine($"leak smoke: rts {m_Report.renderTexturesBeforeLeak}->{m_Report.renderTexturesAfterLeak} managedDelta={m_Report.managedMemoryAfterLeak - m_Report.managedMemoryBeforeLeak}");
+
+        EvaluateDof();
+        m_Report.completed = true;
+    }
+
+    static RectInt MakeRegion(int width, int height, float centerX, float centerY, int radius)
+    {
+        int cx = Mathf.RoundToInt(width * centerX);
+        int cy = Mathf.RoundToInt(height * centerY);
+        int x = Mathf.Clamp(cx - radius, 0, width - 1);
+        int y = Mathf.Clamp(cy - radius, 0, height - 1);
+        int w = Mathf.Clamp(cx + radius, 0, width - 1) - x;
+        int h = Mathf.Clamp(cy + radius, 0, height - 1) - y;
+        return new RectInt(x, y, Mathf.Max(1, w), Mathf.Max(1, h));
+    }
+
+    static float Sharpness(Color32[] pixels, int width, int height, RectInt region)
+    {
+        double sum = 0;
+        int count = 0;
+        int xMax = Mathf.Min(region.xMax - 1, width - 2);
+        int yMax = Mathf.Min(region.yMax - 1, height - 2);
+        for (int y = region.y; y <= yMax; y++)
+        {
+            for (int x = region.x; x <= xMax; x++)
+            {
+                int index = y * width + x;
+                float center = Luminance(pixels[index]);
+                sum += Mathf.Abs(Luminance(pixels[index + 1]) - center);
+                sum += Mathf.Abs(Luminance(pixels[index + width]) - center);
+                count += 2;
+            }
+        }
+        return count > 0 ? (float)(sum / count) : 0f;
+    }
+
+    static float MeanLuminanceDelta(Color32[] a, Color32[] b, int width, int height)
+    {
+        double sum = 0;
+        int count = width * height;
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                int index = y * width + x;
+                sum += Mathf.Abs(Luminance(a[index]) - Luminance(b[index]));
+            }
+        }
+        return count > 0 ? (float)(sum / count) : 0f;
+    }
+
+    void EvaluateDof()
+    {
+        var issues = new List<string>();
+        if (!m_Report.renderDocAvailable)
+            issues.Add("RenderDoc was not injected.");
+        if (m_Report.dofOff == null || !m_Report.dofOff.captureSucceeded)
+            issues.Add("DoF-off capture did not complete.");
+        if (m_Report.dofUrp == null || !m_Report.dofUrp.captureSucceeded)
+            issues.Add("URP Bokeh capture did not complete.");
+        if (m_Report.dofHdrp == null || !m_Report.dofHdrp.captureSucceeded)
+            issues.Add("HDRP DoF capture did not complete.");
+        if (m_Report.dofHdrp != null && m_Report.dofHdrp.nonFinitePixels > 0)
+            issues.Add("HDRP DoF screenshot has non-finite pixels.");
+        if (m_Report.dofOffHdrpMeanDelta <= 0.0005f)
+            issues.Add("HDRP DoF did not change the image versus DoF off.");
+        if (m_Report.dofImageMeanDelta <= 0.0002f)
+            issues.Add("URP Bokeh and HDRP DoF images are effectively identical, the HDRP path may not have run.");
+        if (m_Report.renderTextureDelta > 4)
+            issues.Add("Render textures grew during the 120-frame HDRP DoF leak smoke.");
+
+        m_Report.issues = issues;
+        m_Report.passed = issues.Count == 0;
     }
 
     IEnumerator RenderCase(bool useHDRP, VignetteMode vignetteMode, string captureName, PostProcessingBloomCaseResult result)
@@ -489,6 +646,15 @@ public sealed class PostProcessingBloomPlayerReport
     public PostProcessingBloomCaseResult urp;
     public PostProcessingBloomCaseResult hdrp;
     public PostProcessingBloomCaseResult hdrpMasked;
+    public PostProcessingBloomCaseResult dofOff;
+    public PostProcessingBloomCaseResult dofUrp;
+    public PostProcessingBloomCaseResult dofHdrp;
+    public float dofFarSharpnessOff;
+    public float dofFarSharpnessHdrp;
+    public float dofNearSharpnessOff;
+    public float dofNearSharpnessHdrp;
+    public float dofImageMeanDelta;
+    public float dofOffHdrpMeanDelta;
     public float imageMeanDelta;
     public float haloMeanDelta;
     public int haloChangedPixels;

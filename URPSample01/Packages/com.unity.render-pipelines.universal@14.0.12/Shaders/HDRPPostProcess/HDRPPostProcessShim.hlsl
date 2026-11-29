@@ -26,6 +26,7 @@ float4 _RTHandleScale;
 float4 _RTHandlePostProcessScale;
 float4 _ScreenCoordScaleBias;
 float4 _ScreenSizeOverride;
+float4 _TaaFrameInfo;           // HDRP TAA frame info; DoF reads z/w for its sampling noise offset.
 
 // HDRP declares these in ShaderVariables.hlsl; core 14 does not.
 SAMPLER(s_linear_clamp_sampler);

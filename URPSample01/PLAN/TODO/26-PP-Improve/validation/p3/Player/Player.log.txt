@@ -1,0 +1,9 @@
+renderdoc api 1.7.0 output=E:\GitHub\Glx.CustomURP\URPSample01\PLAN\TODO\26-PP-Improve\validation\p3\Player
+renderDoc=1.7.0
+DoF off: capture=True
+DoF URP: capture=True
+DoF HDRP: capture=True
+DoF sharpness: far 0.00300->0.00399 near 0.00218->0.00244
+DoF URP vs HDRP mean delta=0.00846
+DoF off vs HDRP mean delta=0.00514
+leak smoke: rts 19->19 managedDelta=704

@@ -154,6 +154,42 @@ namespace UnityEngine.Rendering.Universal
             /// </summary>
             [Reload("Shaders/HDRPPostProcess/BloomUpsample.compute")]
             public ComputeShader bloomUpsampleCS;
+
+            /// <summary>
+            /// The HDRP-style Depth of Field circle-of-confusion compute shader.
+            /// </summary>
+            [Reload("Shaders/HDRPPostProcess/DoFCircleOfConfusion.compute")]
+            public ComputeShader dofCircleOfConfusionCS;
+
+            /// <summary>
+            /// The HDRP-style Depth of Field CoC min/max tile compute shader.
+            /// </summary>
+            [Reload("Shaders/HDRPPostProcess/DoFCoCMinMax.compute")]
+            public ComputeShader dofCoCMinMaxCS;
+
+            /// <summary>
+            /// The HDRP-style Depth of Field CoC tile dilation compute shader.
+            /// </summary>
+            [Reload("Shaders/HDRPPostProcess/DoFMinMaxDilate.compute")]
+            public ComputeShader dofMinMaxDilateCS;
+
+            /// <summary>
+            /// The HDRP-style Depth of Field gather compute shader.
+            /// </summary>
+            [Reload("Shaders/HDRPPostProcess/DoFGather.compute")]
+            public ComputeShader dofGatherCS;
+
+            /// <summary>
+            /// The HDRP-style Depth of Field combine compute shader.
+            /// </summary>
+            [Reload("Shaders/HDRPPostProcess/DoFCombine.compute")]
+            public ComputeShader dofCombineCS;
+
+            /// <summary>
+            /// The HDRP-style Depth of Field color pyramid compute shader.
+            /// </summary>
+            [Reload("Shaders/HDRPPostProcess/DepthOfFieldMip.compute")]
+            public ComputeShader dofMipCS;
         }
 
         /// <summary>

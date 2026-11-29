@@ -83,3 +83,34 @@ The P1 harness extends `Assets/Tests/PostProcessing/`: the profile now adds
 `ChromaticAberration` (intensity 0.5, 6 samples) and `Vignette`
 (procedural + a generated 64x64 mask), and the verification script toggles
 `useHDRPEffects` and the vignette mode at runtime.
+
+## P3 local checkpoint (2026-11-29)
+
+Status: D3D11 player checkpoint for the HDRP physically based DoF chain.
+Still open: D3D12/Vulkan, CoC history/TAA reprojection, blue noise, blade
+aperture, MSAA/orthographic HDRP path and art sign-off.
+
+Taken:
+
+- `compile/p3-import-gate.log`: Unity 2022.3.62f1 batchmode import, exit 0,
+  0 shader errors, 0 C# errors.
+- `runtime/p3-EditMode-2026-11-29.xml`: full EditMode suite, 613 total,
+  612 passed, 1 failed; the failure is the same pre-existing stale SSR
+  source-text assertion.
+- `p3/Player/`: one D3D11 development player (`PostProcessingDofPlayer.exe`)
+  built from `PostProcessingBloomPlayerSetup.BuildDofPlayer`, three captures:
+  - `PP_DoF_Off_frame18349.rdc` (DepthOfField mode Off).
+  - `PP_DoF_URP_frame18367.rdc` (URP Bokeh).
+  - `PP_DoF_HDRP_frame18385.rdc` (HDRP physically based DoF).
+- `RenderDoc_P3_DoFSummary.md`: the `BokehDepthOfField` marker contains
+  6 dispatches + 1 blit for HDRP (CoC, color pyramid, CoC min/max tiles,
+  dilation, gather, combine) and 0 dispatches + 5 draws for URP. The camera
+  depth attachment is a `CS_Resource` at the CoC dispatch; the CoC constant
+  buffer decodes to `(10.667, 5.333, 447.73, 7.021)`.
+- `Report.json`: DoF off vs HDRP mean luminance delta 0.00514; URP Bokeh vs
+  HDRP 0.00846; non-finite pixels 0; 120-frame HDRP leak smoke RT 19 -> 19,
+  managed delta +704 B.
+
+Known cost: RTHandle allocates the full mip chain for
+`_HDRPDoFColorPyramid` (11 mips at 1280x720, about 4.9 MB) although the
+current `FORCE_POINT_SAMPLING` path only samples mips 0 and 1.
