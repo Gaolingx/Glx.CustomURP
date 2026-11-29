@@ -192,8 +192,8 @@ namespace UnityEngine.Rendering.Universal
         // Screen Space Refraction
         // ---------------------------------------------------------------------------------------
 
-        // The current frame color pyramid (opaque + sky, generated before transparents) and the
-        // opaque depth used to reject offsets that would sample foreground geometry.
+        // The current frame color pyramid (opaque + sky + the pre-refraction queue) and the opaque
+        // depth used to reject offsets that would sample foreground geometry.
         internal static readonly int RefractionColorPyramid = Shader.PropertyToID("_SslRefractionColorPyramid");
         internal static readonly int RefractionDepthTexture = Shader.PropertyToID("_SslRefractionDepthTexture");
         internal static readonly int RefractionColorPyramidScaleAndLimit = Shader.PropertyToID("_SslRefractionColorPyramidScaleAndLimit");

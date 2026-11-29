@@ -217,6 +217,12 @@ namespace UnityEditor
                 "Controls how the color of the Transparent surface blends with the Material color in the background.");
 
             /// <summary>
+            /// The text and tooltip for the Before Refraction queue preset.
+            /// </summary>
+            public static readonly GUIContent beforeRefraction = EditorGUIUtility.TrTextContent("Before Refraction",
+                "Draws this transparent material before the color pyramid, so it is visible in refraction, SSR and SSGI. Refraction on this material is disabled.");
+
+            /// <summary>
             /// The text and tooltip for the preserve specular lighting GUI.
             /// </summary>
             public static readonly GUIContent preserveSpecularText = EditorGUIUtility.TrTextContent("Preserve Specular Lighting",
@@ -574,6 +580,8 @@ namespace UnityEditor
                     if (!isDisabled)
                         DrawFloatToggleProperty(Styles.preserveSpecularText, preserveSpecProp, 1, isDisabled);
                 }
+
+                DrawBeforeRefractionToggle(material);
             }
             DoPopup(Styles.cullingText, cullingProp, Styles.renderFaceNames);
             DoPopup(Styles.zwriteText, zwriteProp, Styles.zwriteNames);
@@ -619,6 +627,42 @@ namespace UnityEditor
         {
             if (queueOffsetProp != null)
                 materialEditor.IntSliderShaderProperty(queueOffsetProp, -queueOffsetRange, queueOffsetRange, Styles.queueSlider);
+        }
+
+        void DrawBeforeRefractionToggle(Material material)
+        {
+            bool enabled = UniversalTransparentQueue.IsPreRefraction(material.renderQueue);
+            EditorGUI.BeginChangeCheck();
+            enabled = EditorGUILayout.Toggle(Styles.beforeRefraction, enabled);
+            if (EditorGUI.EndChangeCheck())
+            {
+                SetBeforeRefractionQueue(material, enabled);
+                UpdateMaterialSurfaceOptions(material, automaticRenderQueue: true);
+            }
+        }
+
+        /// <summary>
+        /// Applies HDRP's Before Refraction queue preset. Disabling restores the automatic queue.
+        /// </summary>
+        internal static void SetBeforeRefractionQueue(Material material, bool enabled)
+        {
+            if (enabled)
+            {
+                material.renderQueue = UniversalTransparentQueue.k_PreRefraction;
+                if (material.HasProperty(Property.QueueControl))
+                    material.SetFloat(Property.QueueControl, (float)QueueControl.UserOverride);
+            }
+            else
+            {
+                material.renderQueue = -1;
+                if (material.HasProperty(Property.QueueControl))
+                    material.SetFloat(Property.QueueControl, (float)QueueControl.Auto);
+            }
+
+            // Queue is material state; update the dependent refraction keywords immediately instead
+            // of waiting for the next material validation.
+            Rendering.Universal.ShaderGUI.LitGUI.SetScreenSpaceKeywords(material);
+            EditorUtility.SetDirty(material);
         }
 
         /// <summary>
@@ -735,8 +779,15 @@ namespace UnityEditor
             // Setup blending - consistent across all Universal RP shaders
             SetupMaterialBlendModeInternal(material, out int renderQueue);
 
+            // A Before Refraction material carries an explicit HDRP queue; automatic assignment
+            // must not turn it back into the default transparent queue. Switching the surface type
+            // back to Opaque must still win, so only preserve the queue while the computed queue is
+            // transparent.
+            bool keepExplicitQueue = UniversalTransparentQueue.IsPreRefraction(material.renderQueue) &&
+                renderQueue >= RenderQueueRange.transparent.lowerBound;
+
             // apply automatic render queue
-            if (automaticRenderQueue && (renderQueue != material.renderQueue))
+            if (automaticRenderQueue && !keepExplicitQueue && (renderQueue != material.renderQueue))
                 material.renderQueue = renderQueue;
 
             bool isShaderGraph = material.IsShaderGraph();

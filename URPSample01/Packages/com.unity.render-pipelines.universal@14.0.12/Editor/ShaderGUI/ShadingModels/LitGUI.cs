@@ -580,6 +580,9 @@ namespace UnityEditor.Rendering.Universal.ShaderGUI
             if (material.HasProperty("_RefractionModel"))
             {
                 int refractionModel = IsOpaque(material) ? 0 : Mathf.RoundToInt(material.GetFloat("_RefractionModel"));
+                // HDRP's canHaveRefraction: a Before Refraction material is drawn before the chain
+                // exists and never samples it, even if the model value is still present.
+                refractionModel = UniversalTransparentQueue.ResolveRefractionModel(material.renderQueue, refractionModel);
                 CoreUtils.SetKeyword(material, ShaderKeywordStrings.RefractionPlane, refractionModel == 1);
                 CoreUtils.SetKeyword(material, ShaderKeywordStrings.RefractionSphere, refractionModel == 2);
                 CoreUtils.SetKeyword(material, ShaderKeywordStrings.RefractionThin, refractionModel == 3);

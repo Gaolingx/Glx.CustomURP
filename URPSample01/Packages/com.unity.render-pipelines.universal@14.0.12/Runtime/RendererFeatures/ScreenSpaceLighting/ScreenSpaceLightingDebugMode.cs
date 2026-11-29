@@ -10,9 +10,9 @@ namespace UnityEngine.Rendering.Universal
         Off = 0,
         /// <summary>Private packed depth pyramid, sampled at the mip selected by debugMip.</summary>
         DepthPyramid = 1,
-        /// <summary>Color pyramid generated before transparents this frame.</summary>
+        /// <summary>Color pyramid generated after the pre-refraction queue this frame.</summary>
         CurrentColorPyramid = 2,
-        /// <summary>Color pyramid written last frame (opaque+sky).</summary>
+        /// <summary>Color pyramid written last frame (opaque+sky+pre-refraction).</summary>
         PreviousColor = 3,
         /// <summary>Depth captured together with the previous color history.</summary>
         PreviousDepth = 4,

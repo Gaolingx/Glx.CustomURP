@@ -11,10 +11,11 @@ namespace UnityEngine.Rendering.Universal
     // The main transparent pass is not touched: it keeps its own blend, depth test and depth write
     // state, and this pass never binds the camera depth target.
     //
-    // Runs before the transparent SSR trace (449) and before URP draws transparents (450).
+    // Runs before the transparent SSR trace (446), the pre-refraction draw (447) and URP's
+    // transparent draws (450).
     internal sealed class ScreenSpaceLightingTransparentDepthNormalsPass : ScriptableRenderPass
     {
-        internal const RenderPassEvent k_RenderPassEvent = (RenderPassEvent)((int)RenderPassEvent.BeforeRenderingTransparents - 3);
+        internal const RenderPassEvent k_RenderPassEvent = UniversalTransparentPassEvents.k_TransparentDepthNormals;
         internal const string k_ProfilingSamplerName = "SSL Transparent Depth Normals";
 
         static readonly ProfilingSampler s_ProfilingSampler = new ProfilingSampler(k_ProfilingSamplerName);

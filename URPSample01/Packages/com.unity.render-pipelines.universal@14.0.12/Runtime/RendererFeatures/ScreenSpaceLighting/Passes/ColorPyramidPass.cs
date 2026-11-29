@@ -2,11 +2,13 @@ using UnityEngine;
 
 namespace UnityEngine.Rendering.Universal
 {
-    // Builds this frame's pre-transparent color pyramid into the history write slot. Refraction
-    // samples it at render time and the next frame's SSR/SSGI read it as history.
+    // Builds this frame's color pyramid after the pre-refraction transparent queue and into the
+    // history write slot. Refraction samples it later in the same frame; the next frame's SSR/SSGI
+    // read it as history. The main transparent queue is drawn after this pass and is not in the
+    // chain, matching HDRP's ColorBufferMipChain content.
     internal sealed class ScreenSpaceLightingCurrentColorPyramidPass : ScriptableRenderPass
     {
-        internal const RenderPassEvent k_RenderPassEvent = RenderPassEvent.AfterRenderingSkybox;
+        internal const RenderPassEvent k_RenderPassEvent = UniversalTransparentPassEvents.k_ColorPyramid;
         internal const string k_ProfilingSamplerName = "SSL Current Color Pyramid";
 
         static readonly ProfilingSampler s_ProfilingSampler = new ProfilingSampler(k_ProfilingSamplerName);
@@ -84,7 +86,8 @@ namespace UnityEngine.Rendering.Universal
 
     // Captures the post-transparent depth and normals into the next history slot. The slot that this
     // frame's tracing reads is never written, so the previous history cannot be overwritten while it
-    // is still in use. The color chain itself is built by the current pyramid pass.
+    // is still in use. The color chain itself is built by the current pyramid pass after the
+    // pre-refraction queue.
     internal sealed class ScreenSpaceLightingColorHistoryCapturePass : ScriptableRenderPass
     {
         internal const RenderPassEvent k_RenderPassEvent = (RenderPassEvent)((int)RenderPassEvent.AfterRenderingTransparents + 1);

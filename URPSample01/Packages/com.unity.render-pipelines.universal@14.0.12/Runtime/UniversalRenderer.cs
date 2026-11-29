@@ -172,6 +172,8 @@ namespace UnityEngine.Rendering.Universal
         CopyDepthPass m_CopyDepthPass;
         CopyColorPass m_CopyColorPass;
         TransparentSettingsPass m_TransparentSettingsPass;
+        DrawObjectsPass m_RenderPreRefractionForwardPass;
+        DrawObjectsPass m_RenderTransparentForwardPassLow;
         DrawObjectsPass m_RenderTransparentForwardPass;
         InvokeOnRenderObjectCallbackPass m_OnRenderObjectCallbackPass;
         FinalBlitPass m_FinalBlitPass;
@@ -242,6 +244,9 @@ namespace UnityEngine.Rendering.Universal
         internal ColorGradingLutPass colorGradingLutPass { get => m_PostProcessPasses.colorGradingLutPass; }
         internal PostProcessPass postProcessPass { get => m_PostProcessPasses.postProcessPass; }
         internal PostProcessPass finalPostProcessPass { get => m_PostProcessPasses.finalPostProcessPass; }
+        internal DrawObjectsPass preRefractionForwardPass => m_RenderPreRefractionForwardPass;
+        internal DrawObjectsPass transparentForwardPassLow => m_RenderTransparentForwardPassLow;
+        internal DrawObjectsPass transparentForwardPassHigh => m_RenderTransparentForwardPass;
         internal RTHandle colorGradingLut { get => m_PostProcessPasses.colorGradingLut; }
         internal DeferredLights deferredLights { get => m_DeferredLights; }
 
@@ -395,7 +400,11 @@ namespace UnityEngine.Rendering.Universal
 #endif
             {
                 m_TransparentSettingsPass = new TransparentSettingsPass(RenderPassEvent.BeforeRenderingTransparents, data.shadowTransparentReceive);
-                m_RenderTransparentForwardPass = new DrawObjectsPass(URPProfileId.DrawTransparentObjects, false, RenderPassEvent.BeforeRenderingTransparents, RenderQueueRange.transparent, data.transparentLayerMask, m_DefaultStencilState, stencilData.stencilReference);
+                // HDRP's Before Refraction band is drawn before the SSL color pyramid; the rest of the
+                // transparent range is split around it because RenderQueueRange has no hole.
+                m_RenderPreRefractionForwardPass = new DrawObjectsPass("Render Pre-Refraction Objects", false, UniversalTransparentPassEvents.k_PreRefractionTransparent, UniversalTransparentQueue.preRefraction, data.transparentLayerMask, m_DefaultStencilState, stencilData.stencilReference);
+                m_RenderTransparentForwardPassLow = new DrawObjectsPass("Render Transparent Objects Below Pre-Refraction", false, UniversalTransparentPassEvents.k_MainTransparent, UniversalTransparentQueue.mainBelowPreRefraction, data.transparentLayerMask, m_DefaultStencilState, stencilData.stencilReference);
+                m_RenderTransparentForwardPass = new DrawObjectsPass(URPProfileId.DrawTransparentObjects, false, UniversalTransparentPassEvents.k_MainTransparent, UniversalTransparentQueue.mainAbovePreRefraction, data.transparentLayerMask, m_DefaultStencilState, stencilData.stencilReference);
             }
             m_OnRenderObjectCallbackPass = new InvokeOnRenderObjectCallbackPass(RenderPassEvent.BeforeRenderingPostProcessing);
 
@@ -683,6 +692,8 @@ namespace UnityEngine.Rendering.Universal
                 if (!needTransparencyPass)
                     return;
 #endif
+                EnqueuePass(m_RenderPreRefractionForwardPass);
+                EnqueuePass(m_RenderTransparentForwardPassLow);
                 EnqueuePass(m_RenderTransparentForwardPass);
                 return;
             }
@@ -927,6 +938,8 @@ namespace UnityEngine.Rendering.Universal
                 }    
 
                 m_RenderOpaqueForwardPass.m_IsActiveTargetBackBuffer = !intermediateRenderTexture;
+                m_RenderPreRefractionForwardPass.m_IsActiveTargetBackBuffer = !intermediateRenderTexture;
+                m_RenderTransparentForwardPassLow.m_IsActiveTargetBackBuffer = !intermediateRenderTexture;
                 m_RenderTransparentForwardPass.m_IsActiveTargetBackBuffer = !intermediateRenderTexture;
                 m_DrawSkyboxPass.m_IsActiveTargetBackBuffer = !intermediateRenderTexture;
 #if ENABLE_VR && ENABLE_XR_MODULE
@@ -1321,8 +1334,17 @@ namespace UnityEngine.Rendering.Universal
                         transparentPassDepthStoreAction = RenderBufferStoreAction.Resolve;
                 }
 
+                // The pre-refraction and below-band passes are not the last transparent writers, so
+                // they must store both targets instead of resolving or discarding them.
+                m_RenderPreRefractionForwardPass.ConfigureColorStoreAction(RenderBufferStoreAction.Store);
+                m_RenderPreRefractionForwardPass.ConfigureDepthStoreAction(RenderBufferStoreAction.Store);
+                m_RenderTransparentForwardPassLow.ConfigureColorStoreAction(RenderBufferStoreAction.Store);
+                m_RenderTransparentForwardPassLow.ConfigureDepthStoreAction(RenderBufferStoreAction.Store);
+
                 m_RenderTransparentForwardPass.ConfigureColorStoreAction(transparentPassColorStoreAction);
                 m_RenderTransparentForwardPass.ConfigureDepthStoreAction(transparentPassDepthStoreAction);
+                EnqueuePass(m_RenderPreRefractionForwardPass);
+                EnqueuePass(m_RenderTransparentForwardPassLow);
                 EnqueuePass(m_RenderTransparentForwardPass);
             }
             EnqueuePass(m_OnRenderObjectCallbackPass);

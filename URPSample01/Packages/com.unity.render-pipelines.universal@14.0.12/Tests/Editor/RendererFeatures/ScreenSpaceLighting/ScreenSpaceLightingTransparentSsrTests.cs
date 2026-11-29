@@ -42,19 +42,18 @@ namespace UnityEditor.Rendering.Universal.Tests
         }
 
         [Test]
-        public void TransparentPassesRunBetweenColorPyramidAndTransparents()
+        public void TransparentPassesRunBeforeTheColorPyramidAndTransparents()
         {
-            Assert.AreEqual(447, (int)ScreenSpaceLightingTransparentDepthNormalsPass.k_RenderPassEvent);
-            Assert.AreEqual(449, (int)ScreenSpaceLightingTransparentSsrPass.k_RenderPassEvent);
-            Assert.Less(
-                (int)ScreenSpaceLightingTransparentDepthNormalsPass.k_RenderPassEvent,
-                (int)ScreenSpaceLightingTransparentSsrPass.k_RenderPassEvent);
-            Assert.Less(
-                (int)ScreenSpaceLightingTransparentSsrPass.k_RenderPassEvent,
-                (int)RenderPassEvent.BeforeRenderingTransparents);
-            Assert.Greater(
-                (int)ScreenSpaceLightingTransparentDepthNormalsPass.k_RenderPassEvent,
-                (int)RenderPassEvent.AfterRenderingSkybox);
+            int prepass = (int)ScreenSpaceLightingTransparentDepthNormalsPass.k_RenderPassEvent;
+            int transparentSsr = (int)ScreenSpaceLightingTransparentSsrPass.k_RenderPassEvent;
+            int pyramid = (int)ScreenSpaceLightingCurrentColorPyramidPass.k_RenderPassEvent;
+
+            Assert.AreEqual(445, prepass);
+            Assert.AreEqual(446, transparentSsr);
+            Assert.Less(prepass, transparentSsr);
+            Assert.Less(transparentSsr, pyramid);
+            Assert.Less(transparentSsr, (int)RenderPassEvent.BeforeRenderingTransparents);
+            Assert.Greater(prepass, (int)RenderPassEvent.AfterRenderingSkybox);
         }
 
         [Test]

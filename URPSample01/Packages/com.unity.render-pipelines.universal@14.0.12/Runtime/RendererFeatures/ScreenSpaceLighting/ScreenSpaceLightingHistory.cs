@@ -14,7 +14,7 @@ namespace UnityEngine.Rendering.Universal
         public int resetCount { get; private set; }
         public int lastResetFrame { get; private set; }
         // Monotonic per-camera render serial. The transparent SSR pass requires that the transparent
-        // prepass produced its input with the same serial, which proves the 447 -> 449 order instead
+        // prepass produced its input with the same serial, which proves the 445 -> 446 order instead
         // of consuming the previous frame's depth and normals.
         internal int frameSerial { get; private set; }
         public int bufferIndex { get; private set; }
@@ -35,8 +35,9 @@ namespace UnityEngine.Rendering.Universal
         internal RTHandle depthPyramid => depthPyramidSource?.texture;
         internal ComputeBuffer depthPyramidOffsets => depthPyramidSource?.offsets;
 
-        // One Gaussian chain per frame is written into the history write slot. Refraction reads the
-        // fresh content in the same frame; SSR/SSGI read the slot written last frame.
+        // One Gaussian chain per frame is written into the history write slot after the
+        // pre-refraction queue. Refraction reads the fresh content in the same frame; SSR/SSGI read
+        // the slot written last frame.
         internal RTHandle writeColorPyramid => GetHistoryColorPyramid(writeSlot);
         internal int colorPyramidMipCount { get; private set; }
         internal RTHandle readColorPyramid { get; private set; }

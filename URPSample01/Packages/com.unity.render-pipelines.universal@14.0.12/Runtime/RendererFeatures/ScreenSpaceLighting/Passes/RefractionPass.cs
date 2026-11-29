@@ -6,10 +6,11 @@ namespace UnityEngine.Rendering.Universal
 {
     // Binds the material-facing inputs for screen-space refraction.
     //
-    // The pass runs after the opaque phase and before transparents. The color pyramid was generated
-    // at 400 (opaque + sky) so a refractive material never samples colors that the current frame has
-    // not written yet; transparent objects are intentionally absent from it (HDRP's pre-refraction
-    // transparent ordering is not migrated, see the support matrix).
+    // The pass runs after the pre-refraction transparent queue and the color pyramid (448), and
+    // before the main transparent draw (450). The chain contains opaque + sky + the Before
+    // Refraction queue, so a refractive material never samples colors that the current frame has
+    // not written yet, while Before Refraction transparents are visible in other transparents'
+    // refraction (HDRP's pre-refraction ordering).
     //
     // The opaque camera depth is bound as well: the material rejects the refracted offset when the
     // sampled pixel belongs to geometry in front of the refracting surface, which is HDRP's
@@ -24,9 +25,10 @@ namespace UnityEngine.Rendering.Universal
             Infinite = 2,
         }
 
-        // 448: after the transparent depth/normal prepass (447), before transparent SSR (449) and
-        // the URP transparent draw (450).
-        internal const RenderPassEvent k_RenderPassEvent = (RenderPassEvent)((int)RenderPassEvent.BeforeRenderingTransparents - 2);
+        // 449: after the transparent depth/normal prepass (445), transparent SSR (446), the
+        // pre-refraction draw (447) and the color pyramid (448); before the main transparent draws
+        // (450).
+        internal const RenderPassEvent k_RenderPassEvent = UniversalTransparentPassEvents.k_RefractionBind;
         internal const string k_ProfilingSamplerName = "SSL Refraction Bindings";
 
         static readonly ProfilingSampler s_ProfilingSampler = new ProfilingSampler(k_ProfilingSamplerName);
@@ -101,7 +103,8 @@ namespace UnityEngine.Rendering.Universal
             // whole effect instead of only scaling the screen-space weight.
             bool active = settings != null && settings.enabled.value && settings.intensity.value > 0f;
 
-            // The chain is written before transparents, so refraction samples this frame's content.
+            // The chain is written after the pre-refraction queue, so refraction samples this frame's
+            // opaque + sky + Before Refraction content.
             var colorPyramid = m_History != null ? m_History.writeColorPyramid : null;
             if (!active || m_History == null || !m_History.resourcesAllocated || colorPyramid == null)
             {

@@ -29,12 +29,23 @@ namespace UnityEditor.Rendering.Universal.Tests
         }
 
         [Test]
-        public void RefractionBindingsRunBeforeTransparentDraw()
+        public void RefractionBindingsRunAfterTheChainAndBeforeTheMainTransparentDraw()
         {
+            int prepass = (int)ScreenSpaceLightingTransparentDepthNormalsPass.k_RenderPassEvent;
+            int transparentSsr = (int)ScreenSpaceLightingTransparentSsrPass.k_RenderPassEvent;
+            int preRefraction = (int)UniversalTransparentPassEvents.k_PreRefractionTransparent;
+            int pyramid = (int)ScreenSpaceLightingCurrentColorPyramidPass.k_RenderPassEvent;
             int bindings = (int)ScreenSpaceLightingRefractionPass.k_RenderPassEvent;
-            Assert.AreEqual(448, bindings);
-            Assert.Greater(bindings, (int)ScreenSpaceLightingTransparentDepthNormalsPass.k_RenderPassEvent);
-            Assert.Less(bindings, (int)ScreenSpaceLightingTransparentSsrPass.k_RenderPassEvent);
+
+            Assert.AreEqual(445, prepass);
+            Assert.AreEqual(446, transparentSsr);
+            Assert.AreEqual(447, preRefraction);
+            Assert.AreEqual(448, pyramid);
+            Assert.AreEqual(449, bindings);
+            Assert.Less(prepass, transparentSsr);
+            Assert.Less(transparentSsr, preRefraction);
+            Assert.Less(preRefraction, pyramid);
+            Assert.Less(pyramid, bindings);
             Assert.Less(bindings, (int)RenderPassEvent.BeforeRenderingTransparents);
             Assert.Greater(bindings, (int)RenderPassEvent.AfterRenderingSkybox);
         }

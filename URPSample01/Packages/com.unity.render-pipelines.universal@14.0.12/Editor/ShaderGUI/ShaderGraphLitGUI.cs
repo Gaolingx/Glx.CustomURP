@@ -83,6 +83,10 @@ namespace UnityEditor
 
             if (!opaque && refractionModel != null)
             {
+                bool beforeRefraction = UnityEngine.Rendering.Universal.UniversalTransparentQueue.IsPreRefraction(material.renderQueue);
+                if (beforeRefraction)
+                    EditorGUILayout.HelpBox("Before Refraction materials are drawn before the color pyramid; refraction is disabled.", MessageType.Info);
+                EditorGUI.BeginDisabledGroup(beforeRefraction);
                 DoPopup(LitGUI.Styles.refractionModelText, refractionModel, LitGUI.Styles.refractionModelNames);
                 bool refracted = refractionModel.floatValue > 0.5f;
                 EditorGUI.BeginDisabledGroup(!refracted);
@@ -98,6 +102,7 @@ namespace UnityEditor
                         materialEditor.ShaderProperty(transmittanceDistance, "Transmittance Absorption Distance");
                     EditorGUI.indentLevel -= 2;
                 }
+                EditorGUI.EndDisabledGroup();
                 EditorGUI.EndDisabledGroup();
             }
         }

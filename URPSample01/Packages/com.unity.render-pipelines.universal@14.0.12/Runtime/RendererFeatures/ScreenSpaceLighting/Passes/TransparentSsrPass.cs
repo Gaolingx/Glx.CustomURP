@@ -5,10 +5,11 @@ namespace UnityEngine.Rendering.Universal
 {
     // Transparent Screen Space Reflections.
     //
-    // Trace rays start on the transparent surface written by the 447 prepass and march the opaque
+    // Trace rays start on the transparent surface written by the 445 prepass and march the opaque
     // Hi-Z, so a transparent object reflects the scene behind it instead of reusing the opaque
-    // background pixel. Radiance comes from the previous frame color pyramid because the current
-    // frame color pyramid is generated before transparents (400) and would not contain them.
+    // background pixel. Radiance comes from the previous frame color pyramid: this pass runs before
+    // the pre-refraction draw (447) and the color pyramid (448), so the current chain does not have
+    // the transparent surface yet.
     //
     // Transparent SSR always uses the Approximation algorithm, independent of the volume algorithm:
     // the reprojection has no temporal accumulation history of its own, and the PBR accumulation
@@ -21,7 +22,7 @@ namespace UnityEngine.Rendering.Universal
     // both the opaque and the transparent dispatches in the frame.
     internal sealed class ScreenSpaceLightingTransparentSsrPass : ScriptableRenderPass
     {
-        internal const RenderPassEvent k_RenderPassEvent = (RenderPassEvent)((int)RenderPassEvent.BeforeRenderingTransparents - 1);
+        internal const RenderPassEvent k_RenderPassEvent = UniversalTransparentPassEvents.k_TransparentSsr;
         internal const string k_ProfilingSamplerName = "Screen Space Reflections Transparent";
 
         static readonly ProfilingSampler s_ProfilingSampler = new ProfilingSampler(k_ProfilingSamplerName);
