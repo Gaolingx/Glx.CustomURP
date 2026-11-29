@@ -4,7 +4,7 @@
 
 ## 1. 来源与基线
 
-- Vendor 参考：`PLAN/TODO/26-PP-Improve/vendor/HDRP14Post/`，与 HDRP 14.0.12 逐字节一致。
+- Vendor 参考：`PLAN/Done/26-PP-Improve/vendor/HDRP14Post/`，与 HDRP 14.0.12 逐字节一致。
 - 已提交：`47f7c82` 计划、`448a7f3` vendor 基线、`9e81686` vendor 移出包、`cba2517` P0a shader 切片。
 - 初次把 `.cs` 放在 `Packages/.../Shaders/TODO` 时 Unity 直接编译并报 CS0246；因此 vendor 整体移到 `PLAN`，包内只放已适配的 shader/compute。该事实决定了本轮**不能再引入 HDRP C# 兼容层**。
 

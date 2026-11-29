@@ -63,7 +63,7 @@ managed allocation delta 900 bytes.
 ## Reproduce
 
 ```bash
-cd URPSample01/PLAN/TODO/26-PP-Improve/validation/p1/Player
+cd URPSample01/PLAN/Done/26-PP-Improve/validation/p1/Player
 "/c/Program Files/RenderDoc/renderdoccmd.exe" capture -w --opt-hook-children \
   -c "$(pwd)/manual" -d "$(pwd)" "$(pwd)/PostProcessingBloomPlayer.exe" \
   -pp-bloom-out "$(pwd)"

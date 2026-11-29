@@ -94,7 +94,7 @@ Assets/Tests/PostProcessing/  // 独立夹具/Profile/Renderer/PlayMode
 
 ## 3. 阶段计划
 
-> 每阶段结束必须可运行、可 A/B；证据写入 `PLAN/TODO/26-PP-Improve/validation/<phase>/`。
+> 每阶段结束必须可运行、可 A/B；证据写入 `PLAN/Done/26-PP-Improve/validation/<phase>/`。
 
 ### P0b 裁剪 + Bloom/Uber 接入（2–3 天）
 

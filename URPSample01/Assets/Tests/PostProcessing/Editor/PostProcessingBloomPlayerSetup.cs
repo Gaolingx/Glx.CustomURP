@@ -16,14 +16,14 @@ public static class PostProcessingBloomPlayerSetup
     const string RendererPath = "Assets/Settings/URP-HighFidelity-Renderer.asset";
     const string ProfilePath = "Assets/Tests/PostProcessing/Profiles/PostProcessingBloomProfile.asset";
     const string MaterialRoot = "Assets/Tests/PostProcessing/Materials";
-    const string OutputRoot = "PLAN/TODO/26-PP-Improve/validation/p1/Player";
+    const string OutputRoot = "PLAN/Done/26-PP-Improve/validation/p1/Player";
 
     const string DofScenePath = "Assets/Tests/PostProcessing/Scenes/PostProcessingDofPlayer.unity";
     const string DofProfilePath = "Assets/Tests/PostProcessing/Profiles/PostProcessingDofProfile.asset";
-    const string DofOutputRoot = "PLAN/TODO/26-PP-Improve/validation/p3/Player";
+    const string DofOutputRoot = "PLAN/Done/26-PP-Improve/validation/p3/Player";
 
     const string PlatformScenePath = "Assets/Tests/PostProcessing/Scenes/PostProcessingPlatformPlayer.unity";
-    const string PlatformOutputRoot = "PLAN/TODO/26-PP-Improve/validation/p4/Player";
+    const string PlatformOutputRoot = "PLAN/Done/26-PP-Improve/validation/p4/Player";
 
     [MenuItem("Tests/Post Processing/Create Bloom Player Scene")]
     public static void CreateScene()

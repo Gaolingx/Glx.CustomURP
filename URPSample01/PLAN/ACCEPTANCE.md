@@ -46,6 +46,7 @@
 | 22-Ray_Tracing_Inprove | ○ ACCEPTED（研究归档，未排期） | [research.md](Done/22-Ray_Tracing_Inprove/research.md)，base `52a2b78` | 调研轮而非实现轮：HDRP SSR/RTR 缺口清单；R2b 方向由 21-Ray_Compaction 承载 |
 | 24-GI-P0Correctness | ✅*（Editor 级；Player A/B 待取） | `ac1defc`；[HANDOFF](Done/24-GI-P0Correctness/HANDOFF.md)；G1 14/14 [XML](Done/24-GI-P0Correctness/validation/G1/Win64-Editor/Tests.xml)、D3D11 导入 0 error | 天空 miss、距离矩采样方向、八面体 seam 边界；缺 D3D11/D3D12 Player 生产者 A/B 与 GPU ms |
 | 25-GI-P1Quality | ✅*（Editor 级；Player A/B 待取） | `c69b394`；[HANDOFF](Done/25-GI-P1Quality/HANDOFF.md)；GI 14/14、RT 程序集 26/27 | 唯一失败 `T2.ManualSceneKnownVectors` 经暂存隔离判为既有问题（[证据](Done/25-GI-P1Quality/validation/Isolation/T2-preexisting.xml)）；P1-4/5/7 的 Player A/B、GPU ms 未取 |
+| 26-PP-Improve | ✅* | P0b/P1/P3/P3b/P4/P5 D3D11 编辑器/Player；EditMode 602/602、PlayMode 78/1、T12 34/34/35、三 API 0 shader error；G1 +0.412 ms PASS | [已知差异](Done/26-PP-Improve/KnownDifferences.md)：MSAA/正交无 Bokeh DoF、gamma/RGBM 跳过 Bloom/DoF；Android/GLES3/XR/HDR、观感、父版像素与 GPU 计数器 PENDING |
 
 ## 2. 01-ScreenSpaceLighting
 
@@ -680,7 +681,7 @@ P0 契约冻结、P1 虚拟命中表面与命中核、P2 未启动；P3（SSR 22
 
 ## 27. 26-PP-Improve（2026-11-29，P5 删除完成；PASS*）
 
-[计划](TODO/26-PP-Improve/plan.md) · [已知差异](TODO/26-PP-Improve/KnownDifferences.md) · [证据索引](TODO/26-PP-Improve/validation/README.md) · [P5 汇总](TODO/26-PP-Improve/validation/p5/P5_AcceptanceSummary.md)。
+[计划](Done/26-PP-Improve/plan.md) · [已知差异](Done/26-PP-Improve/KnownDifferences.md) · [证据索引](Done/26-PP-Improve/validation/README.md) · [P5 汇总](Done/26-PP-Improve/validation/p5/P5_AcceptanceSummary.md)。
 
 HDRP Bloom、Uber 数学与 physically based DoF 迁入 URP；P2（TAA）暂缓，保留 URP TAA。P5 删除 `Bloom.shader` 的 URP 金字塔、`BokehDepthOfField.shader` 与 `useHDRPEffects` 开关，UberPost 只保留 HDRP 分支。删除前 EditMode 615/615、PlayMode 78/1、T12 34/34/35、D3D11/D3D12/Vulkan 导入 0 shader error；删除后 EditMode 602/602（移除 13 个相关用例）、PlayMode 78/1、T12 34/34/35 且 85/85 图像像素一致、三 API 导入 0；D3D11 Player `Report.json` passed，Default/Stack/UI 与 P4 逐字节一致，MSAA/Ortho 仅因 Bokeh 回退删除而变化（mean 1.99/4.60，max 52/87）。G1 帧时间为 HDRP 0.890 ms vs URP 0.478 ms（+0.412 ms，PASS，`3dfde63`）。
 

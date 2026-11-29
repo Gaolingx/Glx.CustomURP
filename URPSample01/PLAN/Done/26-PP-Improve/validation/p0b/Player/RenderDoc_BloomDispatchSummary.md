@@ -51,7 +51,7 @@ File: `PP_Bloom_URP_frame162.rdc` (D3D11).
 ## Reproduce
 
 ```bash
-cd URPSample01/PLAN/TODO/26-PP-Improve/validation/p0b/Player
+cd URPSample01/PLAN/Done/26-PP-Improve/validation/p0b/Player
 "/c/Program Files/RenderDoc/renderdoccmd.exe" capture -w --opt-hook-children \
   -c "$(pwd)/manual" -d "$(pwd)" "$(pwd)/PostProcessingBloomPlayer.exe" \
   -pp-bloom-out "$(pwd)"
