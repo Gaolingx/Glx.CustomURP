@@ -29,6 +29,7 @@ Shader "Hidden/Universal Render Pipeline/UberPost"
 
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/Common.hlsl"
+        #include "Packages/com.unity.render-pipelines.universal/Shaders/HDRPPostProcess/BloomCommon.hlsl"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Debug/DebuggingFullscreen.hlsl"
         #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/FoveatedRendering.hlsl"
 
@@ -52,6 +53,8 @@ Shader "Hidden/Universal Render Pipeline/UberPost"
         float4 _UserLut_Params;
         float4 _Bloom_Params;
         float _Bloom_RGBM;
+        float _Bloom_HDRP;
+        float4 _BloomThreshold;
         float4 _LensDirt_Params;
         float _LensDirt_Intensity;
         float4 _Distortion_Params1;
@@ -202,8 +205,20 @@ Shader "Hidden/Universal Render Pipeline/UberPost"
                     bloom.xyz = DecodeRGBM(bloom);
                 }
 
-                bloom.xyz *= BloomIntensity;
-                color += bloom.xyz * BloomTint;
+                UNITY_BRANCH
+                if (_Bloom_HDRP > 0.0)
+                {
+                    // HDRP energy-conserving composite: keep the above-threshold core sharp and
+                    // add the bloom pyramid, instead of adding the whole bloom texture on top.
+                    float3 sceneColor = color;
+                    float3 thresholdedColor = QuadraticThreshold(sceneColor, _BloomThreshold.x, _BloomThreshold.yzw);
+                    color = lerp(sceneColor, (sceneColor - thresholdedColor) + (bloom.xyz * BloomTint), BloomIntensity);
+                }
+                else
+                {
+                    bloom.xyz *= BloomIntensity;
+                    color += bloom.xyz * BloomTint;
+                }
 
                 #if defined(BLOOM_DIRT)
                 {

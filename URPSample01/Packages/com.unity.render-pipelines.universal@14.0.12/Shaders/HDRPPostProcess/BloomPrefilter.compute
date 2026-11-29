@@ -18,6 +18,9 @@ RW_TEXTURE2D_X(CTYPE, _OutputTexture);
 CBUFFER_START(cb0)
     float4 _TexelSize;
     float4 _BloomThreshold;
+    // URP adaptation: URP Bloom.clamp caps the prefiltered bloom contribution. HDRP has no
+    // equivalent; the ceiling is applied to the weighted average before it leaves this kernel.
+    float _BloomClampMax;
 CBUFFER_END
 
 float3 BilinearSample(float2 uv, float2 offset, out float weight)
@@ -104,6 +107,9 @@ void KMain(uint3 dispatchThreadId : SV_DispatchThreadID)
 
     // Guard bands
     output *= all(dispatchThreadId.xy <= uint2(_TexelSize.xy));
+
+    // URP adaptation: keep Bloom.clamp semantics from the URP prefilter.
+    output = min(output, _BloomClampMax);
 
 #ifdef ENABLE_ALPHA
     _OutputTexture[COORD_TEXTURE2D_X(posInputs.positionSS)] = float4(output,1);

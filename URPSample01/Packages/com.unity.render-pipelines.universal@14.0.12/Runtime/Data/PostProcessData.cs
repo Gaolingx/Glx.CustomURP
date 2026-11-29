@@ -136,6 +136,24 @@ namespace UnityEngine.Rendering.Universal
             /// </summary>
             [Reload("Shaders/PostProcessing/FinalPost.shader")]
             public Shader finalPostPassPS;
+
+            /// <summary>
+            /// The HDRP-style Bloom prefilter compute shader.
+            /// </summary>
+            [Reload("Shaders/HDRPPostProcess/BloomPrefilter.compute")]
+            public ComputeShader bloomPrefilterCS;
+
+            /// <summary>
+            /// The HDRP-style Bloom blur and downsample compute shader.
+            /// </summary>
+            [Reload("Shaders/HDRPPostProcess/BloomBlur.compute")]
+            public ComputeShader bloomBlurCS;
+
+            /// <summary>
+            /// The HDRP-style Bloom upsample compute shader.
+            /// </summary>
+            [Reload("Shaders/HDRPPostProcess/BloomUpsample.compute")]
+            public ComputeShader bloomUpsampleCS;
         }
 
         /// <summary>

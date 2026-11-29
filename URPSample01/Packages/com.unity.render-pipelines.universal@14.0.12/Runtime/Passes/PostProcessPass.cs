@@ -76,6 +76,12 @@ namespace UnityEngine.Rendering.Universal
         readonly GraphicsFormat m_SMAAEdgeFormat;
         readonly GraphicsFormat m_GaussianCoCFormat;
 
+        // HDRP-derived effect implementations, opted in per renderer.
+        readonly bool m_UseHDRPEffects;
+        readonly HDRPBloom m_HDRPBloom;
+        readonly GraphicsFormat m_HDRPBloomFormat;
+        readonly bool m_HDRPBloomSupported;
+
         int m_DitheringTextureIndex;
         RenderTargetIdentifier[] m_MRT2;
         Vector4[] m_BokehKernel;
@@ -185,6 +191,16 @@ namespace UnityEngine.Rendering.Universal
                     : GraphicsFormat.R8G8B8A8_UNorm;
                 m_UseRGBM = true;
             }
+
+            m_UseHDRPEffects = postProcessParams.useHDRPEffects;
+            m_HDRPBloomFormat = GraphicsFormat.None;
+            if (m_UseHDRPEffects && !m_UseRGBM && QualitySettings.activeColorSpace == ColorSpace.Linear)
+            {
+                m_HDRPBloom = new HDRPBloom(data.shaders);
+                if (m_HDRPBloom.isValid)
+                    m_HDRPBloomFormat = HDRPBloom.SelectFormat(m_DefaultHDRFormat);
+            }
+            m_HDRPBloomSupported = m_HDRPBloom != null && m_HDRPBloom.isValid && m_HDRPBloomFormat != GraphicsFormat.None;
         }
 
         /// <summary>
@@ -1063,6 +1079,61 @@ namespace UnityEngine.Rendering.Universal
 
         void SetupBloom(CommandBuffer cmd, RTHandle source, Material uberMaterial)
         {
+            bool useHDRP = false;
+            var thresholdParams = Vector4.zero;
+            if (m_HDRPBloomSupported)
+                useHDRP = m_HDRPBloom.Render(cmd, m_Bloom, m_Descriptor, source, m_BloomMipDown, m_BloomMipUp, m_HDRPBloomFormat, out thresholdParams);
+
+            if (!useHDRP)
+                SetupURPBloom(cmd, source);
+
+            // Setup bloom on uber
+            var tint = m_Bloom.tint.value.linear;
+            var luma = ColorUtils.Luminance(tint);
+            tint = luma > 0f ? tint * (1f / luma) : Color.white;
+
+            var bloomParams = new Vector4(m_Bloom.intensity.value, tint.r, tint.g, tint.b);
+            uberMaterial.SetVector(ShaderConstants._Bloom_Params, bloomParams);
+            uberMaterial.SetFloat(ShaderConstants._Bloom_RGBM, !useHDRP && m_UseRGBM ? 1f : 0f);
+            uberMaterial.SetFloat(ShaderConstants._Bloom_HDRP, useHDRP ? 1f : 0f);
+            if (useHDRP)
+                uberMaterial.SetVector(ShaderConstants._BloomThreshold, thresholdParams);
+
+            cmd.SetGlobalTexture(ShaderConstants._Bloom_Texture, m_BloomMipUp[0]);
+
+            // Setup lens dirtiness on uber
+            // Keep the aspect ratio correct & center the dirt texture, we don't want it to be
+            // stretched or squashed
+            var dirtTexture = m_Bloom.dirtTexture.value == null ? Texture2D.blackTexture : m_Bloom.dirtTexture.value;
+            float dirtRatio = dirtTexture.width / (float)dirtTexture.height;
+            float screenRatio = m_Descriptor.width / (float)m_Descriptor.height;
+            var dirtScaleOffset = new Vector4(1f, 1f, 0f, 0f);
+            float dirtIntensity = m_Bloom.dirtIntensity.value;
+
+            if (dirtRatio > screenRatio)
+            {
+                dirtScaleOffset.x = screenRatio / dirtRatio;
+                dirtScaleOffset.z = (1f - dirtScaleOffset.x) * 0.5f;
+            }
+            else if (screenRatio > dirtRatio)
+            {
+                dirtScaleOffset.y = dirtRatio / screenRatio;
+                dirtScaleOffset.w = (1f - dirtScaleOffset.y) * 0.5f;
+            }
+
+            uberMaterial.SetVector(ShaderConstants._LensDirt_Params, dirtScaleOffset);
+            uberMaterial.SetFloat(ShaderConstants._LensDirt_Intensity, dirtIntensity);
+            uberMaterial.SetTexture(ShaderConstants._LensDirt_Texture, dirtTexture);
+
+            // Keyword setup - a bit convoluted as we're trying to save some variants in Uber...
+            if (m_Bloom.highQualityFiltering.value)
+                uberMaterial.EnableKeyword(dirtIntensity > 0f ? ShaderKeywordStrings.BloomHQDirt : ShaderKeywordStrings.BloomHQ);
+            else
+                uberMaterial.EnableKeyword(dirtIntensity > 0f ? ShaderKeywordStrings.BloomLQDirt : ShaderKeywordStrings.BloomLQ);
+        }
+
+        void SetupURPBloom(CommandBuffer cmd, RTHandle source)
+        {
             // Start at half-res
             int downres = 1;
             switch (m_Bloom.downscale.value)
@@ -1132,46 +1203,6 @@ namespace UnityEngine.Rendering.Universal
                 Blitter.BlitCameraTexture(cmd, highMip, dst, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store, bloomMaterial, 3);
             }
 
-            // Setup bloom on uber
-            var tint = m_Bloom.tint.value.linear;
-            var luma = ColorUtils.Luminance(tint);
-            tint = luma > 0f ? tint * (1f / luma) : Color.white;
-
-            var bloomParams = new Vector4(m_Bloom.intensity.value, tint.r, tint.g, tint.b);
-            uberMaterial.SetVector(ShaderConstants._Bloom_Params, bloomParams);
-            uberMaterial.SetFloat(ShaderConstants._Bloom_RGBM, m_UseRGBM ? 1f : 0f);
-
-            cmd.SetGlobalTexture(ShaderConstants._Bloom_Texture, m_BloomMipUp[0]);
-
-            // Setup lens dirtiness on uber
-            // Keep the aspect ratio correct & center the dirt texture, we don't want it to be
-            // stretched or squashed
-            var dirtTexture = m_Bloom.dirtTexture.value == null ? Texture2D.blackTexture : m_Bloom.dirtTexture.value;
-            float dirtRatio = dirtTexture.width / (float)dirtTexture.height;
-            float screenRatio = m_Descriptor.width / (float)m_Descriptor.height;
-            var dirtScaleOffset = new Vector4(1f, 1f, 0f, 0f);
-            float dirtIntensity = m_Bloom.dirtIntensity.value;
-
-            if (dirtRatio > screenRatio)
-            {
-                dirtScaleOffset.x = screenRatio / dirtRatio;
-                dirtScaleOffset.z = (1f - dirtScaleOffset.x) * 0.5f;
-            }
-            else if (screenRatio > dirtRatio)
-            {
-                dirtScaleOffset.y = dirtRatio / screenRatio;
-                dirtScaleOffset.w = (1f - dirtScaleOffset.y) * 0.5f;
-            }
-
-            uberMaterial.SetVector(ShaderConstants._LensDirt_Params, dirtScaleOffset);
-            uberMaterial.SetFloat(ShaderConstants._LensDirt_Intensity, dirtIntensity);
-            uberMaterial.SetTexture(ShaderConstants._LensDirt_Texture, dirtTexture);
-
-            // Keyword setup - a bit convoluted as we're trying to save some variants in Uber...
-            if (m_Bloom.highQualityFiltering.value)
-                uberMaterial.EnableKeyword(dirtIntensity > 0f ? ShaderKeywordStrings.BloomHQDirt : ShaderKeywordStrings.BloomHQ);
-            else
-                uberMaterial.EnableKeyword(dirtIntensity > 0f ? ShaderKeywordStrings.BloomLQDirt : ShaderKeywordStrings.BloomLQ);
         }
 
 #endregion
@@ -1653,6 +1684,8 @@ namespace UnityEngine.Rendering.Universal
             public static readonly int _Bloom_Params = Shader.PropertyToID("_Bloom_Params");
             public static readonly int _Bloom_RGBM = Shader.PropertyToID("_Bloom_RGBM");
             public static readonly int _Bloom_Texture = Shader.PropertyToID("_Bloom_Texture");
+            public static readonly int _Bloom_HDRP = Shader.PropertyToID("_Bloom_HDRP");
+            public static readonly int _BloomThreshold = Shader.PropertyToID("_BloomThreshold");
             public static readonly int _LensDirt_Texture = Shader.PropertyToID("_LensDirt_Texture");
             public static readonly int _LensDirt_Params = Shader.PropertyToID("_LensDirt_Params");
             public static readonly int _LensDirt_Intensity = Shader.PropertyToID("_LensDirt_Intensity");

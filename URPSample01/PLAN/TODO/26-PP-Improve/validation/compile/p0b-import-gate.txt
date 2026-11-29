@@ -1,0 +1,16 @@
+Unity 2022.3.62f1, Windows editor, D3D11 import gate.
+
+Command (run from the repository root):
+  "D:/Program Files/Unity/Hub/Editor/2022.3.62f1/Editor/Unity.exe" \
+    -batchmode -quit \
+    -projectPath "URPSample01" \
+    -logFile "URPSample01/Logs/pp-p0b-final.log"
+
+Result:
+  exit code                       0
+  "Shader error" count            0
+  "error CS" count                0
+
+Scope:
+  This covers C# compilation and D3D11 editor shader/compute import only.
+  It does not prove D3D12/Vulkan support, player runtime, or pixel output.

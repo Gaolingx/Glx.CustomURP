@@ -19,6 +19,10 @@ namespace UnityEngine.Rendering.Universal
         /// </summary>
         /// <seealso cref="GraphicsFormat"/>
         public GraphicsFormat requestHDRFormat;
+        /// <summary>
+        /// Use the HDRP-derived post-processing effect implementations where available.
+        /// </summary>
+        public bool useHDRPEffects;
 
         /// <summary>
         /// A static factory function for default initialization of PostProcessParams.
@@ -29,6 +33,7 @@ namespace UnityEngine.Rendering.Universal
             PostProcessParams ppParams;
             ppParams.blitMaterial = null;
             ppParams.requestHDRFormat = GraphicsFormat.None;
+            ppParams.useHDRPEffects = false;
             return ppParams;
         }
     }

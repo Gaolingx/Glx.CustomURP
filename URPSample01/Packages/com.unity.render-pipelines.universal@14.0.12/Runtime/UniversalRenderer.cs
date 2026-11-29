@@ -404,6 +404,7 @@ namespace UnityEngine.Rendering.Universal
                 var postProcessParams = PostProcessParams.Create();
                 postProcessParams.blitMaterial = m_BlitMaterial;
                 postProcessParams.requestHDRFormat = GraphicsFormat.B10G11R11_UFloatPack32;
+                postProcessParams.useHDRPEffects = data.useHDRPEffects;
                 var asset = UniversalRenderPipeline.asset;
                 if (asset)
                     postProcessParams.requestHDRFormat = UniversalRenderPipeline.MakeRenderTextureGraphicsFormat(asset.supportsHDR, asset.hdrColorBufferPrecision, false);

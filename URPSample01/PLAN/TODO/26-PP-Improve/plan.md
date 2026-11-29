@@ -1,6 +1,6 @@
 # 26-PP-Improve（修订）：把 HDRP 效果迁移进 URP 后处理，不引入 HDRP 兼容层
 
-**状态：** 计划修订（2026-11-29），待提交后继续 P0b。本文不是签收。
+**状态：** P0b 已实现并完成 Editor 级验证（2026-11-29）；运行时 A/B 与 RenderDoc 门禁未取。本文不是签收。
 **基线：** `cba2517`（P0a 着色器切片）；计划/基线提交 `47f7c82`、`448a7f3`、`9e81686`。
 **范围变更：** 放弃“整套替换 HDRP PostProcessing 栈 + HDRP 兼容层”的方案。**不移植** HDRP Exposure、HDRP Volume 组件、`HDCamera`/`FrameSettings`/`HDShaderIDs`/`HDUtils`、RenderGraph shim、3D LUT、TAAU 以及依赖 HDRP 相机/质量参数的选项。**主要迁移** Bloom、UberPost、DoF、TAA 等效果算法，宿主仍是 URP 的 `PostProcessPass`，曝光/颜色分级/Final/UI/HDR 输出继续使用 URP 语义。
 
@@ -109,6 +109,15 @@ Assets/Tests/PostProcessing/  // 独立夹具/Profile/Renderer/PlayMode
 - D3D11 导入 0 shader/C# error；Bloom on/off A/B；Uber off 路径与父版 1e-6 内；120 帧无 RTHandle 泄漏；RenderDoc 看到 Bloom prefilter/blur/upsample dispatch。
 - 若 compute 在 Vulkan/D3D12 上失败，记录并调整格式/绑定。
 
+**实施记录（2026-11-29）：**
+- `PostProcessData.ShaderResources` 增加 `bloomPrefilterCS`/`bloomBlurCS`/`bloomUpsampleCS`，并在 `PostProcessData.asset` 写入 GUID。
+- 新增 `Runtime/PostProcessing/HDRP/HDRPBloom.cs`：UAV mip 分配、HDRP mip 计数与尺寸、guard band dispatch、threshold/scatter/clamp 参数、shim 全局尺寸；格式按 `FormatUsage.LoadStore` 选择，失败回退 URP。
+- `PostProcessPass.SetupBloom` 拆为 HDRP/URP 两条路径；`useHDRPEffects`（默认关）经 `PostProcessParams` 传入；仅在 Linear、非 RGBM、compute 与 UAV 可用时启用 HDRP。
+- `UberPost.shader` 增加运行时 `_Bloom_HDRP` 分支与 `QuadraticThreshold` 能量守恒合成；关闭时保留原 URP 加法路径。
+- `BloomPrefilter.compute` 增加 `_BloomClampMax`，保留 URP `Bloom.clamp` 语义（对 HDRP 原文件的唯一运行路径改动）。
+- 已取证据：`validation/compile/p0b-import-gate.txt`（exit 0，0 shader/0 C# error）、`validation/runtime/EditMode-2026-11-29.xml`（613 项，612 通过；1 项为无关的既有 SSR 源文本断言）。
+- 未取：Bloom/A-B 像素、Uber off 1e-6、RenderDoc dispatch、120 帧泄漏、D3D12/Vulkan 绑定。详见 `validation/README.md`。
+
 ### P1 UberPost 完整迁移（2–3 天）
 
 交付：
@@ -196,7 +205,7 @@ Assets/Tests/PostProcessing/  // 独立夹具/Profile/Renderer/PlayMode
 ## 6. 提交策略
 
 - **C0（本修订）**：`docs(pp): scope HDRP effect migration without HDRP compatibility layer`。
-- **P0b**：`refactor(pp): trim unused HDRP slice and wire bloom compute`。
+- **P0b**：`feat(pp): wire HDRP bloom compute behind useHDRPEffects`。
 - **P1**：`feat(pp): migrate HDRP uber composition into URP fragment pass`。
 - **P2**：`feat(pp): port HDRP TAA accumulation into URP TAA`。
 - **P3**：`feat(pp): port HDRP depth of field compute chain`。
