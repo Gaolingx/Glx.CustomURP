@@ -179,6 +179,7 @@ namespace UnityEngine.Rendering.Universal
             config.countZ = m_Settings.probeGridCounts.z;
             config.budget = m_Settings.probeBatchSize;
             config.raysPerProbe = m_Settings.probeRaysPerProbe;
+            config.previousWeight = m_Settings.probeHysteresis;
             config.feedback = m_Settings.probeFeedback;
             config.relocation = m_Settings.probeRelocation;
             config.classification = m_Settings.probeClassification;

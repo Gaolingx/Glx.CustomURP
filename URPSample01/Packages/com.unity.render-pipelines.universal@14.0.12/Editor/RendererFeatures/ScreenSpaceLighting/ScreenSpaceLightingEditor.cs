@@ -15,7 +15,7 @@ namespace UnityEditor.Rendering.Universal
         internal static readonly string[] k_ProbeFields =
         {
             "probeGridOrigin", "probeGridSpacing", "probeGridCounts",
-            "probeBatchSize", "probeRaysPerProbe",
+            "probeBatchSize", "probeRaysPerProbe", "probeHysteresis",
             "probeFeedback", "probeRelocation", "probeClassification", "probeCoverage"
         };
 

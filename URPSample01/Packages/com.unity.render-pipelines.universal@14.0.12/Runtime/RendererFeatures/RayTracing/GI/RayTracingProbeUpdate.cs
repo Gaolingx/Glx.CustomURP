@@ -124,7 +124,7 @@ namespace UnityEngine.Rendering.Universal
             m_Config.countY = Mathf.Clamp(m_Config.countY, 1, 16);
             m_Config.countZ = Mathf.Clamp(m_Config.countZ, 1, 16);
             m_Config.budget = Mathf.Clamp(m_Config.budget, 1, m_Config.count);
-            m_Config.raysPerProbe = Mathf.Clamp(m_Config.raysPerProbe, FixedRays, 512);
+            m_Config.raysPerProbe = Mathf.Clamp(m_Config.raysPerProbe, FixedRays, 1024);
             m_Trace = trace;
             m_Update = update;
             m_ZeroProbes = new uint[m_Config.count];

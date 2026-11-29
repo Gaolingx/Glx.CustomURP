@@ -59,9 +59,14 @@ namespace UnityEngine.Rendering.Universal
         // activation rules stay at the B0-frozen values; only the placement is authored here.
         [SerializeField] internal Vector3 probeGridOrigin = new Vector3(-3.5f, 0.5f, -3.5f);
         [SerializeField, Min(0.01f)] internal float probeGridSpacing = 1f;
-        [SerializeField] internal Vector3Int probeGridCounts = new Vector3Int(8, 4, 8);
-        [SerializeField, Range(1, 256)] internal int probeBatchSize = 16;
-        [SerializeField, Range(32, 512)] internal int probeRaysPerProbe = 128;
+        [SerializeField, Tooltip("Probe counts per axis. The producer clamps each axis to 16 (atlas texture size), so a larger authored axis is truncated: 32 x 16 x 32 runs as 16 x 16 x 16.")]
+        internal Vector3Int probeGridCounts = new Vector3Int(8, 4, 8);
+        [SerializeField, Range(1, 1024), Tooltip("Probes updated per batch. Raising it raises the per-frame ray budget and shortens a full sweep, prioritizing convergence over frame time.")]
+        internal int probeBatchSize = 16;
+        [SerializeField, Range(32, 1024), Tooltip("Rays traced per probe visit, including the 32 fixed maintenance rays. Raising it lowers the noise each visit writes into the cache, prioritizing quality over frame time.")]
+        internal int probeRaysPerProbe = 128;
+        [SerializeField, Range(0f, 0.95f), Tooltip("Share of the previous irradiance kept on each probe visit, so 0.75 replaces a quarter of it. Raising it smooths the rolling update at the cost of slower convergence. Applied live; changing it does not rebuild the cache.")]
+        internal float probeHysteresis = 0.75f;
         [SerializeField] internal bool probeFeedback = true;
         [SerializeField] internal bool probeRelocation = true;
         [SerializeField] internal bool probeClassification = true;
