@@ -1,0 +1,9 @@
+mode=FrameTiming vsync=0 targetFrameRate=-1
+frame timing: default=True eligible=True api=Direct3D11 shaderLevel=50
+frame timing: HDRP round=0 order=0 median=0.887 mean=0.937 p95=1.130
+frame timing: URP round=0 order=1 median=0.479 mean=0.515 p95=0.603
+frame timing: URP round=1 order=0 median=0.478 mean=0.507 p95=0.594
+frame timing: HDRP round=1 order=1 median=0.890 mean=0.961 p95=1.363
+frame timing: HDRP round=2 order=0 median=0.893 mean=0.975 p95=1.426
+frame timing: URP round=2 order=1 median=0.476 mean=0.520 p95=0.705
+frame timing: HDRP median=0.890 URP median=0.478 delta=0.412

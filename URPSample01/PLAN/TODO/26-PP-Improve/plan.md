@@ -1,6 +1,6 @@
 # 26-PP-Improve（修订）：把 HDRP 效果迁移进 URP 后处理，不引入 HDRP 兼容层
 
-**状态：** P0b、P1、P3（DoF）、P3b（2-mip 颜色金字塔）与 P4（默认开启 + 平台门禁）已实现并完成 D3D11 编辑器/Player 验证（2026-11-29）；P2（TAA）暂缓；Android/GLES3 真机、XR、HDR 显示端与 G1 帧时间未取。本文不是签收。
+**状态：** P0b、P1、P3（DoF）、P3b（2-mip 颜色金字塔）与 P4（默认开启 + 平台门禁 + G1 帧时间）已实现并完成 D3D11 编辑器/Player 验证（2026-11-29）；P2（TAA）暂缓；Android/GLES3 真机、XR、HDR 显示端、观感签收与 GPU pass 计数器未取。本文不是签收。
 **基线：** `cba2517`（P0a 着色器切片）；计划/基线提交 `47f7c82`、`448a7f3`、`9e81686`。
 **范围变更：** 放弃“整套替换 HDRP PostProcessing 栈 + HDRP 兼容层”的方案。**不移植** HDRP Exposure、HDRP Volume 组件、`HDCamera`/`FrameSettings`/`HDShaderIDs`/`HDUtils`、RenderGraph shim、3D LUT、TAAU 以及依赖 HDRP 相机/质量参数的选项。**主要迁移** Bloom、UberPost、DoF、TAA 等效果算法，宿主仍是 URP 的 `PostProcessPass`，曝光/颜色分级/Final/UI/HDR 输出继续使用 URP 语义。
 
@@ -195,7 +195,8 @@ Assets/Tests/PostProcessing/  // 独立夹具/Profile/Renderer/PlayMode
 - 证据：`validation/p4/Player/`。`Report.json` 全部 passed：默认开启 True；MSAA/正交 delta 0.00700/0.18158；相机栈采样 1.000 vs 基线 0.265；UI 像素 (230,28,28)；rollback delta 0.02099；六张截图 non-finite 0；120 帧 RT 32→32，托管 +296 B。
 - RenderDoc：Default 的 Bloom 12 dispatch、Bokeh 6 dispatch + 1 blit；MSAA/Ortho 的 Bloom 仍 12 dispatch，Bokeh 0 dispatch + 5 draw（URP 回退）；URP rollback 为 Bloom 0 dispatch + 16 draw、Bokeh 0 dispatch + 5 draw；Stack 抓帧有 `P4 Overlay Camera` 子 pass 与 `DrawOpaqueObjects`；UI 抓帧有 `UGUI.Rendering.RenderOverlays`/`Canvas.RenderOverlays`。
 - 编译门禁：dotnet 0 error；D3D11/D3D12/Vulkan（`-force-vulkan`）编辑器导入 exit 0、0 shader error。运行时门禁：EditMode 615/615；PlayMode 79 总 / 78 passed / 1 ignored / 0 failed。P4 没有改 shader 源，变体预算不变（基准 6144/1280）。
-- 未取：Android Vulkan/GLES3 真机、XR 设备、HDR 显示端、观感签收、GPU pass 计数器、G1 帧时间回归（标 PENDING）。
+- G1 帧时间（补充，2026-11-29）：新增 `FrameTiming` 模式，同 Player 内交替切换 `useHDRPEffects`（P4 前默认＝URP 路径，作为 parent-equivalent 控制，不是父版二进制），3 轮 × 每路径 600 帧取中位数；HDRP 0.890 ms vs URP 0.478 ms，delta +0.412 ms（≤ +0.5 ms，PASS），证据在 `validation/p4/FrameTiming/`。该测量关 VSync、1280x720 不封顶，属 CPU 提交受限的全帧对照。
+- 未取：Android Vulkan/GLES3 真机、XR 设备、HDR 显示端、观感签收、GPU pass 计数器（标 PENDING）。
 - 已知取舍：GLES3/无 compute 上后处理会整段消失（仅最终 blit），这是 D7 的显式决定；旧资产若未序列化该字段会跟随新默认。
 
 ### P5 验收与删除被替换实现（2–3 天）

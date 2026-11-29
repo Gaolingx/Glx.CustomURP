@@ -155,8 +155,9 @@ is the quarter-res average retained as the only further level.
 Status: platform/integration checkpoint. `useHDRPEffects` is on by default;
 GL/GLES or no-compute skips the whole post stack (final blit + one warning);
 MSAA, orthographic, camera stacking, UI overlay and the URP rollback pass
-in a D3D11 player. Still open: Android Vulkan/GLES3 and XR devices, HDR
-display, art sign-off, GPU pass counters and G1 frame-time regression.
+in a D3D11 player. G1 frame timing was added as a follow-up (see below).
+Still open: Android Vulkan/GLES3 and XR devices, HDR display, art sign-off,
+GPU pass counters.
 
 Taken:
 
@@ -189,3 +190,19 @@ Taken:
 P4 does not change shader sources, so the variant budget is unchanged
 (parent baseline 6144/1280). The GLES3/no-compute branch is code-inspected
 only; no such device is available here.
+
+## P4 G1 frame timing (2026-11-29)
+
+Status: G1 PASS on D3D11. The control is the same player and scene with
+`useHDRPEffects` switched off (parent-equivalent control, not a parent-revision
+binary). The new `FrameTiming` mode (`-pp-mode FrameTiming`) disables VSync,
+runs three alternating rounds of 30 settle + 600 measured frames per path and
+takes the median of the three leg medians.
+
+- HDRP default median **0.890 ms**, URP rollback median **0.478 ms**,
+  delta **+0.412 ms** (gate: <= +0.5 ms).
+- `p4/FrameTiming/Report.json` has `frameTimingPassed = true` and exit code 0;
+  `P4_FrameTimingSummary.md` records the per-round table and caveats.
+- Uncapped 1280x720 wall clock is CPU-submission bound, so this measures the
+  added submission cost rather than a GPU-bound budget. GPU per-pass hardware
+  counters, Android/GLES3, XR, HDR display and art sign-off remain PENDING.

@@ -1,0 +1,9 @@
+Extracted from the Unity 2022.3.62f1 batchmode build log for
+PostProcessingBloomPlayerSetup.BuildPlatformPlayer (log kept local):
+
+DisplayProgressNotification: Build Successful
+Build Finished, Result: Success.
+Post-processing platform player build: Succeeded errors=0 path=E:\GitHub\Glx.CustomURP\URPSample01\PLAN\TODO\26-PP-Improve\validation\p4\FrameTiming\Player\PostProcessingPlatformPlayer.exe
+
+See PostProcessingPlatformBuildSummary.json in Player/ for the machine-readable summary
+(result Succeeded, totalErrors 0, Direct3D11, 1280x720 default screen).

@@ -16,6 +16,7 @@ public enum PostProcessingVerificationMode
     Bloom,
     DepthOfField,
     Platform,
+    FrameTiming,
 }
 
 // P0b Bloom / P3 DoF / P4 platform verification in a standalone player. One executable renders
@@ -79,6 +80,13 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
 
     IEnumerator Start()
     {
+        mode = ResolveMode(mode);
+        if (mode == PostProcessingVerificationMode.FrameTiming)
+        {
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+        }
+
         m_Report.utcTimestamp = DateTime.UtcNow.ToString("O");
         m_Report.unityVersion = Application.unityVersion;
         m_Report.graphicsDeviceName = SystemInfo.graphicsDeviceName;
@@ -86,6 +94,8 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
         m_Report.outputDirectory = m_OutputDirectory;
         m_Report.pipeline = pipelineAsset != null ? pipelineAsset.name : "missing";
         m_Report.renderer = rendererData != null ? rendererData.name : "missing";
+        m_Report.mode = mode.ToString();
+        m_Log.AppendLine($"mode={mode} vsync={QualitySettings.vSyncCount} targetFrameRate={Application.targetFrameRate}");
         m_Report.passed = false;
 
         var routine = RunVerification();
@@ -125,6 +135,12 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
         if (mode == PostProcessingVerificationMode.Platform)
         {
             yield return RunPlatformVerification();
+            yield break;
+        }
+
+        if (mode == PostProcessingVerificationMode.FrameTiming)
+        {
+            yield return RunFrameTimingVerification();
             yield break;
         }
 
@@ -405,6 +421,93 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
 
         EvaluatePlatform();
         m_Report.completed = true;
+    }
+
+    IEnumerator RunFrameTimingVerification()
+    {
+        const int settleFrames = 30;
+        const int measureFrames = 600;
+        const int rounds = 3;
+
+        m_Report.useHDRPDefaultEnabled = rendererData.useHDRPEffects;
+        m_Report.frameTimingVsync = QualitySettings.vSyncCount;
+        m_Report.frameTimingWidth = Screen.width;
+        m_Report.frameTimingHeight = Screen.height;
+        m_Report.frameTimingHdrpEligible = rendererData.useHDRPEffects
+            && SystemInfo.supportsComputeShaders
+            && SystemInfo.graphicsShaderLevel >= 45
+            && SystemInfo.graphicsDeviceType != GraphicsDeviceType.OpenGLES2
+            && SystemInfo.graphicsDeviceType != GraphicsDeviceType.OpenGLES3
+            && SystemInfo.graphicsDeviceType != GraphicsDeviceType.OpenGLCore;
+        m_Log.AppendLine($"frame timing: default={rendererData.useHDRPEffects} eligible={m_Report.frameTimingHdrpEligible} api={SystemInfo.graphicsDeviceType} shaderLevel={SystemInfo.graphicsShaderLevel}");
+
+        CreateBloomVolume();
+        m_Report.frameTimingRounds = new List<PostProcessingFrameTimingRound>();
+        var hdrpMedians = new List<float>();
+        var urpMedians = new List<float>();
+
+        for (int round = 0; round < rounds; round++)
+        {
+            bool hdrpFirst = (round % 2) == 0;
+            for (int order = 0; order < 2; order++)
+            {
+                bool hdrp = (order == 0) == hdrpFirst;
+                rendererData.useHDRPEffects = hdrp;
+                m_CameraData.resetHistory = true;
+                yield return WaitFrames(settleFrames);
+
+                var samples = new float[measureFrames];
+                for (int i = 0; i < measureFrames; i++)
+                {
+                    yield return new WaitForEndOfFrame();
+                    samples[i] = Time.unscaledDeltaTime * 1000f;
+                }
+
+                Array.Sort(samples);
+                var row = new PostProcessingFrameTimingRound
+                {
+                    name = hdrp ? "HDRP" : "URP",
+                    round = round,
+                    order = order,
+                    medianMs = samples[measureFrames / 2],
+                    meanMs = samples.Average(),
+                    p95Ms = samples[Mathf.Clamp((int)(measureFrames * 0.95f), 0, measureFrames - 1)],
+                };
+                m_Report.frameTimingRounds.Add(row);
+                (hdrp ? hdrpMedians : urpMedians).Add(row.medianMs);
+                m_Log.AppendLine($"frame timing: {row.name} round={round} order={order} median={row.medianMs:F3} mean={row.meanMs:F3} p95={row.p95Ms:F3}");
+            }
+        }
+
+        rendererData.useHDRPEffects = m_Report.useHDRPDefaultEnabled;
+        m_Report.frameTimingHdrpMedianMs = Median(hdrpMedians);
+        m_Report.frameTimingUrpMedianMs = Median(urpMedians);
+        m_Report.frameTimingDeltaMs = m_Report.frameTimingHdrpMedianMs - m_Report.frameTimingUrpMedianMs;
+        m_Log.AppendLine($"frame timing: HDRP median={m_Report.frameTimingHdrpMedianMs:F3} URP median={m_Report.frameTimingUrpMedianMs:F3} delta={m_Report.frameTimingDeltaMs:F3}");
+
+        var issues = new List<string>();
+        if (!m_Report.useHDRPDefaultEnabled)
+            issues.Add("useHDRPEffects is not enabled by default on the renderer data.");
+        if (!m_Report.frameTimingHdrpEligible)
+            issues.Add("The HDRP post path is not eligible on this device, so the A/B does not measure it.");
+        if (m_Report.frameTimingHdrpMedianMs <= 0f || m_Report.frameTimingUrpMedianMs <= 0f)
+            issues.Add("Frame timing samples are empty.");
+        if (m_Report.frameTimingDeltaMs > 0.5f)
+            issues.Add($"HDRP default regresses frame time by {m_Report.frameTimingDeltaMs:F3} ms (> 0.5 ms).");
+
+        m_Report.frameTimingPassed = issues.Count == 0;
+        m_Report.issues = issues;
+        m_Report.passed = issues.Count == 0;
+        m_Report.completed = true;
+    }
+
+    static float Median(List<float> values)
+    {
+        if (values.Count == 0)
+            return 0f;
+        var sorted = new List<float>(values);
+        sorted.Sort();
+        return sorted[sorted.Count / 2];
     }
 
     IEnumerator RunPlatformCase(string captureName, PostProcessingBloomCaseResult result)
@@ -787,6 +890,18 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
         return (0.2126f * color.r + 0.7152f * color.g + 0.0722f * color.b) / 255f;
     }
 
+    static PostProcessingVerificationMode ResolveMode(PostProcessingVerificationMode fallback)
+    {
+        var args = Environment.GetCommandLineArgs();
+        for (int i = 0; i < args.Length - 1; i++)
+        {
+            if (args[i] == "-pp-mode" && Enum.TryParse(args[i + 1], true, out PostProcessingVerificationMode parsed))
+                return parsed;
+        }
+
+        return fallback;
+    }
+
     string ResolveOutputPath()
     {
         var args = Environment.GetCommandLineArgs();
@@ -934,6 +1049,7 @@ public sealed class PostProcessingBloomPlayerReport
     public string outputDirectory;
     public string pipeline;
     public string renderer;
+    public string mode;
     public bool renderDocAvailable;
     public string renderDocVersion;
     public PostProcessingBloomCaseResult urp;
@@ -972,11 +1088,31 @@ public sealed class PostProcessingBloomPlayerReport
     public int renderTextureDelta;
     public long managedMemoryBeforeLeak;
     public long managedMemoryAfterLeak;
+    public int frameTimingVsync;
+    public int frameTimingWidth;
+    public int frameTimingHeight;
+    public bool frameTimingHdrpEligible;
+    public float frameTimingHdrpMedianMs;
+    public float frameTimingUrpMedianMs;
+    public float frameTimingDeltaMs;
+    public bool frameTimingPassed;
+    public List<PostProcessingFrameTimingRound> frameTimingRounds;
     public bool passed;
     public bool completed;
     public string error;
     public List<string> issues;
     public string log;
+}
+
+[Serializable]
+public sealed class PostProcessingFrameTimingRound
+{
+    public string name;
+    public int round;
+    public int order;
+    public float medianMs;
+    public float meanMs;
+    public float p95Ms;
 }
 
 [Serializable]
