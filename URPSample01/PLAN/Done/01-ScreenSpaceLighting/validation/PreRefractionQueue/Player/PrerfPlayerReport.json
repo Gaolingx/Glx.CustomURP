@@ -1,0 +1,38 @@
+{
+    "utcTimestamp": "2026-11-29T12:19:33.3373644Z",
+    "unityVersion": "2022.3.62f1",
+    "graphicsDeviceName": "NVIDIA GeForce RTX 5060 Ti",
+    "graphicsDeviceType": "Direct3D11",
+    "outputDirectory": "E:/GitHub/Glx.CustomURP/URPSample01/PLAN/Done/01-ScreenSpaceLighting/validation/PreRefractionQueue/Player",
+    "renderDocAvailable": true,
+    "renderDocVersion": "1.7.0",
+    "imagePassed": true,
+    "capturesPassed": true,
+    "passed": true,
+    "completed": true,
+    "error": "",
+    "mainScreenshot": "E:/GitHub/Glx.CustomURP/URPSample01/PLAN/Done/01-ScreenSpaceLighting/validation/PreRefractionQueue/Player\\Prerf_Main.png",
+    "preScreenshot": "E:/GitHub/Glx.CustomURP/URPSample01/PLAN/Done/01-ScreenSpaceLighting/validation/PreRefractionQueue/Player\\Prerf_BeforeRefraction.png",
+    "mainCapture": "E:/GitHub/Glx.CustomURP/URPSample01/PLAN/Done/01-ScreenSpaceLighting/validation/PreRefractionQueue/Player/Prerf_Main_frame181.rdc",
+    "preCapture": "E:/GitHub/Glx.CustomURP/URPSample01/PLAN/Done/01-ScreenSpaceLighting/validation/PreRefractionQueue/Player/Prerf_BeforeRefraction_frame204.rdc",
+    "mainGreenMean": -0.05431036651134491,
+    "preGreenMean": 0.054467637091875079,
+    "mainGreenPixels": 196958,
+    "preGreenPixels": 354277,
+    "bestGreenDelta": 0.8117647171020508,
+    "bestPixelX": 350,
+    "bestPixelYFromBottom": 347,
+    "bestPixelYFromTop": 372,
+    "mainBestPixel": [
+        16,
+        69,
+        152,
+        255
+    ],
+    "preBestPixel": [
+        41,
+        177,
+        53,
+        255
+    ]
+}

@@ -1,0 +1,10 @@
+{
+    "result": "Succeeded",
+    "totalErrors": 0,
+    "totalWarnings": 1522,
+    "totalSizeBytes": 181005267,
+    "totalTimeSeconds": 12.7926957,
+    "executablePath": "E:\\GitHub\\Glx.CustomURP\\URPSample01\\PLAN/Done/01-ScreenSpaceLighting/validation/PreRefractionQueue/Player\\SslPreRefractionPlayer.exe",
+    "graphicsDeviceType": "Direct3D11",
+    "unityVersion": "2022.3.62f1"
+}

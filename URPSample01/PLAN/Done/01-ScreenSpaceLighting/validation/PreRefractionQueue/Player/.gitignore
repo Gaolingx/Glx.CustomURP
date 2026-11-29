@@ -1,0 +1,14 @@
+# Player build products
+*.exe
+*_Data/
+MonoBleedingEdge/
+UnityPlayer.dll
+UnityCrashHandler64.exe
+WinPixEventRuntime.dll
+URPSample01_BurstDebugInformation_DoNotShip/
+
+# Temporary capture/debug artifacts
+renderdoc-mcp-export/
+manual*
+UnityCompile.log
+PrerfPlayerBuild.log

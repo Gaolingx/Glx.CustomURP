@@ -34,13 +34,35 @@ the HDRP "Before Refraction" content was unreachable. This round migrates HDRP's
 | Full project EditMode suite | 609 passed / 0 failed, see `UnityEditModeTests.xml` |
 | `Shader error` / `error CS` in the run log | 0 / 0 |
 | New `UniversalTransparentQueueTests` | 7/7 passed (band, partition, defaults, edge values, refraction exclusion, material preset, event order) |
+| D3D11 Player + RenderDoc reflection capture | passed, see `Player/MCPVerification.md` |
+
+## Player verification
+
+A D3D11 development player renders a mirror floor, an opaque backdrop and a green transparent
+panel. The same panel is captured once in the main transparent queue (`3000`) and once in the
+Before Refraction band (`2750`):
+
+- `PrerfPlayerReport.json`: `passed = true`; mean green `-0.05431` (main) → `+0.05447`
+  (Before Refraction); green pixels `196,958` → `354,277`; best pixel delta `0.8118`.
+- `pick_pixel(350, 372)` on the final `Present`: main `(0.0627, 0.2706, 0.5961)` (blue
+  backdrop reflection), Before Refraction `(0.1608, 0.6941, 0.2078)` (green panel reflection).
+- Pass order in `Prerf_BeforeRefraction_frame204.rdc`: panel draw EID 474 under
+  `Render Pre-Refraction Objects` (436), then `SSL Current Color Pyramid` (483). In
+  `Prerf_Main_frame181.rdc` the pre-refraction marker (436) is empty and the panel draw is EID 818
+  under `DrawTransparentObjects` (780).
+
+This fixture proves the chain content and the visible SSR reflection. It does not measure the GPU
+cost of the extra (usually empty) 2501–2724 pass, and it does not capture refraction/SSGI
+appearance.
 
 ## Not covered
 
-- No Player or RenderDoc capture was taken. The GPU pass order, absence of duplicate transparent
-  draws, the extra (usually empty) 2501–2724 pass cost and the visible Before Refraction result in
-  refraction/SSR/SSGI are **not** signed off.
+- Refraction and SSGI appearance with a Before Refraction surface was not captured; only SSR was
+  exercised.
+- The extra 2501–2724 transparency pass cost and the absence of duplicate draws in arbitrary
+  scenes were not measured beyond this fixture (the pre-refraction marker is empty in the main
+  capture, and `DrawTransparentObjects` is empty in the Before Refraction capture).
 - Transparent sorting across the band changes by design: Before Refraction objects always draw
-  before the main transparent queue, like HDRP. No pixel A/B was recorded.
+  before the main transparent queue, like HDRP. No pixel A/B across multiple transparent bands.
 - The Render Graph path (`RENDER_GRAPH_ENABLED`) is not used by this fork and does not record the
   split; the screen-space lighting passes already lack a Render Graph implementation.

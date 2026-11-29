@@ -1,0 +1,5 @@
+completed=True passed=True
+renderdoc api 1.7.0 output=E:/GitHub/Glx.CustomURP/URPSample01/PLAN/Done/01-ScreenSpaceLighting/validation/PreRefractionQueue/Player
+renderDoc=1.7.0
+config=Main queue=3000 greenMean=-0.0543 greenPixels=196958 rdc=E:/GitHub/Glx.CustomURP/URPSample01/PLAN/Done/01-ScreenSpaceLighting/validation/PreRefractionQueue/Player/Prerf_Main_frame181.rdc
+config=BeforeRefraction queue=2750 greenMean=0.0545 greenPixels=354277 rdc=E:/GitHub/Glx.CustomURP/URPSample01/PLAN/Done/01-ScreenSpaceLighting/validation/PreRefractionQueue/Player/Prerf_BeforeRefraction_frame204.rdc
