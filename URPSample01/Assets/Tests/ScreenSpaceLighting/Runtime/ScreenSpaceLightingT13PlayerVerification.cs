@@ -128,7 +128,7 @@ public sealed class ScreenSpaceLightingT13PlayerVerification : MonoBehaviour
             result.ssgiHitXMean = ReadHistorySliceMeans("ssgiHitPoint", 0);
             result.ssrHitXMean = ReadHistorySliceMeans("ssrHitPoint", 0);
             result.gtaoMean = ReadGtaoSliceMeans();
-            result.colorPyramidMean = ReadHistorySliceMeans("currentColorPyramid", 0);
+            result.colorPyramidMean = ReadHistorySliceMeans("writeColorPyramid", 0);
             ReadDispatchCounters(result);
             ReadViewProjSummary(result);
             yield return null;

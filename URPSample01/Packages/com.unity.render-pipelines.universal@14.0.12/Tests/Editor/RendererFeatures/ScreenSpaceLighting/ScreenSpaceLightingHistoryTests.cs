@@ -88,20 +88,21 @@ namespace UnityEditor.Rendering.Universal.Tests
         [Test]
         public void SameSizeKeepsResourcesAndSizeChangeReallocates()
         {
+            m_History.BeginFrame();
             m_History.EnsureResources(320, 180, 1, TextureDimension.Tex2D, ScreenSpaceLightingRenderUtils.k_ColorFormat);
-            var colorPyramid = m_History.currentColorPyramid;
+            var colorPyramid = m_History.writeColorPyramid;
 
             m_History.EnsureResources(320, 180, 1, TextureDimension.Tex2D, ScreenSpaceLightingRenderUtils.k_ColorFormat);
 
-            Assert.AreSame(colorPyramid, m_History.currentColorPyramid);
+            Assert.AreSame(colorPyramid, m_History.writeColorPyramid);
 
             // The depth mip chain belongs to the shared ScreenSpaceDepthPyramidSystem, so only the
             // color history reallocates when the viewport size changes.
             m_History.EnsureResources(640, 360, 1, TextureDimension.Tex2D, ScreenSpaceLightingRenderUtils.k_ColorFormat);
 
-            Assert.AreNotSame(colorPyramid, m_History.currentColorPyramid);
-            Assert.AreEqual(640, m_History.currentColorPyramid.rt.width);
-            Assert.AreEqual(360, m_History.currentColorPyramid.rt.height);
+            Assert.AreNotSame(colorPyramid, m_History.writeColorPyramid);
+            Assert.AreEqual(640, m_History.writeColorPyramid.rt.width);
+            Assert.AreEqual(360, m_History.writeColorPyramid.rt.height);
         }
 
         [Test]
@@ -111,12 +112,11 @@ namespace UnityEditor.Rendering.Universal.Tests
 
             // The depth mip chain is owned by ScreenSpaceDepthPyramidSystem, so this fixture only
             // checks the resources the history allocates itself.
-            Assert.IsNotNull(m_History.currentColorPyramid);
             Assert.IsNotNull(m_History.GetHistoryColorPyramid(0));
             Assert.IsNotNull(m_History.GetPreviousDepth(0));
             Assert.AreEqual(2, m_History.slices);
             Assert.AreEqual(TextureDimension.Tex2DArray, m_History.dimension);
-            Assert.AreEqual(2, m_History.currentColorPyramid.rt.volumeDepth);
+            Assert.AreEqual(2, m_History.GetHistoryColorPyramid(0).rt.volumeDepth);
             Assert.AreEqual(ScreenSpaceLightingHistory.ComputeColorPyramidMipCount(320, 180), m_History.colorPyramidMipCount);
         }
 
@@ -129,11 +129,25 @@ namespace UnityEditor.Rendering.Universal.Tests
 
             Assert.IsFalse(m_History.resourcesAllocated);
             Assert.IsNull(m_History.depthPyramid);
-            Assert.IsNull(m_History.currentColorPyramid);
             Assert.IsNull(m_History.GetHistoryColorPyramid(0));
             Assert.IsNull(m_History.GetHistoryColorPyramid(1));
             Assert.IsNull(m_History.GetPreviousDepth(0));
             Assert.IsNull(m_History.GetPreviousDepth(1));
+        }
+
+        [Test]
+        public void ColorPyramidTargetsTheHistoryWriteSlot()
+        {
+            m_History.BeginFrame();
+            m_History.EnsureResources(320, 180, 1, TextureDimension.Tex2D, ScreenSpaceLightingRenderUtils.k_ColorFormat);
+
+            Assert.AreSame(m_History.GetHistoryColorPyramid(m_History.writeSlot), m_History.writeColorPyramid);
+            Assert.AreEqual(ScreenSpaceLightingHistory.ComputeColorPyramidMipCount(320, 180), m_History.colorPyramidMipCount);
+
+            // The same layout keeps the allocations instead of rebuilding the chain every frame.
+            var pyramid = m_History.writeColorPyramid;
+            m_History.EnsureResources(320, 180, 1, TextureDimension.Tex2D, ScreenSpaceLightingRenderUtils.k_ColorFormat);
+            Assert.AreSame(pyramid, m_History.writeColorPyramid);
         }
 
         [Test]

@@ -151,7 +151,9 @@ Frame Debugger 显示：
 - Current Color Pyramid 25
 - Color History Capture 27
 
-这些是 SSL 的固定成本，不随 RTR 的压缩/续传消失。颜色金字塔每帧重建两条 Gaussian 链（[ColorPyramidPass.cs:57](file:///E:/GitHub/Glx.CustomURP/URPSample01/Packages/com.unity.render-pipelines.universal@14.0.12/Runtime/RendererFeatures/ScreenSpaceLighting/Passes/ColorPyramidPass.cs#L57)、[:143](file:///E:/GitHub/Glx.CustomURP/URPSample01/Packages/com.unity.render-pipelines.universal@14.0.12/Runtime/RendererFeatures/ScreenSpaceLighting/Passes/ColorPyramidPass.cs#L143)）。
+这些是 SSL 的固定成本，不随 RTR 的压缩/续传消失。颜色金字塔每帧重建一条 Gaussian 链（25 个 draw），写入 history 写槽（[ColorPyramidPass.cs:57](file:///E:/GitHub/Glx.CustomURP/URPSample01/Packages/com.unity.render-pipelines.universal@14.0.12/Runtime/RendererFeatures/ScreenSpaceLighting/Passes/ColorPyramidPass.cs#L57)）。
+
+> 2026-11-29：由原来的两条链（current + post-transparent history）改为 HDRP 式单链。501 的 `Color History Capture` 只剩 depth/normal 两次拷贝，代价是 SSR/SSGI 看不到透明物体。
 
 ### 3.7 当前 300→200 fps 的读数
 

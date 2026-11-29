@@ -2,8 +2,8 @@ using UnityEngine;
 
 namespace UnityEngine.Rendering.Universal
 {
-    // Builds this frame's pre-transparent color pyramid. Refraction samples it at render time, so it
-    // is regenerated every frame and is not part of the temporal history.
+    // Builds this frame's pre-transparent color pyramid into the history write slot. Refraction
+    // samples it at render time and the next frame's SSR/SSGI read it as history.
     internal sealed class ScreenSpaceLightingCurrentColorPyramidPass : ScriptableRenderPass
     {
         internal const RenderPassEvent k_RenderPassEvent = RenderPassEvent.AfterRenderingSkybox;
@@ -43,7 +43,7 @@ namespace UnityEngine.Rendering.Universal
             EnsureHistoryResources(ref renderingData.cameraData);
 
             var material = m_Resources.colorPyramidMaterial;
-            var destination = m_History.currentColorPyramid;
+            var destination = m_History.writeColorPyramid;
             var source = renderingData.cameraData.renderer.cameraColorTargetHandle;
             if (material == null || source == null || destination == null)
                 return;
@@ -82,9 +82,9 @@ namespace UnityEngine.Rendering.Universal
         }
     }
 
-    // Captures the post-transparent scene color and depth into the next history slot. The slot that
-    // this frame's tracing reads is never written, so the previous history cannot be overwritten
-    // while it is still in use.
+    // Captures the post-transparent depth and normals into the next history slot. The slot that this
+    // frame's tracing reads is never written, so the previous history cannot be overwritten while it
+    // is still in use. The color chain itself is built by the current pyramid pass.
     internal sealed class ScreenSpaceLightingColorHistoryCapturePass : ScriptableRenderPass
     {
         internal const RenderPassEvent k_RenderPassEvent = (RenderPassEvent)((int)RenderPassEvent.AfterRenderingTransparents + 1);
@@ -94,7 +94,6 @@ namespace UnityEngine.Rendering.Universal
 
         ScreenSpaceLightingHistory m_History;
         ScreenSpaceLightingResources m_Resources;
-        readonly MaterialPropertyBlock m_PropertyBlock = new MaterialPropertyBlock();
         readonly int[] m_SrcOffsetAndLimit = new int[4];
         readonly int[] m_DstOffset = new int[4];
 
@@ -105,7 +104,7 @@ namespace UnityEngine.Rendering.Universal
         internal ScreenSpaceLightingColorHistoryCapturePass()
         {
             renderPassEvent = k_RenderPassEvent;
-            ConfigureInput(ScriptableRenderPassInput.Color | ScriptableRenderPassInput.Depth);
+            ConfigureInput(ScriptableRenderPassInput.Depth);
         }
 
         internal void Setup(ScreenSpaceLightingHistory history, ScreenSpaceLightingResources resources)
@@ -130,28 +129,10 @@ namespace UnityEngine.Rendering.Universal
                 ScreenSpaceLightingXr.GetResourceDimension(renderingData.cameraData),
                 ScreenSpaceLightingRenderUtils.k_ColorFormat);
 
-            var material = m_Resources.colorPyramidMaterial;
-            var destination = m_History.GetHistoryColorPyramid(m_History.writeSlot);
-            var source = renderingData.cameraData.renderer.cameraColorTargetHandle;
-            if (material == null || source == null || destination == null)
-                return;
-
             var cmd = renderingData.commandBuffer;
             bool foveationDisabled = ScreenSpaceLightingXr.DisableFoveatedRendering(cmd, renderingData.cameraData);
             using (new ProfilingScope(cmd, s_ProfilingSampler))
             {
-                ScreenSpaceLightingRenderUtils.RenderColorGaussianPyramid(
-                    cmd,
-                    material,
-                    m_PropertyBlock,
-                    source,
-                    destination,
-                    m_History.tempDownsample,
-                    m_History.tempBlur,
-                    m_History.width,
-                    m_History.height,
-                    m_History.colorPyramidMipCount);
-
                 var previousDepth = m_History.GetPreviousDepth(m_History.writeSlot);
                 var depthTexture = ScreenSpaceRenderUtils.GetCameraDepthTexture(renderingData.cameraData.renderer);
                 if (previousDepth != null && depthTexture != null)

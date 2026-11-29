@@ -12,7 +12,7 @@ namespace UnityEngine.Rendering.Universal
         DepthPyramid = 1,
         /// <summary>Color pyramid generated before transparents this frame.</summary>
         CurrentColorPyramid = 2,
-        /// <summary>Color pyramid captured after transparents for the next frame.</summary>
+        /// <summary>Color pyramid written last frame (opaque+sky).</summary>
         PreviousColor = 3,
         /// <summary>Depth captured together with the previous color history.</summary>
         PreviousDepth = 4,

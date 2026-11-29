@@ -107,11 +107,11 @@ namespace UnityEngine.Rendering.Universal
                 }
                 case ScreenSpaceLightingDebugMode.CurrentColorPyramid:
                 {
-                    if (m_History.currentColorPyramid == null)
+                    if (m_History.writeColorPyramid == null)
                         return false;
                     mipLevel = Mathf.Clamp(m_Settings.debugMip, 0, Mathf.Max(0, m_History.colorPyramidMipCount - 1));
                     outputMode = 1;
-                    texture = m_History.currentColorPyramid.rt;
+                    texture = m_History.writeColorPyramid.rt;
                     return true;
                 }
                 case ScreenSpaceLightingDebugMode.PreviousColor:

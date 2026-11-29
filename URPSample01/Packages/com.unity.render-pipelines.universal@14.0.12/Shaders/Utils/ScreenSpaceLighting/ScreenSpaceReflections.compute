@@ -52,7 +52,7 @@ SSGI_TEXTURE2D_FLOAT2(_SsrMotionTexture);
 // 0: depth-normals prepass smoothness encoding, 1: raw GBuffer2 smoothness (see SsrDecodeMaterial).
 uint _SsrGbufferSmoothness;
 
-// Previous frame color pyramid, captured after transparents by the SSL history pass.
+// Previous frame color pyramid: opaque+sky captured before transparents, like HDRP.
 SSGI_TEXTURE2D_FLOAT4(_SsrColorPyramid);
 
 // Trace output: ndc of the hit point, or (99, 0) for a miss.

@@ -101,7 +101,9 @@ namespace UnityEngine.Rendering.Universal
             // whole effect instead of only scaling the screen-space weight.
             bool active = settings != null && settings.enabled.value && settings.intensity.value > 0f;
 
-            if (!active || m_History == null || !m_History.resourcesAllocated || m_History.currentColorPyramid == null)
+            // The chain is written before transparents, so refraction samples this frame's content.
+            var colorPyramid = m_History != null ? m_History.writeColorPyramid : null;
+            if (!active || m_History == null || !m_History.resourcesAllocated || colorPyramid == null)
             {
                 DisableMaterialBinding(cmd);
                 return;
@@ -129,7 +131,7 @@ namespace UnityEngine.Rendering.Universal
 
             using (new ProfilingScope(cmd, s_ProfilingSampler))
             {
-                cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.RefractionColorPyramid, m_History.currentColorPyramid);
+                cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.RefractionColorPyramid, colorPyramid);
                 cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.RefractionDepthTexture, depthTexture);
                 cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.RefractionColorPyramidScaleAndLimit, scaleAndLimit);
                 // Upload the fixed-size arrays; the shader reads only _SslRefractionProbeCount entries.

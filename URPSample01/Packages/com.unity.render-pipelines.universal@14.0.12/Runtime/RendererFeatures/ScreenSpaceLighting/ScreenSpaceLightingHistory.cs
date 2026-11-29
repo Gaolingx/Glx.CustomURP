@@ -35,7 +35,9 @@ namespace UnityEngine.Rendering.Universal
         internal RTHandle depthPyramid => depthPyramidSource?.texture;
         internal ComputeBuffer depthPyramidOffsets => depthPyramidSource?.offsets;
 
-        internal RTHandle currentColorPyramid { get; private set; }
+        // One Gaussian chain per frame is written into the history write slot. Refraction reads the
+        // fresh content in the same frame; SSR/SSGI read the slot written last frame.
+        internal RTHandle writeColorPyramid => GetHistoryColorPyramid(writeSlot);
         internal int colorPyramidMipCount { get; private set; }
         internal RTHandle readColorPyramid { get; private set; }
         internal RTHandle readPreviousDepth { get; private set; }
@@ -721,7 +723,7 @@ namespace UnityEngine.Rendering.Universal
             return slot >= 0 && slot < k_HistoryBufferCount ? m_PreviousNormals[slot] : null;
         }
 
-        internal bool resourcesAllocated => depthPyramid != null && currentColorPyramid != null;
+        internal bool resourcesAllocated => depthPyramid != null && writeColorPyramid != null;
 
         public void BeginFrame()
         {
@@ -796,7 +798,7 @@ namespace UnityEngine.Rendering.Universal
             viewportHeight = Mathf.Max(1, viewportHeight);
             viewCount = Mathf.Max(1, viewCount);
 
-            if (currentColorPyramid != null &&
+            if (writeColorPyramid != null &&
                 m_AllocatedWidth == viewportWidth &&
                 m_AllocatedHeight == viewportHeight &&
                 m_AllocatedSlices == viewCount &&
@@ -817,7 +819,6 @@ namespace UnityEngine.Rendering.Universal
             colorFormat = resourceColorFormat;
 
             colorPyramidMipCount = ComputeColorPyramidMipCount(viewportWidth, viewportHeight);
-            currentColorPyramid = AllocColorPyramid(viewportWidth, viewportHeight, colorFormat, dimension, slices, "SslCurrentColorPyramid");
             for (int i = 0; i < k_HistoryBufferCount; i++)
             {
                 m_HistoryColorPyramids[i] = AllocColorPyramid(viewportWidth, viewportHeight, colorFormat, dimension, slices, "SslHistoryColorPyramid" + i);
@@ -1067,9 +1068,6 @@ namespace UnityEngine.Rendering.Universal
         void ReleaseResources()
         {
             depthPyramidSource = null;
-
-            RTHandles.Release(currentColorPyramid);
-            currentColorPyramid = null;
 
             for (int i = 0; i < k_HistoryBufferCount; i++)
             {
