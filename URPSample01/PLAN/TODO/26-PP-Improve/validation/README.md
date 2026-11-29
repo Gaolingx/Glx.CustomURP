@@ -111,6 +111,41 @@ Taken:
   HDRP 0.00846; non-finite pixels 0; 120-frame HDRP leak smoke RT 19 -> 19,
   managed delta +704 B.
 
-Known cost: RTHandle allocates the full mip chain for
-`_HDRPDoFColorPyramid` (11 mips at 1280x720, about 4.9 MB) although the
-current `FORCE_POINT_SAMPLING` path only samples mips 0 and 1.
+Known cost (addressed by P3b): the P3 build used an RTHandle full mip
+chain for `_HDRPDoFColorPyramid` (11 mips at 1280x720, about 4.9 MB)
+although `FORCE_POINT_SAMPLING` only sampled the half-res level.
+
+Out of scope for this round (intentional divergences, not gates): CoC
+history/TAA reprojection, blade aperture, blue noise. P4 turns the effects
+on by default without requiring them; P5 does not delete the old URP DoF
+path until after acceptance.
+
+## P3b local checkpoint (2026-11-29)
+
+Status: memory wrap-up for the HDRP PB DoF color pyramid. No rendering
+semantics change; all three P3b screenshots are byte-identical (same md5)
+to their P3 counterparts, so the P3 visual metrics carry over.
+
+Taken:
+
+- `compile/p3b-import-gate.txt`: Unity 2022.3.62f1 batchmode import,
+  exit 0, 0 shader errors, 0 C# errors.
+- `runtime/p3b-EditMode-2026-11-29.xml`: full EditMode suite,
+  614 total, 614 passed, 0 failed (the stale SSR source-text assertion
+  from the P3 checkpoint was fixed by `c3c09f3`).
+- `p3b/Player/`: rebuilt D3D11 development player
+  (`PostProcessingDofPlayer.exe`), three captures.
+  - RenderDoc resource table: `_HDRPDoFColorPyramid` is 640x360,
+    R11G11B10, **2 mips, 1,152,000 B** (was 1280x720 / 11 mips /
+    4,915,052 B), and the mip shader is `DepthOfFieldMip.KMainColorHalf`.
+  - The `BokehDepthOfField` marker still has 6 dispatches + 1 blit.
+  - `PP_DoF_Off.png`, `PP_DoF_URP.png`, `PP_DoF_HDRP.png` match the P3
+    images byte for byte; `Report.json` keeps the same deltas (off vs
+    HDRP 0.00514, URP vs HDRP 0.00846).
+  - 120-frame HDRP leak smoke: RT 19 -> 19, managed delta +184 B.
+- `p3b/Player/PostProcessingDofBuildSummary.json`: build succeeded,
+  0 errors.
+
+The half-res base stores the 2x2 average HDRP keeps at mip1 of its
+full-res chain; `FORCE_POINT_SAMPLING` reads it at lod 0. The second mip
+is the quarter-res average retained as the only further level.

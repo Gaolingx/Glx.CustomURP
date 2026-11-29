@@ -1,6 +1,6 @@
 # 26-PP-Improve（修订）：把 HDRP 效果迁移进 URP 后处理，不引入 HDRP 兼容层
 
-**状态：** P0b、P1 与 P3（DoF）已实现并完成 D3D11 编辑器 + Player/RenderDoc 验证（2026-11-29）；P2（TAA）暂缓；父版 1e-6、HDR/UI、D3D12/Vulkan 门禁未取。本文不是签收。
+**状态：** P0b、P1、P3（DoF）与 P3b（2-mip 颜色金字塔）已实现并完成 D3D11 编辑器 + Player/RenderDoc 验证（2026-11-29）；P2（TAA）暂缓；父版 1e-6、HDR/UI、D3D12/Vulkan 门禁未取。本文不是签收。
 **基线：** `cba2517`（P0a 着色器切片）；计划/基线提交 `47f7c82`、`448a7f3`、`9e81686`。
 **范围变更：** 放弃“整套替换 HDRP PostProcessing 栈 + HDRP 兼容层”的方案。**不移植** HDRP Exposure、HDRP Volume 组件、`HDCamera`/`FrameSettings`/`HDShaderIDs`/`HDUtils`、RenderGraph shim、3D LUT、TAAU 以及依赖 HDRP 相机/质量参数的选项。**主要迁移** Bloom、UberPost、DoF、TAA 等效果算法，宿主仍是 URP 的 `PostProcessPass`，曝光/颜色分级/Final/UI/HDR 输出继续使用 URP 语义。
 
@@ -164,14 +164,22 @@ Assets/Tests/PostProcessing/  // 独立夹具/Profile/Renderer/PlayMode
 - `PostProcessData.ShaderResources` 增加 6 个 ComputeShader 引用并写入 `PostProcessData.asset` GUID。
 - 新增 `Runtime/PostProcessing/HDRP/HDRPDepthOfField.cs`：URP `DepthOfField` 的 focusDistance/aperture/focalLength/highQualitySampling 映射到物理 CoC；半分辨率 gather；全部中间 RT 用 UAV；far/near blur cap 用 HDRP 默认 8/4，sample 7/5；CoC 用相机 sensorSize/gateFit。`PostProcessPass.DoDepthOfField` 在 `useHDRPEffects` + compute/UAV + 线性 + 非 MSAA/正交 + 深度附件可用时走 HDRP，否则回退 URP Bokeh。
 - 证据：`validation/compile/p3-import-gate.log`（exit 0，0 shader/0 C# error）、`validation/runtime/p3-EditMode-2026-11-29.xml`（613/612，唯一失败同既有 SSR 断言）、`validation/p3/Player/`。Bokeh marker 内 HDRP 6 dispatch + 1 blit，URP 0 dispatch + 5 draw；CoC 常量缓冲 `(10.667, 5.333, 447.73, 7.021)`；DoF off vs HDRP Δ0.00514，URP vs HDRP Δ0.00846；120 帧 RT 19→19，托管 +704 B。
-- 有意分歧：无 CoC 历史/TAA 复投影、无蓝噪声、圆形物理孔径（URP 叶片参数不生效）、`ENABLE_ALPHA` 关闭、MSAA/正交回退 URP。
+- 有意分歧（本轮验收不含，P4 默认开启也不要求补齐）：无 CoC 历史/TAA 复投影、无蓝噪声（走 RNG）、圆形物理孔径（URP 叶片参数不生效）、`ENABLE_ALPHA` 关闭、MSAA/正交整段回退 URP Bokeh。这些是刻意范围，不按缺陷处理；除 owner 新指令外，P5 删除旧实现前不翻案。
 - 未取：Vulkan/D3D12、叶片孔径、CoC 历史、GPU 时间、观感签收。
-- 已知成本：RTHandle 给 `_HDRPDoFColorPyramid` 分配完整 mip 链（1280x720 为 11 mip，约 4.9 MB），当前只采样 mip0/1；后续可改成固定 2 mip 的分配。
+- 初始成本：RTHandle 曾给 `_HDRPDoFColorPyramid` 分配完整 mip 链（1280x720 为 11 mip，约 4.9 MB）。已由 P3b 改为半分辨率 2-mip。
+
+#### P3b 半分辨率 2-mip 颜色金字塔（2026-11-29）
+
+- `FORCE_POINT_SAMPLING` 只读半分辨率一级（HDRP 全分辨率链的 mip1）；因此 `_HDRPDoFColorPyramid` 改为 **半分辨率基底 + 固定 2 mip**：mip0 = 2x2 平均（原 mip1 内容），mip1 = 4x4 平均（原 mip2 内容）。1280x720 下从 4,915,052 B（10 个 mip）降到 1,152,000 B（2 个 mip），-76.6%。
+- RTHandle 的 `useMipMap` 分配路径会忽略 `RenderTextureDescriptor.mipCount` 并铺满整条链，所以金字塔改成手建 `RenderTexture(mipCount: 2)` 再用 `RTHandles.Alloc(RenderTexture)` 包装；分辨率/格式变化时自己重建。
+- `DepthOfFieldMip.compute` 新增 `KMainColorHalf`（`TWO_MIPS`）变体：只写 mip0/mip1，mip kernel dispatch 也从全分辨率降到半分辨率。`DoFGatherUtils.hlsl` 的点采样 LOD 改为宏 `FORCE_POINT_LOD`，gather 传 0；`MaxColorMip` 收到 1。
+- 证据：`validation/compile/p3b-import-gate.txt`（exit 0，0 shader error）、`validation/runtime/p3b-EditMode-2026-11-29.xml`、`validation/p3b/Player/`。RenderDoc 资源表显示 `_HDRPDoFColorPyramid` 640x360 / 2 mips / 1,152,000 B，shader 名为 `DepthOfFieldMip.KMainColorHalf`；Bokeh marker 仍是 6 dispatch + 1 blit；三张截图（Off/URP/HDRP）与 P3 逐字节一致（md5 相同），`Report.json` 指标不变；120 帧 RT 19→19。
+- P3b 不改渲染语义：本次只裁掉从未被点采样路径读取的 mip 与全分辨率基底，DoF 像素结果与 P3 相同。
 
 ### P4 平台与集成收尾（2–3 天）
 
 交付：
-- `PostProcessPass` 内默认切换到 HDRP 效果实现；旧 URP Bloom/Bokeh/TAA/Uber 代码保留在开关后用于回滚。
+- `useHDRPEffects` 默认打开（保留开关与旧 URP Bloom/Bokeh/Uber 回退分支，供 A/B 与回滚）；P5 验收通过前不删除开关。
 - GLES3/无 compute：后处理关闭 + 警告；Android 图形 API 策略由 owner 确认。
 - HDR 输出、UI overlay、after-post、camera stacking、MSAA、动态分辨率回归；variant/内存/帧时间预算。
 - 可选 stretch：MotionBlur/Panini/LensFlare；不在本轮验收阻塞。
@@ -184,6 +192,7 @@ Assets/Tests/PostProcessing/  // 独立夹具/Profile/Renderer/PlayMode
 交付：
 - 完整验收：C1–C2、R1–R4、V1–V3、P1–P3、G1–G2；证据归档。
 - 删除**被替换的 URP 效果实现**：`Bloom.shader` 金字塔路径、`BokehDepthOfField.shader`、`TemporalAA.hlsl` 旧累积、`UberPost.shader` 旧数学，以及对应未引用 material/keyword。
+- 删除 `useHDRPEffects` 开关、`UniversalRendererData.useHDRPEffects` 字段及其所有回退分支（P5 验收通过后才做；P2 未恢复时 TAA 保持 URP）。
 - **保留** URP Volume 组件、`ColorGradingLutPass`、`FinalPost`、SMAA/FXAA、MotionBlur/Panini/LensFlare、Exposure/postExposure、HDR/UI 路径。
 - 清理 `Shaders/HDRPPostProcess` 中未使用的 P0a 文件；`PLAN/ACCEPTANCE.md` 追加 §27；计划移入 `PLAN/Done/26-PP-Improve/`。
 

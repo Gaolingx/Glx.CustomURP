@@ -4,12 +4,15 @@ namespace UnityEngine.Rendering.Universal
 {
     // HDRP 14.0.12 physically based DoF chain, hosted on URP RTHandles and CommandBuffer.
     // Reference: HDRenderPipeline.PostProcess.DoPhysicallyBasedDepthOfField and Shaders/HDRPPostProcess/DoF*.compute.
-    // Deliberate divergences: no CoC history/reprojection, no blue noise (RNG path), no MSAA min-depth, no blades (physical circular aperture).
+    // Deliberate divergences (not part of this round's acceptance): no CoC history/TAA reprojection, no blue noise
+    // (RNG path), no blades (physical circular aperture), ENABLE_ALPHA off, and MSAA/orthographic fall back to URP Bokeh.
+    // The color pyramid is a fixed half-resolution 2-mip chain: FORCE_POINT_SAMPLING only reads the half-res level,
+    // which is stored at mip0 here instead of mip1 of HDRP's full-resolution chain.
     internal sealed class HDRPDepthOfField
     {
         const int k_GroupSize = 8;
         const int k_TileSize = 8;
-        const int k_MaxPyramidMips = 5;
+        const int k_PyramidMips = 2;
         const float k_HalfRes = 2f;
         const int k_FarSampleCount = 7;
         const int k_NearSampleCount = 5;
@@ -26,8 +29,6 @@ namespace UnityEngine.Rendering.Universal
         static readonly int _OutputTexture = Shader.PropertyToID("_OutputTexture");
         static readonly int _OutputMip1 = Shader.PropertyToID("_OutputMip1");
         static readonly int _OutputMip2 = Shader.PropertyToID("_OutputMip2");
-        static readonly int _OutputMip3 = Shader.PropertyToID("_OutputMip3");
-        static readonly int _OutputMip4 = Shader.PropertyToID("_OutputMip4");
         static readonly int _CameraDepthTexture = Shader.PropertyToID("_CameraDepthTexture");
         static readonly int _Params = Shader.PropertyToID("_Params");
         static readonly int _Params2 = Shader.PropertyToID("_Params2");
@@ -87,7 +88,7 @@ namespace UnityEngine.Rendering.Universal
                 || !m_DilateCS.HasKernel("KMain")
                 || !m_GatherCS.HasKernel("KMain")
                 || !m_CombineCS.HasKernel("KMain")
-                || !m_MipCS.HasKernel("KMainColorCopy"))
+                || !m_MipCS.HasKernel("KMainColorHalf"))
                 return;
 
             m_CoCKernel = m_CoCCS.FindKernel("KMainCoCPhysical");
@@ -95,7 +96,7 @@ namespace UnityEngine.Rendering.Universal
             m_DilateKernel = m_DilateCS.FindKernel("KMain");
             m_GatherKernel = m_GatherCS.FindKernel("KMain");
             m_CombineKernel = m_CombineCS.FindKernel("KMain");
-            m_MipKernel = m_MipCS.FindKernel("KMainColorCopy");
+            m_MipKernel = m_MipCS.FindKernel("KMainColorHalf");
 
             m_CoCFormat = SelectCoCFormat();
             if (m_CoCFormat == GraphicsFormat.None)
@@ -130,6 +131,40 @@ namespace UnityEngine.Rendering.Universal
             if (SystemInfo.IsFormatSupported(GraphicsFormat.R16G16B16A16_SFloat, FormatUsage.LoadStore))
                 return GraphicsFormat.R16G16B16A16_SFloat;
             return GraphicsFormat.None;
+        }
+
+        // RTHandles' descriptor path always allocates a full mip chain when useMipMap is set,
+        // so the pyramid is created as a plain RenderTexture and wrapped for compute binding.
+        static void ReAllocateColorPyramid(ref RTHandle handle, int width, int height, GraphicsFormat format, in RenderTextureDescriptor source)
+        {
+            var current = handle?.rt;
+            if (current != null && current.width == width && current.height == height
+                && current.graphicsFormat == format && current.mipmapCount == k_PyramidMips
+                && current.dimension == source.dimension && current.volumeDepth == source.volumeDepth)
+                return;
+
+            handle?.Release();
+
+            var descriptor = new RenderTextureDescriptor(width, height, format, 0)
+            {
+                msaaSamples = 1,
+                useMipMap = true,
+                mipCount = k_PyramidMips,
+                autoGenerateMips = false,
+                enableRandomWrite = true,
+                dimension = source.dimension,
+                volumeDepth = source.volumeDepth,
+                vrUsage = source.vrUsage,
+            };
+            var pyramid = new RenderTexture(descriptor)
+            {
+                name = "_HDRPDoFColorPyramid",
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.HideAndDontSave,
+            };
+            pyramid.Create();
+            handle = RTHandles.Alloc(pyramid);
         }
 
         public bool Render(CommandBuffer cmd, Camera camera, DepthOfField dof, in RenderTextureDescriptor descriptor, GraphicsFormat colorFormat, RTHandle source, RTHandle depth, RTHandle destination)
@@ -167,14 +202,7 @@ namespace UnityEngine.Rendering.Universal
             RenderingUtils.ReAllocateIfNeeded(ref m_TilesPing, tileDesc, FilterMode.Point, TextureWrapMode.Clamp, name: "_HDRPDoFTilesPing");
             RenderingUtils.ReAllocateIfNeeded(ref m_TilesPong, tileDesc, FilterMode.Point, TextureWrapMode.Clamp, name: "_HDRPDoFTilesPong");
 
-            var pyramidDesc = cocDesc;
-            pyramidDesc.width = width;
-            pyramidDesc.height = height;
-            pyramidDesc.graphicsFormat = colorFormat;
-            pyramidDesc.useMipMap = true;
-            pyramidDesc.autoGenerateMips = false;
-            pyramidDesc.mipCount = k_MaxPyramidMips;
-            RenderingUtils.ReAllocateIfNeeded(ref m_ColorPyramid, pyramidDesc, FilterMode.Point, TextureWrapMode.Clamp, name: "_HDRPDoFColorPyramid");
+            ReAllocateColorPyramid(ref m_ColorPyramid, scaledWidth, scaledHeight, colorFormat, descriptor);
 
             var scaledDesc = cocDesc;
             scaledDesc.width = scaledWidth;
@@ -232,15 +260,13 @@ namespace UnityEngine.Rendering.Universal
             cmd.SetComputeVectorParam(m_CoCCS, _Params, new Vector4(farMaxBlur, nearMaxBlur, cocScale, cocBias));
             cmd.DispatchCompute(m_CoCCS, m_CoCKernel, cocGroupsX, cocGroupsY, 1);
 
-            // Color pyramid: mip0 is copied at full res, mips 1..4 are built from 2x2 footprints.
+            // Color pyramid: half-res mip0 is the 2x2 average HDRP keeps at mip1 of its full-res chain;
+            // mip1 is the quarter-res average. FORCE_POINT_SAMPLING reads only the half-res level.
             int mipGroupsX = (scaledWidth + k_GroupSize - 1) / k_GroupSize;
             int mipGroupsY = (scaledHeight + k_GroupSize - 1) / k_GroupSize;
             cmd.SetComputeTextureParam(m_MipCS, m_MipKernel, _InputTexture, source);
-            cmd.SetComputeTextureParam(m_MipCS, m_MipKernel, _OutputTexture, m_ColorPyramid, 0);
-            cmd.SetComputeTextureParam(m_MipCS, m_MipKernel, _OutputMip1, m_ColorPyramid, 1);
-            cmd.SetComputeTextureParam(m_MipCS, m_MipKernel, _OutputMip2, m_ColorPyramid, 2);
-            cmd.SetComputeTextureParam(m_MipCS, m_MipKernel, _OutputMip3, m_ColorPyramid, 3);
-            cmd.SetComputeTextureParam(m_MipCS, m_MipKernel, _OutputMip4, m_ColorPyramid, 4);
+            cmd.SetComputeTextureParam(m_MipCS, m_MipKernel, _OutputMip1, m_ColorPyramid, 0);
+            cmd.SetComputeTextureParam(m_MipCS, m_MipKernel, _OutputMip2, m_ColorPyramid, 1);
             cmd.DispatchCompute(m_MipCS, m_MipKernel, mipGroupsX, mipGroupsY, 1);
 
             // CoC min/max tiles, then dilate so large bokeh can search neighbour tiles.
@@ -269,7 +295,7 @@ namespace UnityEngine.Rendering.Universal
             cmd.SetComputeTextureParam(m_GatherCS, m_GatherKernel, _TileList, m_TilesPing);
             cmd.SetComputeTextureParam(m_GatherCS, m_GatherKernel, _OutputTexture, m_ScaledDof);
             cmd.SetComputeVectorParam(m_GatherCS, _Params, new Vector4(sampleCount, maxCoc, 0f, 0f));
-            cmd.SetComputeVectorParam(m_GatherCS, _Params2, new Vector4(mipLevel, 3f, 1f / k_HalfRes, k_HalfRes));
+            cmd.SetComputeVectorParam(m_GatherCS, _Params2, new Vector4(mipLevel, k_PyramidMips - 1, 1f / k_HalfRes, k_HalfRes));
             cmd.SetComputeVectorParam(m_GatherCS, _Params3, new Vector4(adaptiveWeights.x, adaptiveWeights.y, 0f, 0f));
             cmd.DispatchCompute(m_GatherCS, m_GatherKernel, mipGroupsX, mipGroupsY, 1);
 

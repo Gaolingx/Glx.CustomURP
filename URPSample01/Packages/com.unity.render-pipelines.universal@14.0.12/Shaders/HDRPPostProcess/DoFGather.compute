@@ -1,5 +1,6 @@
 // HDRP 14.0.12 Runtime/PostProcessing/Shaders/DoFGather.compute, hosted on URP.
-// Runtime-path changes: HDRP includes -> HDRPPostProcessShim.hlsl; RaytracingSampling.hlsl dropped because USE_BLUE_NOISE is disabled (RNG path only).
+// Runtime-path changes: HDRP includes -> HDRPPostProcessShim.hlsl; RaytracingSampling.hlsl dropped because USE_BLUE_NOISE is disabled (RNG path only);
+// the half-res pyramid level lives at mip0, so point sampling uses lod 0.
 #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
 #include "HDRPPostProcessShim.hlsl"
 #include "PostProcessDefines.hlsl"
@@ -27,6 +28,8 @@ CBUFFER_END
 #define OneOverResScale     _Params2.z
 #define ResScale            _Params2.w
 #define AdaptiveSamplingWeights _Params3.xy
+
+#define FORCE_POINT_LOD 0.0f
 
 // Outpute texture
 RW_TEXTURE2D_X(CTYPE, _OutputTexture);

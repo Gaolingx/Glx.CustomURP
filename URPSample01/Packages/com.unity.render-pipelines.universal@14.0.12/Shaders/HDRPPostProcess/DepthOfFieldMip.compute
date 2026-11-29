@@ -1,5 +1,6 @@
 // HDRP 14.0.12 Runtime/PostProcessing/Shaders/DepthOfFieldMip.compute, hosted on URP.
-// Runtime-path changes: HDRP includes -> HDRPPostProcessShim.hlsl; _InputTexture is read-only so the camera color target does not need a UAV copy.
+// Runtime-path changes: HDRP includes -> HDRPPostProcessShim.hlsl; _InputTexture is read-only so the camera color target does not need a UAV copy;
+// KMainColorHalf (TWO_MIPS) stops after the quarter-res mip for the fixed 2-mip half-res pyramid used by FORCE_POINT_SAMPLING.
 #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
 #include "HDRPPostProcessShim.hlsl"
 
@@ -10,6 +11,7 @@
 #pragma kernel KMainCoC             MAIN=KMainCoC             CTYPE=float
 #pragma kernel KMainColorCopy       MAIN=KMainColorCopy       CTYPE=float3  COPY_MIP0
 #pragma kernel KMainColorCopyAlpha  MAIN=KMainColorCopyAlpha  CTYPE=float4  COPY_MIP0
+#pragma kernel KMainColorHalf       MAIN=KMainColorHalf       CTYPE=float3  TWO_MIPS
 
 TEXTURE2D_X(_InputTexture);
 
@@ -75,6 +77,7 @@ void MAIN(uint3 dispatchThreadId : SV_DispatchThreadID, uint groupIndex : SV_Gro
         _OutputMip2[COORD_TEXTURE2D_X(dispatchThreadId.xy / 2u)] = color;
     }
 
+#ifndef TWO_MIPS
     GroupMemoryBarrierWithGroupSync();
 
     // Third mip - checks that X and Y are multiples of four
@@ -101,4 +104,5 @@ void MAIN(uint3 dispatchThreadId : SV_DispatchThreadID, uint groupIndex : SV_Gro
 
         _OutputMip4[COORD_TEXTURE2D_X(dispatchThreadId.xy / 8u)] = color;
     }
+#endif
 }

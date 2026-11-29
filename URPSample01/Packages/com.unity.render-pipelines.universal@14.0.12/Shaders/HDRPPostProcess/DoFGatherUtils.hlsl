@@ -102,6 +102,11 @@ float GetCoCRadius(int2 positionSS)
     return CoCRadius * OneOverResScale;
 }
 
+// URP runtime change: the color pyramid keeps only the half-res level, at mip0.
+#ifndef FORCE_POINT_LOD
+#define FORCE_POINT_LOD (ResScale - 1.0)
+#endif
+
 CTYPE GetColorSample(float2 sampleTC, float lod)
 {
 #ifndef FORCE_POINT_SAMPLING
@@ -115,7 +120,7 @@ CTYPE GetColorSample(float2 sampleTC, float lod)
 #else
     float texelsToClamp = (1u << (uint)ceil(ResScale - 1.0)) + 1;
     float2 uv = ClampAndScaleUVPostProcessTexture(ResScale * (sampleTC + 0.5) * _PostProcessScreenSize.zw, _PostProcessScreenSize.zw, texelsToClamp);
-    return SAMPLE_TEXTURE2D_X_LOD(_InputTexture, s_point_clamp_sampler, uv, ResScale - 1.0).CTYPE_SWIZZLE;
+    return SAMPLE_TEXTURE2D_X_LOD(_InputTexture, s_point_clamp_sampler, uv, FORCE_POINT_LOD).CTYPE_SWIZZLE;
 #endif
 }
 

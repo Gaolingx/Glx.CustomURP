@@ -281,7 +281,7 @@ public static class PostProcessingBloomPlayerSetup
         CreateDofScene();
 
         var projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
-        var outputDirectory = Path.Combine(projectRoot, DofOutputRoot);
+        var outputDirectory = ResolveDofOutputDirectory(projectRoot);
         Directory.CreateDirectory(outputDirectory);
         var executablePath = Path.Combine(outputDirectory, "PostProcessingDofPlayer.exe");
 
@@ -339,6 +339,18 @@ public static class PostProcessingBloomPlayerSetup
 
         Debug.Log($"Post-processing DoF player build: {summary.result} errors={summary.totalErrors} path={executablePath}");
         EditorApplication.Exit(summary.result == BuildResult.Succeeded && summary.totalErrors == 0 ? 0 : 1);
+    }
+
+    static string ResolveDofOutputDirectory(string projectRoot)
+    {
+        var args = Environment.GetCommandLineArgs();
+        for (int i = 0; i < args.Length - 1; i++)
+        {
+            if (args[i] == "-pp-dof-out")
+                return Path.GetFullPath(args[i + 1]);
+        }
+
+        return Path.Combine(projectRoot, DofOutputRoot);
     }
 
     static VolumeProfile CreateDofProfile()
