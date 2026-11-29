@@ -9,7 +9,7 @@
 
 ## 0. 范围确认（子代理核对结果）
 
-来源副本位于 `Packages/com.unity.render-pipelines.universal@14.0.12/Shaders/TODO/`，与 HDRP 14.0.12 原文件逐字节一致：
+来源副本位于 `PLAN/TODO/26-PP-Improve/vendor/HDRP14Post/`，与 HDRP 14.0.12 原文件逐字节一致。初次提交时放在 `Packages/.../Shaders/TODO/`，但 Unity 会把其中的 `.cs` 当作包内脚本编译（`HDRenderPipeline.PostProcess.cs` 与 Volume 组件直接报 CS0246），因此整份 vendor 基线已移出 Unity 包；包内只保留已适配并落位的文件。
 
 | 组 | 数量 | 说明 |
 |---|---:|---|
@@ -49,7 +49,7 @@ UniversalRenderer
 Runtime/HDRPPostProcess/
   Compat/                    HDCamera / FrameSettings / HDShaderIDs / HDProfileId / HDUtils / BlueNoise / resources
   RenderGraphShim/           LinearRenderGraph / LinearPassBuilder / LinearContext / RTHandlePool / ComputeBufferPool
-  Components/                17 个 Volume 组件（从 Shaders/TODO/Components 移入并改菜单/quality）
+  Components/                17 个 Volume 组件（从 vendor/HDRP14Post/Components 移入并改菜单/quality）
   HDRPPostProcessSystem.cs   由 HDRenderPipeline.PostProcess.cs 适配
   HDRPPostProcessPass.cs     主链 ScriptableRenderPass
   HDRPPostProcessFinalPass.cs
@@ -57,7 +57,7 @@ Runtime/HDRPPostProcess/
   Editor/HDRPPostVolumeMigration.cs
 Shaders/HDRPPostProcess/
   HDRPPostProcessShim.hlsl   全局 CBUFFER / TextureXR / clamp 辅助 / TAA 帧信息 / 运动向量辅助
-  39 compute + 7 shader + 15 hlsl（从 Shaders/TODO/Shaders 移入并改 include）
+  39 compute + 7 shader + 15 hlsl（从 vendor/HDRP14Post/Shaders 移入并改 include）
 Assets/Tests/PostProcessing/ 独立夹具、Profile、Renderer、PlayMode 测试与金图
 ```
 
@@ -206,7 +206,7 @@ Assets/Tests/PostProcessing/ 独立夹具、Profile、Renderer、PlayMode 测试
 ## 6. 提交策略
 
 - **C0（本计划）**：`docs(pp): add 26-PP-Improve plan and scope research`。
-- **C1（基线）**：`chore(pp): vendor HDRP 14.0.12 post sources as baseline`，提交 `Shaders/TODO/` 逐字节副本，便于后续 diff 审阅。
+- **C1（基线）**：`chore(pp): vendor HDRP 14.0.12 post sources as baseline`，先提交逐字节副本；因 Unity 会编译包内 `.cs`，随后用 `fix(pp): keep vendored C# reference out of the package assembly` 把整份 vendor 移到 `PLAN/TODO/26-PP-Improve/vendor/HDRP14Post`。
 - **P0–P6**：每个阶段至少一个可回滚提交；代码提交与证据提交分开；设备证据/`.rdc` 按仓库政策本地保留，只提交 JSON/日志/PNG。
 - **P6 删除**：`refactor(pp): remove URP post-processing after HDRP post acceptance`，单独提交，便于回滚。
 
@@ -216,7 +216,7 @@ Assets/Tests/PostProcessing/ 独立夹具、Profile、Renderer、PlayMode 测试
 2. `Shaders/PostProcessing/` 下被 HDRP 版替代的 shader/compute（Bloom、Bokeh/Gaussian DoF、CameraMotionBlur、UberPost、FinalPost、LutBuilderLdr/Hdr、Panini、SMAA、TemporalAA、StopNaN、LensFlare 等），保留仍被最终 blit/UI/FSR 使用的部分。
 3. `Runtime/Passes/PostProcessPass.cs`、`Runtime/Passes/ColorGradingLutPass.cs`、`Runtime/PostProcessPasses.cs` 中的 URP 后处理实现（改为 HDRP 主链的薄封装）。
 4. `Runtime/Data/PostProcessData.cs` 中不再使用的 shader 引用；保留 blit/texture 资源。
-5. `Shaders/TODO/` 整个目录；P6 完成后清空并删除。
+5. `Packages/.../Shaders/TODO/`（已移除）与 `Shaders/HDRPPostProcess/` 中不再被引用的残留文件；vendor 参考副本随计划归档保留在 `PLAN/Done/26-PP-Improve/vendor/`。
 6. 所有引用旧组件的场景/Profile/测试资产（由迁移工具处理并保留回滚副本）。
 
 ## 8. 已知未决

@@ -4,7 +4,7 @@
 
 ## 1. 来源与一致性
 
-来源：`Packages/com.unity.render-pipelines.universal@14.0.12/Shaders/TODO/`
+来源：`PLAN/TODO/26-PP-Improve/vendor/HDRP14Post/`（初次提交位于 `Packages/.../Shaders/TODO/`，因 Unity 会编译其中的 `.cs`，已整体移出包）
 参考：`E:\workspace\GitHub\HDRPSample01\Library\PackageCache\com.unity.render-pipelines.high-definition@14.0.12`
 
 - 39 个 `.compute`、7 个 `.shader`、15 个 `.hlsl`、17 个 `Components/*.cs`、`HDRenderPipeline.PostProcess.cs`（5,342 行）。
