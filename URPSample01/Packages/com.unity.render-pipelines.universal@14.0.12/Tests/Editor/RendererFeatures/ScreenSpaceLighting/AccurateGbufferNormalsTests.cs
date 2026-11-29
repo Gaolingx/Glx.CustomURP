@@ -114,8 +114,9 @@ namespace UnityEditor.Rendering.Universal.Tests
                 "Shaders/Utils/Denoising/BilateralFilter.hlsl");
             AssertSmoothnessSourceDecoder(
                 "Shaders/Utils/Denoising/ReflectionDenoiser.compute");
-            AssertSmoothnessSourceDecoder(
-                "Runtime/RendererFeatures/ScreenSpaceLighting/Passes/SsrPass.cs");
+            AssertSmoothnessFlagUpload(
+                "Runtime/RendererFeatures/ScreenSpaceLighting/Passes/SsrPass.cs",
+                "Runtime/RendererFeatures/ScreenSpaceLighting/ScreenSpaceLightingShaderIDs.cs");
         }
 
         static void AssertSmoothnessSourceDecoder(string relativePath)
@@ -126,6 +127,18 @@ namespace UnityEditor.Rendering.Universal.Tests
             string source = File.ReadAllText(path);
             Assert.IsTrue(source.Contains("_SsrGbufferSmoothness"),
                 $"{relativePath} must select the smoothness encoding from _SsrGbufferSmoothness.");
+        }
+
+        // The C# pass cannot spell the shader property; it uploads the flag through the shader ID table.
+        static void AssertSmoothnessFlagUpload(string passPath, string shaderIdsPath)
+        {
+            string passSource = File.ReadAllText(Path.Combine(PackageRoot, passPath));
+            Assert.IsTrue(passSource.Contains("SsrGbufferSmoothnessFlag"),
+                $"{passPath} must upload the smoothness encoding through SsrGbufferSmoothnessFlag.");
+
+            string idSource = File.ReadAllText(Path.Combine(PackageRoot, shaderIdsPath));
+            Assert.IsTrue(idSource.Contains("SsrGbufferSmoothnessFlag = Shader.PropertyToID(\"_SsrGbufferSmoothness\")"),
+                $"{shaderIdsPath} must map SsrGbufferSmoothnessFlag to _SsrGbufferSmoothness.");
         }
 
         static string Relative(string absolutePath)
