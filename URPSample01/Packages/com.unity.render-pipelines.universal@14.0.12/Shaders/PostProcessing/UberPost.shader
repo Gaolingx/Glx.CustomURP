@@ -249,9 +249,15 @@ Shader "Hidden/Universal Render Pipeline/UberPost"
                 {
                     // HDRP energy-conserving composite: keep the above-threshold core sharp and
                     // add the bloom pyramid, instead of adding the whole bloom texture on top.
+                    // HDRP clamps intensity to [0, 1]; URP allows values above 1, so the core
+                    // swap is saturated and the excess is added on top. Extrapolating the
+                    // subtraction instead drives isolated highlights (where the blurred bloom
+                    // is far below the sharp core) below zero -> black dots.
                     float3 sceneColor = color;
                     float3 thresholdedColor = QuadraticThreshold(sceneColor, _BloomThreshold.x, _BloomThreshold.yzw);
-                    color = lerp(sceneColor, (sceneColor - thresholdedColor) + (bloom.xyz * BloomTint), BloomIntensity);
+                    float blend = saturate(BloomIntensity);
+                    float3 bloomed = (sceneColor - thresholdedColor) + (bloom.xyz * BloomTint);
+                    color = lerp(sceneColor, bloomed, blend) + bloom.xyz * BloomTint * (BloomIntensity - blend);
                 }
                 else
                 {
