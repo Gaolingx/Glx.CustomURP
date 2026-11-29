@@ -1,6 +1,6 @@
 # 26-PP-Improve（修订）：把 HDRP 效果迁移进 URP 后处理，不引入 HDRP 兼容层
 
-**状态：** P0b 已实现并完成 Editor 级验证（2026-11-29）；运行时 A/B 与 RenderDoc 门禁未取。本文不是签收。
+**状态：** P0b 已实现并完成 D3D11 编辑器 + Player/RenderDoc 验证（2026-11-29）；父版 1e-6 与 D3D12/Vulkan 门禁未取。本文不是签收。
 **基线：** `cba2517`（P0a 着色器切片）；计划/基线提交 `47f7c82`、`448a7f3`、`9e81686`。
 **范围变更：** 放弃“整套替换 HDRP PostProcessing 栈 + HDRP 兼容层”的方案。**不移植** HDRP Exposure、HDRP Volume 组件、`HDCamera`/`FrameSettings`/`HDShaderIDs`/`HDUtils`、RenderGraph shim、3D LUT、TAAU 以及依赖 HDRP 相机/质量参数的选项。**主要迁移** Bloom、UberPost、DoF、TAA 等效果算法，宿主仍是 URP 的 `PostProcessPass`，曝光/颜色分级/Final/UI/HDR 输出继续使用 URP 语义。
 
@@ -116,7 +116,8 @@ Assets/Tests/PostProcessing/  // 独立夹具/Profile/Renderer/PlayMode
 - `UberPost.shader` 增加运行时 `_Bloom_HDRP` 分支与 `QuadraticThreshold` 能量守恒合成；关闭时保留原 URP 加法路径。
 - `BloomPrefilter.compute` 增加 `_BloomClampMax`，保留 URP `Bloom.clamp` 语义（对 HDRP 原文件的唯一运行路径改动）。
 - 已取证据：`validation/compile/p0b-import-gate.txt`（exit 0，0 shader/0 C# error）、`validation/runtime/EditMode-2026-11-29.xml`（613 项，612 通过；1 项为无关的既有 SSR 源文本断言）。
-- 未取：Bloom/A-B 像素、Uber off 1e-6、RenderDoc dispatch、120 帧泄漏、D3D12/Vulkan 绑定。详见 `validation/README.md`。
+- D3D11 Player + RenderDoc：`validation/p0b/Player/`。Bloom marker 内 HDRP 为 12 个 dispatch（prefilter 1 + blur 1 + downsample 5 + upsample 5），URP 为 16 个 blit draw、0 dispatch；A/B 图与 `Report.json` 记录 URP/HDRP halo 亮度、图像差与 120 帧泄漏 smoke（RT 23→23）。
+- 未取：父版 `useHDRPEffects=false` 的 1e-6 像素对比、D3D12/Vulkan 绑定、GLES3 回退、Bloom 观感签收。详见 `validation/README.md`。
 
 ### P1 UberPost 完整迁移（2–3 天）
 

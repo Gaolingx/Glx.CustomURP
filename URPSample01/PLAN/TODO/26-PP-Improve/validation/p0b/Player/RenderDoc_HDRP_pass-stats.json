@@ -1,0 +1,16 @@
+{
+  "passes": [
+    {
+      "name": "UniversalRenderPipeline.RenderSingleCameraInternal: PP Bloom Camera",
+      "eventId": 11,
+      "drawCount": 6,
+      "dispatchCount": 12,
+      "totalTriangles": 974,
+      "rtWidth": 1024,
+      "rtHeight": 32,
+      "attachmentCount": 1,
+      "synthetic": false
+    }
+  ],
+  "count": 1
+}

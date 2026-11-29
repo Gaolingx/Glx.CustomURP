@@ -1,0 +1,6 @@
+renderdoc api 1.7.0 output=E:\GitHub\Glx.CustomURP\URPSample01\PLAN\TODO\26-PP-Improve\validation\p0b\Player
+renderDoc=1.7.0
+URP: capture=True center=0.98985 halo=0.50123
+HDRP: capture=True center=0.98051 halo=0.49857
+compare: haloMeanDelta=0.00239 haloChangedPixels=4946
+leak smoke: rts 23->23 managedDelta=1284
