@@ -1,227 +1,223 @@
-# 26-PP-Improve：用 HDRP 14.0.12 后处理整套替换 URP 14.0.12 内置后处理
+# 26-PP-Improve（修订）：把 HDRP 效果迁移进 URP 后处理，不引入 HDRP 兼容层
 
-**状态：** 计划已定，待提交后开始 P0。本文不是签收。
-**基线：** HEAD `c69b394`；工作区另有未提交的 Settings/测试场景改动与 `Shaders/TODO/` 来源副本，见 §0。
-**范围：** 用 HDRP 14.0.12 的 PostProcessing 栈替换 URP 14.0.12 的 `PostProcessPass` + `ColorGradingLutPass` + URP Volume 后处理组件；首版包含完整 Exposure（Fixed/Curve/Physical/Histogram）。不包含 DLSS、Path Tracing 累积、HDRP Custom PostProcess、Debug HDR xy 映射/直方图可视化。
-**验收后：** 删除 URP 原有后处理组件、URP 后处理 shader 与 URP `PostProcessPass`/`ColorGradingLutPass`（§7）。GLES3 等不支持 compute/UAV 的平台关闭后处理，只保留最终 blit。
+**状态：** 计划修订（2026-11-29），待提交后继续 P0b。本文不是签收。
+**基线：** `cba2517`（P0a 着色器切片）；计划/基线提交 `47f7c82`、`448a7f3`、`9e81686`。
+**范围变更：** 放弃“整套替换 HDRP PostProcessing 栈 + HDRP 兼容层”的方案。**不移植** HDRP Exposure、HDRP Volume 组件、`HDCamera`/`FrameSettings`/`HDShaderIDs`/`HDUtils`、RenderGraph shim、3D LUT、TAAU 以及依赖 HDRP 相机/质量参数的选项。**主要迁移** Bloom、UberPost、DoF、TAA 等效果算法，宿主仍是 URP 的 `PostProcessPass`，曝光/颜色分级/Final/UI/HDR 输出继续使用 URP 语义。
 
 ---
 
-## 0. 范围确认（子代理核对结果）
+## 0. 范围与保留项
 
-来源副本位于 `PLAN/TODO/26-PP-Improve/vendor/HDRP14Post/`，与 HDRP 14.0.12 原文件逐字节一致。初次提交时放在 `Packages/.../Shaders/TODO/`，但 Unity 会把其中的 `.cs` 当作包内脚本编译（`HDRenderPipeline.PostProcess.cs` 与 Volume 组件直接报 CS0246），因此整份 vendor 基线已移出 Unity 包；包内只保留已适配并落位的文件。
+### 0.1 迁移（in scope）
 
-| 组 | 数量 | 说明 |
-|---|---:|---|
-| `.compute` | 39 | bloom、DoF、motion blur、exposure、LUT、upscale 等 |
-| `.shader` | 7 | FinalPass、SMAA、TAA、LensFlare、ClearBlack、CompositeWithUIAndOETF、DLSSBiasColorMask |
-| `.hlsl` | 15 | BloomCommon、DepthOfFieldCommon、DoF*、MotionBlur*、ExposureCommon、Histogram*、FXAA、RTUpscale、PostProcessDefines、SMAA、TAA、UberPostFeatures.cs.hlsl |
-| Volume 组件 | 17 | Bloom、ChromaticAberration、ColorAdjustments、ColorCurves、DepthOfField、Exposure、FilmGrain、LensDistortion、LiftGammaGain、MotionBlur、PaniniProjection、ShadowsMidtonesHighlights、SplitToning、Tonemapping、Vignette、WhiteBalance、ChannelMixer |
-| C# | 1 | `HDRenderPipeline.PostProcess.cs`，5,342 行 |
+| 效果 | HDRP 参考 | URP 宿主 | 保留的 URP 语义 | 明确排除 |
+|---|---|---|---|---|
+| Bloom | `BloomPrefilter/Blur/Upsample.compute`、`BloomCommon.hlsl` | `PostProcessPass.SetupBloom` + `Bloom` Volume | threshold/intensity/scatter/clamp/tint/dirt/highQualityFiltering/downscale/maxIterations | anamorphic、HDRP quality 档位 |
+| UberPost | `UberPost.compute` 的合成数学 | `Shaders/PostProcessing/UberPost.shader`（全屏 fragment） | URP 2D LUT、`ColorAdjustments.postExposure`、Tonemapping、最终色彩编码 | HDRP 3D LUT、ENABLE_ALPHA、HDRP UI 合成 |
+| DoF | HDRP DoF compute 链（CoC/Gather/Combine 等） | `DepthOfField` Volume（Bokeh） + `PostProcessPass` | focus distance/aperture/focal length/blade count、现有 Gaussian 模式 | HDRP physical camera 扩展、HDRP quality/FrameSettings |
+| TAA | `TemporalAntialiasing.hlsl` 的累积/拒绝/抗振铃 | `TemporalAA.cs` + `TemporalAA.hlsl` | URP jitter、history、`AntialiasingMode.TemporalAntiAliasing`、DoF 后执行顺序 | TAAU、POST_DOF、HDRP 动态分辨率档位 |
+| 其他 | — | 保持 URP | MotionBlur、Panini、LensFlare、SMAA、FXAA、FinalPost | — |
 
-关键事实（详见 `research.md`）：
+### 0.2 明确不迁移
 
-- 17 个组件中只有 Bloom / ChromaticAberration / DepthOfField / MotionBlur 依赖 `VolumeComponentWithQuality` 与 HDRP quality 设置；其余 13 个只是命名空间/菜单/帮助链接差异。
-- `HDRenderPipeline.PostProcess.cs` 的外部依赖：`HDShaderIDs` 361 处（163 个名字）、`HDCamera` 66 处（40 个成员）、`HDProfileId` 50 处、`FrameSettingsField` 22 处、`HDUtils` 18 处、`HDAdditionalCameraData` 14 处、DLSS 9 处。
-- 所有 shader 都 include `high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl`；但后处理实际只用到屏幕尺寸、RTHandle scale、TAA 帧信息、矩阵和 clamp 辅助。`LutBuilder3D` 只依赖 core。
-- 所有 shader 带 `#pragma only_renderers d3d11 playstation xboxone xboxseries vulkan metal switch`；GLES/GLES3/WebGL 会被跳过，且 compute/UAV 格式在 GLES3 上不保证。
-- 本工程 URP 资产全部 `m_EnableRenderGraph: 0`，自定义 feature（ScreenSpaceLighting、ContactShadows、GTAO、ClusteredDeferred、RayTracing）均未实现 `RecordRenderGraph`。**因此不能启用 URP RenderGraph，HDRP 的 RenderGraph 代码必须落到 CommandBuffer 路径。**
+- HDRP `Exposure`（Fixed/Curve/Physical/Histogram）与曝光纹理/历史/直方图；继续使用 URP `ColorAdjustments.postExposure`。
+- HDRP Volume 组件（17 个）与 `VolumeComponentWithQuality`；继续使用 URP `Runtime/Overrides/` 组件。
+- HDRP `HDCamera`、`FrameSettings`、`HDShaderIDs`、`HDUtils`、`HDRenderPipelineRuntimeResources`。
+- HDRP RenderGraph 录制层/线性 shim；继续使用 URP compatibility `CommandBuffer`。
+- HDRP 3D LUT（`LutBuilder3D`）、HDRP `FinalPass`/`CompositeWithUIAndOETF`、DLSS、Path Tracing、Custom PostProcess、Debug HDR 可视化。
+- HDRP 物理相机/anamorphism/FlipY 等相机参数扩展；需要时只用 URP `Camera`/`AdditionalCameraData` 已有字段。
+
+### 0.3 已提交的 P0a 与本次修订的关系
+
+`cba2517` 把 Bloom、LUT3D、Uber、Final、NaNKiller 等 shader 复制进了 `Shaders/HDRPPostProcess`，并通过 D3D11 导入。修订后：
+
+- **保留**：`HDRPPostProcessShim.hlsl`、`TextureXR.hlsl`、`BloomCommon.hlsl`、`PostProcessDefines.hlsl`、Bloom 三个 compute。
+- **P0b 裁剪**：`LutBuilder3D.compute`、`FinalPass.shader`、`FXAA.hlsl`、`RTUpscale.hlsl`、`NaNKiller.compute`、`UberPost.compute`/`UberPostFeatures` 不再作为运行路径（Uber 数学改为 URP fragment；LUT/Final/StopNaN 继续用 URP）。保留在 vendor 参考中，必要时再取用。
+- 不再创建 `Runtime/HDRPPostProcess/Compat`、`RenderGraphShim`、`Components`；这些空目录在 P0b 清理。
 
 ## 1. 终态架构
 
-```
+```text
 UniversalRenderer
-  └─ PostProcessPasses (改写)
-       ├─ HDRPPostProcessPass        // 主链：stopNaN → exposure → TAA/SMAA → DoF → motion blur
-       │                              // → Panini → lens flare → bloom → LUT → Uber
-       └─ HDRPPostProcessFinalPass   // FXAA / grain / dither / RCAS / EASU / HDR 编码 / 最终 blit
+  └─ PostProcessPasses（URP 现有结构不变）
+       ├─ ColorGradingLutPass        // 保留：URP 2D LUT + postExposure + tonemap
+       ├─ PostProcessPass            // 保留：编排 URP 顺序
+       │    ├─ HDRP Bloom compute    // 替换 URP Bloom.shader 的金字塔
+       │    ├─ HDRP DoF compute      // 替换 URP Bokeh DoF（Gaussian 保留）
+       │    ├─ HDRP TAA              // 替换 URP TemporalAA.hlsl 的累积核
+       │    └─ HDRP Uber fragment    // 替换 URP UberPost.shader 的内部数学
+       └─ Final PostProcessPass      // 保留：FXAA/SMAA/HDR 输出/UI 合成
 ```
 
-- 不启用 URP RenderGraph。新增 `Runtime/HDRPPostProcess/RenderGraphShim/`：实现 HDRP 用到的 RenderGraph API 子集（`AddRenderPass`、`builder.Read/Write/ReadWrite/CreateTransientTexture`、`ImportTexture`、`CreateTexture`、`CreateTransientComputeBuffer`、`UseColorBuffer/UseDepthBuffer`、`SetRenderFunc`），按记录顺序立即执行（HDRP 后处理链严格线性）。若 P0 证明该 shim 在资源生命周期/屏障上不可行，退回“逐 pass 直写 CommandBuffer”的方案；效果顺序与 shader 不变（决策 D3）。
-- 新增 `Runtime/HDRPPostProcess/Compat/`：`HDCamera`、`FrameSettings`/`FrameSettingsField`、`HDAdditionalCameraData`、`HDShaderIDs`、`HDProfileId`、`HDUtils`、`BlueNoise`、`defaultResources` 的最小兼容层，保持 HDRP 源文件的类型名不变，减少 5.3k 行改写。
-- `HDRenderPipeline.PostProcess.cs` 以 `HDRPPostProcessSystem` 重新宿主（保留 pass 函数体），删除 DLSS/PathTracing/CustomPostProcess/调试直方图等无关块。
-- Volume 组件保留 HDRP 命名空间与类名；迁移期菜单前缀改为 `Post-processing (HDRP)/...`，避免与 URP 同名单重复；P6 删除 URP 组件后恢复 `Post-processing/...`。
-- 资源通过新的 `HDRPPostProcessData`（Shader/ComputeShader/Texture 引用）注入；不再使用 `HDRenderPipelineRuntimeResources`。
+- **不新增 ScriptableRenderPass**，不改变 URP 的 pass 顺序、after-post、UI overlay、camera stacking、HDR 输出。
+- Bloom/DoF 的 compute 通过现有 `CommandBuffer` 在 `PostProcessPass` 内 dispatch；RTHandle 沿用 URP 的分配方式。
+- TAA 继续由 `TemporalAA.cs` 驱动 jitter/history；只替换 HLSL 累积核，不引入 TAAU。
+- UberPost 继续是 URP 的全屏 fragment pass；把 HDRP 的 bloom 能量守恒合成、spectral chroma、masked vignette、lens distortion 等数学移植进来。**LUT 仍用 URP 2D LUT**，`postExposure`/tonemap/final encoding 仍按 URP 路径。
+- `HDRPPostProcessShim.hlsl` 继续提供 `_ScreenSize`/`_PostProcessScreenSize`/`_RTHandle*`/sampler/UV clamp；C# 在每个相机的 command buffer 上设置这些全局，不使用 HDRP `HDCamera`。
 
 ### 1.1 文件落位
 
-```
-Runtime/HDRPPostProcess/
-  Compat/                    HDCamera / FrameSettings / HDShaderIDs / HDProfileId / HDUtils / BlueNoise / resources
-  RenderGraphShim/           LinearRenderGraph / LinearPassBuilder / LinearContext / RTHandlePool / ComputeBufferPool
-  Components/                17 个 Volume 组件（从 vendor/HDRP14Post/Components 移入并改菜单/quality）
-  HDRPPostProcessSystem.cs   由 HDRenderPipeline.PostProcess.cs 适配
-  HDRPPostProcessPass.cs     主链 ScriptableRenderPass
-  HDRPPostProcessFinalPass.cs
-  HDRPPostProcessData.cs     资源资产
-  Editor/HDRPPostVolumeMigration.cs
+```text
 Shaders/HDRPPostProcess/
-  HDRPPostProcessShim.hlsl   全局 CBUFFER / TextureXR / clamp 辅助 / TAA 帧信息 / 运动向量辅助
-  39 compute + 7 shader + 15 hlsl（从 vendor/HDRP14Post/Shaders 移入并改 include）
-Assets/Tests/PostProcessing/ 独立夹具、Profile、Renderer、PlayMode 测试与金图
+  HDRPPostProcessShim.hlsl
+  TextureXR.hlsl / PostProcessDefines.hlsl / BloomCommon.hlsl
+  BloomPrefilter.compute / BloomBlur.compute / BloomUpsample.compute
+  （P2/P3 再加入 DoF compute 与 TAA hlsl）
+Runtime/PostProcessing/HDRP/
+  HDRPBloom.cs          // RTHandle mip + compute dispatch
+  HDRPDepthOfField.cs   // P3
+  HDRPTemporalAA.cs     // P2：只做 URP 数据到 TAA 参数的映射
+  HDRPUberCommon.cs     // 参数打包与 keyword
+  HDRPPostProcessResources.cs // 或扩展 PostProcessData.ShaderResources
+Assets/Tests/PostProcessing/  // 独立夹具/Profile/Renderer/PlayMode
 ```
 
-### 1.2 兼容层最小面
+### 1.2 参数与语义映射
 
-- 全局：`_ScreenSize`、`_ScreenParams`、`_PostProcessScreenSize`、`_RTHandleScale`、`_RTHandlePostProcessScale`、`_ZBufferParams`、`_ProjectionParams`、`_TaaFrameInfo`、`_TaaJitterStrength`、`_CameraViewProjMatrix/_NonJitteredViewProjMatrix/_PrevViewProjMatrix`、`_WorldSpaceCameraPos_Internal`、`_PrevCamPosRWS_Internal`、`_TimeParameters`、`_DeltaTime`、`_XRViewCount`。
-- 宏/函数：`TEXTURE2D_X` 家族（HDRP `TextureXR.hlsl` 在 core 14 中无等价物，需整份拷贝）、`SCREEN_COORD_*`（core 已有）、`ClampAndScaleUV*`、`FromOutputPosSSToPreupsample*`、`s_linear_clamp_sampler`。
-- 小程序拷贝：`PostProcessDefines.hlsl`、`BloomCommon.hlsl`、HDRP 版 `ScreenCoordOverride.hlsl`、`RaytracingSampling.hlsl`、`DecodeMotionVector/EncodeMotionVector/PixelSetAsNoMotionVectors`（替代 HDRP `BuiltinData.hlsl`）。
-
-### 1.3 每相机数据
-
-- `HDRPPostCamera`：由 `CameraData` 构造，提供 `actualWidth/Height`、`finalViewport`、`postProcessScreenSize`、`postProcessRTScales`、`postProcessRTHistoryMaxReference`、`msaaEnabled`、`volumeStack`、`xr.viewCount`、`resetPostProcessingHistory`、`didResetPostProcessingHistoryInLastFrame`、TAA jitter/previous matrices、physical camera（aperture/shutter/ISO）、anamorphism（新增到 `UniversalAdditionalCameraData` 或独立组件）。
-- 历史：复用 `Runtime/RendererFeatures/ScreenSpaceCommon/CameraHistoryStore.cs`，新增 HDRP 历史类型：`ColorPyramidMipChain`、`Exposure`、`TemporalAntialiasing`、`TAAMotionVectorMagnitude`、`DepthOfFieldCoC`。按相机 + XR eye 键控，含 resize/reset/prune。
-- 深度/模板：使用 `m_ActiveCameraDepthAttachment`（D24S8/D32S8），不能使用 R32 的 `m_DepthTexture`；TAA 的 `_StencilTexture` 必须从深度附件采样。
-- 深度金字塔：复用 `ScreenSpaceDepthPyramidSystem`/`ScreenSpaceDepthPyramidPass`（HDRP 布局）；后处理开启时使其无条件可用，或在 post pass 内自建。
-- 运动向量：URP `_MotionVectorTexture` 的 xy 即 UV 空间速度，与 HDRP `DecodeMotionVector` 语义一致；`PixelSetAsNoMotionVectors` 按 HDRP 逻辑补齐。
+- **Bloom**：URP `threshold`/`intensity`/`scatter`/`clamp`/`dirt`/`highQualityFiltering` 直接映射；`downscale`/`maxIterations` 映射 mip 数；不做 anamorphic。合成改成 HDRP 的 `QuadraticThreshold + lerp`（Bloom 能量守恒），`intensity` 仍按 URP 的 0–∞ 解释，不采用 HDRP 的 `2^x-1`。
+- **Uber**：URP `ColorAdjustments.postExposure` → 在 LUT 前乘 `2^EV`；URP 2D LUT（`_InternalLut`/`_Lut_Params`）替代 HDRP `_LogLut3D`；URP `Tonemapping` 保持 LDR/analytic 路径；HDRP 的 `_BloomThreshold` 合成、spectral chroma、vignette masked 模式按需移植。`ENABLE_ALPHA` 不启用。
+- **DoF**：URP `DepthOfField` Volume 的 `mode=Bokeh` 走 HDRP DoF compute；`Gaussian` 继续走 URP。焦点距离/光圈/焦距/叶片数直接映射；不使用 HDRP `HDCamera` 的 physical 扩展。深度金字塔在 `PostProcessPass` 内按需构建或复用现有 `ScreenSpaceDepthPyramidSystem`。
+- **TAA**：URP `TemporalAA.cs` 继续提供 jitter、previous view-proj、history、reset；HDRP HLSL 提供 MV rejection/anti-ringing/history contrast。`_StencilTexture` 从 URP 深度附件（D24S8）取；不实现 TAAU、POST_DOF。TAA 仍在 DoF 之后执行（URP 顺序），与 HDRP 的 TAA→DoF 不同，作为有意分歧记录。
 
 ## 2. 设计决策
 
 | 编号 | 决策 | 理由 / 影响 |
 |---|---|---|
-| D1 | **整套替换，首版含完整 Exposure** | 用户已确认；Fixed/Curve/Physical/Histogram 全部移植，含曝光纹理、历史、直方图 compute buffer |
-| D2 | **GLES3 直接关闭后处理** | HDRP shader 排除 GLES 且依赖 compute/UAV；非 compute 平台 `HDRPPostProcessPass` 直接不执行，仅最终 blit，并输出一次警告；验收后删除 URP PP 组件（用户已确认） |
-| D3 | **CommandBuffer + 线性 RenderGraph shim** | URP 自定义 feature 不支持 RG，不能开 `m_EnableRenderGraph`；线性 shim 让 HDRP 源文件少改写。P0 设 go/no-go：若资源生命周期/屏障不可靠，退回逐 pass 直写 CommandBuffer |
-| D4 | **保留 HDRP 命名空间/类名；迁移期菜单加 `(HDRP)` 前缀** | 避免 5.3k 行与 17 个组件的批量重命名；迁移期与 URP 同名单并存，P6 删除 URP 组件后恢复原名 |
-| D5 | **HDRP quality 扁平化** | `VolumeComponentWithQuality` 强依赖 `HDRenderPipeline`；改为普通 `VolumeComponent`，`quality` 字段保留但总是使用本地 override（`UsesQualitySettings() == false`），不引入 `GlobalPostProcessingQualitySettings` |
-| D6 | **FrameSettings 兼容层** | 后处理相关字段默认 true；TAA/MotionVectors 等与 URP 相机设置联动；不移植 HDRP 完整 FrameSettings |
-| D7 | **保留 URP 的 UI/最终 blit/after-post 流程** | URP 的 UI 在 post 之后由 `DrawScreenSpaceUIPass` 绘制；不移植 HDRP `CompositeWithUIAndOETF` 的 UI 合成；HDRP FinalPass 只移植 FXAA/grain/dither/RCAS/EASU/HDR 编码部分 |
-| D8 | **不移植 DLSS/PathTracing/CustomPostProcess/Debug HDR xy/直方图可视化** | URP 无 NGX；项目无 PT；自定义后处理不是本轮目标；这些块删除后不影响核心观感 |
-| D9 | **LensFlare 遮挡计算延后** | 数据驱动 flare 渲染保留；遮挡 compute 依赖 HDRP ScreenSpaceLighting/DebugDisplay/GBuffer2，作为 P4 的 stretch，失败则只保留 flare 本体 |
-| D10 | **XR 仅保证 Mock HMD/单 pass 数组路径** | HDRP shader 用 `TEXTURE2D_X`；本机无真实 HMD 与 Android 模块，真实设备证据标记 PENDING |
+| D1 | **只迁移效果，不迁移 HDRP 后处理框架** | 避免 5.3k 行 HDCamera/FrameSettings/RG 兼容层；URP 的 pass/volume/final 继续工作 |
+| D2 | **保留 URP Exposure/ColorGrading/Tonemapping/Final/UI/HDR** | 用户要求“这部分按原来的 URP 语义”；Exposure 不进入本轮 |
+| D3 | **不新增 ScriptableRenderPass** | 不改变 pass 顺序、after-post、camera stacking；降低回归面 |
+| D4 | **Bloom/DoF 用 compute，Uber 用 fragment** | Bloom/DoF 的 HDRP 算法是 compute；Uber 保持 URP 全屏 fragment，避免 UAV 与 3D LUT 依赖，移动端更稳 |
+| D5 | **TAA 只替换累积核，不引入 TAAU** | 保留 URP jitter/history/AA 枚举；TAAU 依赖 HDRP 动态分辨率与 upscale，超出本轮 |
+| D6 | **DoF 只替换 Bokeh，Gaussian 保留** | URP Gaussian 是低端兜底；HDRP DoF 是物理/Bokeh 链 |
+| D7 | **GLES3/无 compute 平台关闭后处理** | HDRP compute 与 UAV 不保证；非 compute 平台只做最终 blit，输出一次警告 |
+| D8 | **P0a 多余 shader 在 P0b 裁剪** | LUT3D/FinalPass/NaNKiller/Uber compute 不作为运行路径，vendor 保留参考 |
 
 ## 3. 阶段计划
 
-> 每个阶段结束都必须可运行、可 A/B；证据写入 `PLAN/TODO/26-PP-Improve/validation/<phase>/`。估算为净开发时间，不含设备排队。
+> 每阶段结束必须可运行、可 A/B；证据写入 `PLAN/TODO/26-PP-Improve/validation/<phase>/`。
 
-### P0 兼容层 + 垂直切片（3–5 天）
-
-交付：
-- `Runtime/HDRPPostProcess/Compat/` 最小面；`LinearRenderGraph` shim；`HDRPPostProcessData`。
-- `HDRPPostProcessPass` + `HDRPPostProcessFinalPass`，通过 `PostProcessPasses` 中一个 `useHDRPPost` 开关接入；URP 原 post 保留用于 A/B。
-- 首条链：StopNaN → LutBuilder3D → Bloom（prefilter/blur/upsample）→ UberPost → FinalPass。
-- shader include 改写：HDRP `ShaderVariables` → `HDRPPostProcessShim.hlsl`；`only_renderers` 保持 D3D11/Vulkan/Metal。
-
-完成判据：
-- D3D11 编辑器导入 0 shader error；`dotnet build` 0 error。
-- 静态场景 A/B：HDRP post（LUT+Bloom+Uber+Final）与 URP post 均可出图；`magentaPixels==0`、`nonFinitePixels==0`。
-- RenderDoc marker order：StopNaN → LUT → Bloom → Uber → Final；连续 120 帧无 RTHandle 泄漏。
-- 若线性 shim 的资源生命周期/屏障在 Vulkan/D3D12 上失败，记录并切换 D3 的直写方案。
-
-### P1 Exposure 完整移植（2–3 天）
+### P0b 裁剪 + Bloom/Uber 接入（2–3 天）
 
 交付：
-- `Exposure.compute`、`HistogramExposure.compute`、`ApplyExposure.compute`、`ExposureCommon.hlsl`、`HistogramExposureCommon.hlsl`。
-- Fixed/Curve/Physical/Histogram 四种模式；曝光纹理/历史；直方图 ComputeBuffer；adaptation speed、limits、weight mask、procedural metering。
-- `HDRPPostCamera` 的物理相机字段与 pre-exposure 乘子；LUT/Uber 读取预曝光纹理。
+- 删除 P0a 中不用的包内 shader（LUT3D/FinalPass/FXAA/RTUpscale/NaNKiller/Uber compute）；保留 Bloom 三件套 + shim。
+- 扩展 `PostProcessData.ShaderResources`：Bloom 三个 compute；新增 `HDRPBloom.cs`。
+- `PostProcessPass.SetupBloom` 改为 HDRP compute 金字塔；`UberPost.shader` 合入 HDRP bloom 能量守恒公式（先只做 bloom composite）。
+- 每相机设置 `_PostProcessScreenSize`/`_RTHandlePostProcessScale`/`_RTHandleScale`；实现 URP 数据到 compute 的绑定。
+- `useHDRPEffects` 开关（默认关）用于 A/B；默认路径仍走 URP。
 
 完成判据：
-- Fixed 模式与 `ColorAdjustments.postExposure` 的 `2^EV` 在 1e-3 内一致；Curve/Physical/Histogram 在固定夹具上收敛；切相机/改分辨率时历史正确 reset；无 NaN。
+- D3D11 导入 0 shader/C# error；Bloom on/off A/B；Uber off 路径与父版 1e-6 内；120 帧无 RTHandle 泄漏；RenderDoc 看到 Bloom prefilter/blur/upsample dispatch。
+- 若 compute 在 Vulkan/D3D12 上失败，记录并调整格式/绑定。
 
-### P2 ColorGrading 3D LUT + Volume 迁移（3–4 天）
+### P1 UberPost 完整迁移（2–3 天）
 
 交付：
-- `LutBuilder3D.compute` 全模式（None/Neutral/ACES Approx/ACES Full/Custom/External）、3D LUT 尺寸、HDR 输出 range reduction、`_LogLut3D` 绑定。
-- 17 个 Volume 组件编译：命名空间/菜单/HelpURL/quality 扁平化；菜单前缀 `Post-processing (HDRP)/`。
-- `HDRPPostVolumeMigration` 编辑器工具：URP → HDRP 组件类型与参数映射（尤其 Bloom intensity `2^x-1`/lerp、threshold、Tonemapping mode、postExposure → Exposure.fixedExposure）。
-- 迁移 `Assets/Settings/SampleSceneProfile.asset` 与测试 Profile（先复制到新夹具，不动 SSL 基线）。
+- HDRP Uber 数学完整进 `UberPost.shader`：spectral chromatic aberration、masked vignette、lens distortion、bloom dirt、dither/grain（保留 URP 的 grain/dither 入口）、`postExposure` 位置与 URP LUT 顺序。
+- 参数打包放入 `HDRPUberCommon.cs`；不引入 HDRP 3D LUT/ENABLE_ALPHA。
+- 逐效果 keyword 与 URP 现有 variant 预算核对。
 
 完成判据：
-- 每种 tonemap 模式 A/B 图；LUT 采样点 `pick_pixel` 符合预期；Profile 迁移后无 Missing Script；旧 Profile 保留原件可回滚。
+- 每项 Uber 功能 on/off A/B；URP LUT/tonemap 不变；HDR 输出/UI 不变；variant 数记录。
 
-### P3 抗锯齿：SMAA / FXAA / TAA（3–5 天）
+### P2 TAA（3–4 天）
 
 交付：
-- HDRP SMAA（或复用 URP 同源 SMAA，按 D4 保留 HDRP 资产）、FXAA Pass。
-- TAA：quality levels、motion vector rejection、anti-ringing、history contrast anti-flicker、POST_DOF、TAAU、stencil 采样、history reset、jitter/prev matrices。
-- 相机切换、分辨率变化、透明/后处理对象边界。
+- 把 HDRP `TemporalAntialiasing.hlsl` 的累积、MV rejection、anti-ringing、history contrast 移植进 URP `TemporalAA.hlsl`；参数来自 `TemporalAA.cs`，不使用 HDCamera/TAAU/POST_DOF。
+- 深度附件 stencil 绑定；history reset/resize；相机切换；DoF 之后的执行顺序保持 URP。
+- 保留 URP 的 `TAA_LOW_PRECISION_SOURCE` 等现有入口。
 
 完成判据：
-- 静止场景 TAA 收敛方差低于阈值；运动场景 ghosting A/B（MV rejection 开/关）；TAAU 0.5/0.7 render scale 出图；stencil 确实来自深度附件；SMAA/FXAA 边缘 A/B。
+- 静止方差、运动 ghosting、MV rejection 开/关 A/B；TAA off 与父版 1e-6 内；stencil 采样生效；无 NaN。
 
-### P4 DoF / MotionBlur / Panini / LensFlare（5–7 天）
+### P3 DoF（3–5 天）
 
 交付：
-- DoF 全链：CoC、CoC Reproject/Dilate、Prefilter、TileMax、Mip/MipSafe、PreCombineFar、Gather、Combine、ClearIndirectArgs；物理 DoF 与 Bokeh；间接参数 ComputeBuffer。
-- MotionBlur：MotionVecPrep、GenTile、NeighborhoodTile、MergeTile、MotionBlur.compute；camera-only 与 object motion；Vulkan/Metal 原子限制的 fallback。
-- PaniniProjection.compute。
-- LensFlareDataDriven（含遮挡 compute 为 stretch；云遮挡不移植）。
+- HDRP DoF compute 链（CoC、Reproject、Dilate、Prefilter、TileMax、Mip、Gather、Combine、ClearIndirectArgs）接入 `PostProcessPass`；`DepthOfField` Volume 的 Bokeh 模式映射。
+- 深度金字塔、motion vectors、CoC 历史（复用 `CameraHistoryStore` 或 URP 现有历史）；Gaussian 模式不动。
+- 间接参数 ComputeBuffer 与 `ClearIndirectArgs`；UAV 能力门禁。
 
 完成判据：
-- 每个效果 on/off A/B；DoF 近/远焦与物理模式；运动相机 motion blur；Panini 边缘；flare 位置/遮挡；RenderDoc pass 顺序与 dispatch 次数。
+- 近/远焦 Bokeh A/B；焦点/光圈/焦距/叶片数参数映射；DoF off 与父版一致；GPU 时间记录；GLES3 不执行。
 
-### P5 平台与集成收尾（3–5 天）
+### P4 平台与集成收尾（2–3 天）
 
 交付：
-- `PostProcessPasses`/`UniversalRenderer` 切换到 HDRP 主链 + FinalPass；删除 URP LUT pass 的调用。
-- after-post objects、UI overlay、HDR output、camera stacking、MSAA resolve、dynamic resolution、Mock HDR XR。
-- GLES3/无 compute/UAV 平台：后处理关闭 + 一次性警告；Android 图形 API 策略（Vulkan-only 或保留 GLES3 无后处理）由 owner 在验收时确认。
-- `HDRPPostProcessData` 资源资产接入 renderer；shader stripping/变体预算。
+- `PostProcessPass` 内默认切换到 HDRP 效果实现；旧 URP Bloom/Bokeh/TAA/Uber 代码保留在开关后用于回滚。
+- GLES3/无 compute：后处理关闭 + 警告；Android 图形 API 策略由 owner 确认。
+- HDR 输出、UI overlay、after-post、camera stacking、MSAA、动态分辨率回归；variant/内存/帧时间预算。
+- 可选 stretch：MotionBlur/Panini/LensFlare；不在本轮验收阻塞。
 
 完成判据：
-- 全门禁矩阵（§4）在 D3D11 编辑器通过；Vulkan 编辑器通过；Android Vulkan/GLES3 标记 PENDING 或 owner 设备通过；变体数、内存、帧时间记录。
+- 全门禁矩阵（§4）D3D11 通过；Vulkan 编辑器通过；Android Vulkan/GLES3 标 PENDING 或 owner 设备签收。
 
-### P6 验收与删除 URP 后处理（2–3 天）
+### P5 验收与删除被替换实现（2–3 天）
 
 交付：
 - 完整验收：C1–C2、R1–R4、V1–V3、P1–P3、G1–G2；证据归档。
-- 删除清单（§7）执行：URP Volume 后处理组件、URP 后处理 shader、`PostProcessPass`/`ColorGradingLutPass`、`PostProcessData` 旧引用；`Shaders/TODO` 清空并移除。
-- Profile/场景迁移完成；`PLAN/ACCEPTANCE.md` 追加 §27；计划移入 `PLAN/Done/26-PP-Improve/`。
+- 删除**被替换的 URP 效果实现**：`Bloom.shader` 金字塔路径、`BokehDepthOfField.shader`、`TemporalAA.hlsl` 旧累积、`UberPost.shader` 旧数学，以及对应未引用 material/keyword。
+- **保留** URP Volume 组件、`ColorGradingLutPass`、`FinalPost`、SMAA/FXAA、MotionBlur/Panini/LensFlare、Exposure/postExposure、HDR/UI 路径。
+- 清理 `Shaders/HDRPPostProcess` 中未使用的 P0a 文件；`PLAN/ACCEPTANCE.md` 追加 §27；计划移入 `PLAN/Done/26-PP-Improve/`。
 
 完成判据：
-- 删除后重新编译、EditMode/PlayMode/T12 全绿；无 Missing Script/Missing Shader；GLES3 无后处理 smoke 通过；最终 A/B 与验收报告一致。
+- 删除后重新编译、EditMode/PlayMode/T12 全绿；无 Missing Script/Shader；GLES3 无后处理 smoke 通过；最终 A/B 与验收报告一致。
 
 ## 4. 门禁矩阵
 
 | # | 门禁 | 判据 | 证据 |
 |---|---|---|---|
 | C1 | C# 编译 | Unity batchmode 导入 + BuildPlayer exit 0，`totalErrors == 0` | `validation/compile/*.log` |
-| C2 | Shader 导入/变体 | 所有 HDRP post shader 在 D3D11/D3D12/Vulkan 编译；变体数不超预算 | `validation/compile/variants.json` |
+| C2 | Shader 导入/变体 | Bloom/DoF/TAA/Uber 在 D3D11/D3D12/Vulkan 编译；变体数不超预算 | `validation/compile/variants.json` |
 | R1 | EditMode | 全量 ≥ 冻结基线，0 未解释失败 | `validation/runtime/EditMode-*.xml` |
-| R2 | PlayMode | 46/46（含相机栈/后处理用例） | `validation/runtime/PlayMode-*.xml` |
-| R3 | T12 图像矩阵 | 34/34/35 全 passed；每处 hash 变化有原因 | `validation/runtime/T12/` |
+| R2 | PlayMode | 46/46（相机栈/后处理用例） | `validation/runtime/PlayMode-*.xml` |
+| R3 | T12 图像矩阵 | 34/34/35 全 passed；hash 变化有原因 | `validation/runtime/T12/` |
 | R4 | 场景 smoke | `magentaPixels==0`、`nonFinitePixels==0`、设置恢复 | `validation/visual/smoke/` |
-| V1 | 逐效果 A/B | exposure/bloom/LUT/TAA/DoF/MotionBlur/SMAA/FXAA/HDR/UI 各一对图；off 路径与父版在 1e-6 内（LUT/tonemap 漂移需登记） | `validation/visual/<effect>/` |
-| V2 | Pass/事件顺序 | RenderDoc marker order 与 §1 一致；dispatch/draw 计数稳定 | `validation/rdoc/CaptureAnalysis.json` |
-| V3 | 像素断言 | 曝光/LUT/Bloom 采样点通过 `pick_pixel` 或 buffer 导出；两进程 D3D11/D3D12 hash 稳定 | `validation/rdoc/*.json` |
+| T0 | URP 语义不变 | 新效果全关时，曝光/LUT/tonemap/final/UI 输出与父版 1e-6 内 | `validation/visual/urp-semantics/` |
+| V1 | 逐效果 A/B | Bloom、Uber、TAA、DoF 各一对图；off 路径与父版 1e-6 内 | `validation/visual/<effect>/` |
+| V2 | Pass/事件顺序 | Bloom dispatch、TAA、DoF、Uber 顺序与 URP 编排一致 | `validation/rdoc/CaptureAnalysis.json` |
+| V3 | 像素断言 | Bloom/LUT/TAA/DoF 采样点通过 `pick_pixel` 或 buffer 导出 | `validation/rdoc/*.json` |
 | P1 | D3D11 编辑器/Player | smoke + A/B 通过 | `validation/visual/d3d11/` |
 | P2 | Vulkan 编辑器 | `-force-vulkan` 通过 | `validation/visual/vulkan/` |
-| P3 | Android Vulkan / GLES3 / XR | 本机无 Android 模块与真实 HMD，标 PENDING 或 owner 设备签收；GLES3 只验证“无后处理不崩” | `validation/PENDING.md` |
+| P3 | Android Vulkan / GLES3 / XR | 本机无 Android 模块/真实 HMD，标 PENDING 或 owner 设备签收；GLES3 只验证“无后处理不崩” | `validation/PENDING.md` |
 | G1 | 帧时间 | 同机 3 轮中位数，回归 ≤ +0.5 ms 全帧 | `validation/perf/FrameTiming.csv` |
 | G2 | 内存 | RT/ComputeBuffer 分配 ≤ 父版 + 预算；记录 graphicsDriverBytes | `validation/perf/Memory.json` |
 
-不可自动化的门禁（必须标 PENDING/owner-signed，不得写 PASS）：Android Vulkan/GLES3 设备、真实 HMD、HDR 显示端、DoF/MotionBlur/SMAA 的美术观感、GPU 逐 pass 计数器。
+不可自动化门禁（必须 PENDING/owner-signed）：Android Vulkan/GLES3 设备、真实 HMD、HDR 显示端、DoF/TAA/Bloom 美术观感、GPU 逐 pass 计数器。
 
 ## 5. 风险
 
-1. **线性 RenderGraph shim 的资源生命周期**：transient 纹理/ComputeBuffer 需要跨 pass 存活；若池化/释放策略错误会黑屏或泄漏。P0 设 go/no-go，失败则退回逐 pass 直写。
-2. **HDCamera/FrameSettings 语义缺失**：HDRP 的 40 个 HDCamera 成员与 20 个 FrameSettings 字段没有 URP 等价物；兼容层必须逐项映射，不能默认为 true 的地方（TAA/MV/DoF）要显式接线。
-3. **TAA 的模板与历史**：必须用深度附件（D24S8）的 stencil，不能用 R32 深度拷贝；history 的 reset/分辨率变化要复用 `CameraHistoryStore` 的 reset token。
-4. **Motion Vector 编码/相机抖动**：URP `_MotionVectorTexture.xy` 语义已核对一致，但 TAA 的 jitter、previous view-proj、TAAU 需要与 URP 的动态分辨率/相机设置一致。
-5. **GLES3 关闭后处理**：Android 同时启用 Vulkan+GLES3；最终是否改为 Vulkan-only 是产品决策，P5 由 owner 确认；GLES3 路径只保证不崩、无后处理。
-6. **Profile/场景迁移**：URP 与 HDRP 组件同名，迁移前菜单重复、序列化引用会丢失；迁移工具必须在 P2 完成并保留原 Profile 回滚。
-7. **变体/构建时间**：HDRP 后处理 multi_compile 多，可能显著增加 shader 变体与构建时间；C2/G2 设预算，必要时用 local keyword/stripping。
-8. **删除 URP PP 的回归面**：`PostProcessPass` 被相机栈、UI、HDR、after-post、测试多处引用；P6 删除前必须先完成所有替代路径，再跑全量门禁。
+1. **TAA 与 URP 顺序**：HDRP 是 TAA→DoF，URP 是 DoF→TAA；本轮保留 URP 顺序，可能在某些 DoF 边缘产生不同的历史污染，必须 A/B 记录。
+2. **DoF 深度金字塔**：URP 只有 SSL feature 开启时才构建 pyramid；本轮需在 post 内按需构建/复用，避免强制开启 SSL。
+3. **Uber LUT 语义**：HDRP Uber 的 3D LUT/tonemap 与 URP 2D LUT 不同；只迁移合成数学，LUT 仍 URP，需逐项 A/B。
+4. **Bloom 参数语义**：HDRP 的 threshold 在 gamma 空间、intensity 是 `2^x-1`；本轮保留 URP 数值语义，只采用 HDRP 的合成结构，必须重调 Profile 并记录差异。
+5. **UAV/格式**：Bloom/DoF compute 需要 RW 纹理；`B10G11R11` UAV 在部分移动 GPU 不可用，需 capability gate 与回退。
+6. **Variant/构建时间**：HDRP compute 关键字可能增加变体；C2/G2 设预算。
+7. **P0a 遗留**：包内 LUT3D/FinalPass/NaNKiller/Uber compute 在 P0b 裁剪，避免无用 shader 导入与变体。
 
 ## 6. 提交策略
 
-- **C0（本计划）**：`docs(pp): add 26-PP-Improve plan and scope research`。
-- **C1（基线）**：`chore(pp): vendor HDRP 14.0.12 post sources as baseline`，先提交逐字节副本；因 Unity 会编译包内 `.cs`，随后用 `fix(pp): keep vendored C# reference out of the package assembly` 把整份 vendor 移到 `PLAN/TODO/26-PP-Improve/vendor/HDRP14Post`。
-- **P0–P6**：每个阶段至少一个可回滚提交；代码提交与证据提交分开；设备证据/`.rdc` 按仓库政策本地保留，只提交 JSON/日志/PNG。
-- **P6 删除**：`refactor(pp): remove URP post-processing after HDRP post acceptance`，单独提交，便于回滚。
+- **C0（本修订）**：`docs(pp): scope HDRP effect migration without HDRP compatibility layer`。
+- **P0b**：`refactor(pp): trim unused HDRP slice and wire bloom compute`。
+- **P1**：`feat(pp): migrate HDRP uber composition into URP fragment pass`。
+- **P2**：`feat(pp): port HDRP TAA accumulation into URP TAA`。
+- **P3**：`feat(pp): port HDRP depth of field compute chain`。
+- **P4**：`feat(pp): switch HDRP effects on and gate unsupported platforms`。
+- **P5**：`refactor(pp): remove replaced URP effect implementations after acceptance`。
+- 每阶段代码与证据分开提交；`.rdc`/二进制按仓库政策本地保留。
 
-## 7. 验收后删除清单
+## 7. 验收后删除清单（修订）
 
-1. `Runtime/Overrides/` 下的 URP 后处理 Volume 组件（Bloom、Tonemapping、Vignette、ColorAdjustments、ColorCurves、WhiteBalance、ChannelMixer、ShadowsMidtonesHighlights、SplitToning、LiftGammaGain、LensDistortion、ChromaticAberration、FilmGrain、MotionBlur、PaniniProjection、DepthOfField、ColorLookup）。
-2. `Shaders/PostProcessing/` 下被 HDRP 版替代的 shader/compute（Bloom、Bokeh/Gaussian DoF、CameraMotionBlur、UberPost、FinalPost、LutBuilderLdr/Hdr、Panini、SMAA、TemporalAA、StopNaN、LensFlare 等），保留仍被最终 blit/UI/FSR 使用的部分。
-3. `Runtime/Passes/PostProcessPass.cs`、`Runtime/Passes/ColorGradingLutPass.cs`、`Runtime/PostProcessPasses.cs` 中的 URP 后处理实现（改为 HDRP 主链的薄封装）。
-4. `Runtime/Data/PostProcessData.cs` 中不再使用的 shader 引用；保留 blit/texture 资源。
-5. `Packages/.../Shaders/TODO/`（已移除）与 `Shaders/HDRPPostProcess/` 中不再被引用的残留文件；vendor 参考副本随计划归档保留在 `PLAN/Done/26-PP-Improve/vendor/`。
-6. 所有引用旧组件的场景/Profile/测试资产（由迁移工具处理并保留回滚副本）。
+删除**被替换的效果实现**：
+1. `Shaders/PostProcessing/Bloom.shader` 及 `PostProcessPass` 中 URP bloom 金字塔 dispatch（改用 HDRP compute 后）。
+2. `Shaders/PostProcessing/BokehDepthOfField.shader` 及 `PostProcessPass.DoDepthOfField` 的 Bokeh 分支（保留 Gaussian 分支）。
+3. `Shaders/PostProcessing/TemporalAA.hlsl` 旧累积核与 `TemporalAA.cs` 中不再使用的参数（保留 jitter/history/AA 枚举）。
+4. `Shaders/PostProcessing/UberPost.shader` 旧数学与旧 keyword（保留 pass 入口和 URP LUT/final 绑定）。
+5. `Shaders/HDRPPostProcess` 中 P0a 遗留的未使用文件。
 
-## 8. 已知未决
+**保留**：URP Volume 组件（`Runtime/Overrides/*`）、`ColorGradingLutPass`、`FinalPost.shader`、`SMAA`/`FXAA`、`MotionBlur`/`Panini`/`LensFlare`、`ColorAdjustments.postExposure`、HDR 输出/UI/camera stacking。
 
-- Android Vulkan/GLES3 实机证据（本机无 Android 模块）；是否把 Android 切为 Vulkan-only，P5 由 owner 决定。
-- LensFlare 遮挡 compute 是否纳入首版（D9 stretch）。
-- HDR 显示端与真实 HMD 证据；DoF/MotionBlur/SMAA 美术观感由 owner 签收。
-- HDRP quality 扁平化后是否需要新增 URP 质量档位（当前按组件本地值，P5 评估性能档位）。
+## 8. 未决
+
+- MotionBlur/Panini/LensFlare 是否纳入后续轮次（本轮列为 optional）。
+- Android 是否改为 Vulkan-only（P4 owner 决定）；GLES3 后处理关闭。
+- TAA 的 stencil 绑定是否会与 URP 现有 depth copy 冲突（P2 先 spike）。
+- Uber 的 spectral chroma 是否保留多采样（成本 vs 观感，P1 量化）。
