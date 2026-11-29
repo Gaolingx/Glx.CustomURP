@@ -50,7 +50,7 @@
 3. **遮挡方向（P0-2）**：薄墙背面接收点在两版下的 `E` 对比——旧版因采样对跖方向、遮挡不足，新版本应更暗；同时墙正面不应变暗（方向正负各测一次，避免把“整体变暗”误判为修复）。
 4. **接缝（P0-3）**：对单个 probe 逐个比较 28/60 个边界 texel：新值必须等于表源内区 texel；旧值与镜像值不同处应集中在非角边界（角上两者可能相同）。图像侧看八面体接缝方向附近是否还有细线。
 
-所有证据写入 `PLAN/TODO/24-GI-P0Correctness/validation/<G2|G3>/<platform>-<renderer>/`，附 GUID、输入哈希、设置恢复与原始 half 字节。
+所有证据写入 `PLAN/Done/24-GI-P0Correctness/validation/<G2|G3>/<platform>-<renderer>/`，附 GUID、输入哈希、设置恢复与原始 half 字节。
 
 ## 四、已知影响与未覆盖
 

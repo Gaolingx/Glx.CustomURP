@@ -43,6 +43,9 @@
 | 19-C7Final | ○ ACCEPTED（带已知差异） | 结构、变体、T12、边界与 Forward+ 对父版回收 75–77% 通过 | Forward+ 256 对 C0 +0.20 ms、1674、256 灯跨版本图差按 [D-C7-1](Done/19-C7Final/DECISIONS.md) 接受 |
 | 20-Ray_tracing | ✅*（Windows；主机 BLOCKED） | B0/T1–T4、G1/G2/G4/G5、R1/R2/R4、I1 PASS；G3/R5 PASS*；R3 PARTIAL；I2 PASS*（Windows） | SS 同帧接缝（R3/G3）、RTAS 精确尺寸与全帧 GPU 实测、主机 PS5/XSX/XSS 签收；HEAD 复跑 T14 184/6/34-34-35 |
 | 23-Ray_Tracing_Inprove_2 | ◐ PARTIAL（已归档；P3 默认关闭） | P0 契约 PASS；P1 PARTIAL；P3 B7/B8 代码 PASS；B6.1 矩阵完成、确定性 12/12 | 门禁 1 的 reason-2 mask 随覆盖率拆分失效（改连续份额口径）；门禁 2/3/5 未在 B6.1 重测；D3D12 P1 哈希随 B8 重录；P2 未启动；owner 已目视签收 |
+| 22-Ray_Tracing_Inprove | ○ ACCEPTED（研究归档，未排期） | [research.md](Done/22-Ray_Tracing_Inprove/research.md)，base `52a2b78` | 调研轮而非实现轮：HDRP SSR/RTR 缺口清单；R2b 方向由 21-Ray_Compaction 承载 |
+| 24-GI-P0Correctness | ✅*（Editor 级；Player A/B 待取） | `ac1defc`；[HANDOFF](Done/24-GI-P0Correctness/HANDOFF.md)；G1 14/14 [XML](Done/24-GI-P0Correctness/validation/G1/Win64-Editor/Tests.xml)、D3D11 导入 0 error | 天空 miss、距离矩采样方向、八面体 seam 边界；缺 D3D11/D3D12 Player 生产者 A/B 与 GPU ms |
+| 25-GI-P1Quality | ✅*（Editor 级；Player A/B 待取） | `c69b394`；[HANDOFF](Done/25-GI-P1Quality/HANDOFF.md)；GI 14/14、RT 程序集 26/27 | 唯一失败 `T2.ManualSceneKnownVectors` 经暂存隔离判为既有问题（[证据](Done/25-GI-P1Quality/validation/Isolation/T2-preexisting.xml)）；P1-4/5/7 的 Player A/B、GPU ms 未取 |
 
 ## 2. 01-ScreenSpaceLighting
 

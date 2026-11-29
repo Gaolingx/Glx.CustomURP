@@ -53,4 +53,4 @@
 3. **P1-7**：点光开/关阶跃，逐批 `ReadProbe` 记录 E：观察 0.2/1.0 阈值是否按预期降权、变暗时是否被 1/1024 下限拖住；关闭时间窗按旧 G5 的 256 批记录残差，但注明混合域已改，不与旧值做逐位比较。
 4. 计数：`ReadCounters` 的 sky/hits/misses 不变；批次预算 ≤16×128 不变。
 
-所有证据写入 `PLAN/TODO/25-GI-P1Quality/validation/<G2|G3|G5>/<platform>-<renderer>/`。
+所有证据写入 `PLAN/Done/25-GI-P1Quality/validation/<G2|G3|G5>/<platform>-<renderer>/`。
