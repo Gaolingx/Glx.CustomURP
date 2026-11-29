@@ -149,3 +149,43 @@ Taken:
 The half-res base stores the 2x2 average HDRP keeps at mip1 of its
 full-res chain; `FORCE_POINT_SAMPLING` reads it at lod 0. The second mip
 is the quarter-res average retained as the only further level.
+
+## P4 local checkpoint (2026-11-29)
+
+Status: platform/integration checkpoint. `useHDRPEffects` is on by default;
+GL/GLES or no-compute skips the whole post stack (final blit + one warning);
+MSAA, orthographic, camera stacking, UI overlay and the URP rollback pass
+in a D3D11 player. Still open: Android Vulkan/GLES3 and XR devices, HDR
+display, art sign-off, GPU pass counters and G1 frame-time regression.
+
+Taken:
+
+- `compile/p4-d3d12-import-gate.txt` and `compile/p4-vulkan-import-gate.txt`:
+  Unity 2022.3.62f1 batchmode import with `-force-d3d12` / `-force-vulkan`,
+  exit 0, 0 shader errors, 0 C# errors.
+- `runtime/p4-EditMode-2026-11-29.xml`: full EditMode suite, 615 total,
+  615 passed, 0 failed (includes the new default-on test).
+- `runtime/p4-PlayMode-2026-11-29.xml`: full PlayMode suite, 79 total,
+  78 passed, 1 skipped (ignored), 0 failed.
+- `p4/Player/`: D3D11 platform player from
+  `PostProcessingBloomPlayerSetup.BuildPlatformPlayer`, six captures:
+  - `PP_P4_Default_frame16427.rdc`: no switch touched; default is true,
+    Bloom 12 dispatches and DoF 6 dispatches + 1 blit.
+  - `PP_P4_MSAA_frame16445.rdc`: 4x MSAA; Bloom still 12 dispatches, DoF
+    falls back to URP Bokeh (0 dispatches + 5 draws).
+  - `PP_P4_Ortho_frame16463.rdc`: same Bloom/DoF split for an orthographic
+    camera.
+  - `PP_P4_Stack_frame16481.rdc`: `P4 Overlay Camera` pass with
+    `DrawOpaqueObjects`; overlay sample 1.000 vs baseline 0.265.
+  - `PP_P4_UI_frame16499.rdc`: `UGUI.Rendering.RenderOverlays` /
+    `Canvas.RenderOverlays`; UI pixel (230, 28, 28).
+  - `PP_P4_URP_frame16517.rdc`: `useHDRPEffects=false`; Bloom 0 dispatches
+    + 16 draws, DoF 0 dispatches + 5 draws.
+- `Report.json`: all cases passed, no non-finite pixels; deltas 0.00700
+  (MSAA), 0.18158 (ortho), 0.02099 (URP rollback); 120-frame leak smoke
+  RT 32 -> 32, managed +296 B.
+- `RenderDoc_P4_PlatformSummary.md`: case table and dispatch census.
+
+P4 does not change shader sources, so the variant budget is unchanged
+(parent baseline 6144/1280). The GLES3/no-compute branch is code-inspected
+only; no such device is available here.

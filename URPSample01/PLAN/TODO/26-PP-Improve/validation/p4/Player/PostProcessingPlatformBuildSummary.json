@@ -1,0 +1,10 @@
+{
+    "result": "Succeeded",
+    "totalErrors": 0,
+    "totalWarnings": 1330,
+    "totalSizeBytes": 198700060,
+    "totalTimeSeconds": 17.328069499999999,
+    "executablePath": "E:\\GitHub\\Glx.CustomURP\\URPSample01\\PLAN\\TODO\\26-PP-Improve\\validation\\p4\\Player\\PostProcessingPlatformPlayer.exe",
+    "graphicsDeviceType": "Direct3D11",
+    "unityVersion": "2022.3.62f1"
+}

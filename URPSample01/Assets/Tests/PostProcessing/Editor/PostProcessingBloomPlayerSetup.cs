@@ -23,6 +23,9 @@ public static class PostProcessingBloomPlayerSetup
     const string DofProfilePath = "Assets/Tests/PostProcessing/Profiles/PostProcessingDofProfile.asset";
     const string DofOutputRoot = "PLAN/TODO/26-PP-Improve/validation/p3/Player";
 
+    const string PlatformScenePath = "Assets/Tests/PostProcessing/Scenes/PostProcessingPlatformPlayer.unity";
+    const string PlatformOutputRoot = "PLAN/TODO/26-PP-Improve/validation/p4/Player";
+
     [MenuItem("Tests/Post Processing/Create Bloom Player Scene")]
     public static void CreateScene()
     {
@@ -351,6 +354,97 @@ public static class PostProcessingBloomPlayerSetup
         }
 
         return Path.Combine(projectRoot, DofOutputRoot);
+    }
+
+    [MenuItem("Tests/Post Processing/Build Platform Player")]
+    public static void BuildPlatformPlayer()
+    {
+        CreateDofScene();
+
+        if (AssetDatabase.LoadAssetAtPath<SceneAsset>(PlatformScenePath) != null)
+            AssetDatabase.DeleteAsset(PlatformScenePath);
+        if (!AssetDatabase.CopyAsset(DofScenePath, PlatformScenePath))
+            throw new InvalidOperationException("Could not copy the DoF scene to the platform scene.");
+
+        var scene = EditorSceneManager.OpenScene(PlatformScenePath, OpenSceneMode.Single);
+        var verification = UnityEngine.Object.FindObjectOfType<PostProcessingBloomPlayerVerification>();
+        if (verification == null)
+            throw new InvalidOperationException("The platform scene has no verification component.");
+        verification.mode = PostProcessingVerificationMode.Platform;
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+
+        var projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+        var outputDirectory = ResolvePlatformOutputDirectory(projectRoot);
+        Directory.CreateDirectory(outputDirectory);
+        var executablePath = Path.Combine(outputDirectory, "PostProcessingPlatformPlayer.exe");
+
+        var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelinePath);
+        var options = new BuildPlayerOptions
+        {
+            scenes = new[] { PlatformScenePath },
+            locationPathName = executablePath,
+            target = BuildTarget.StandaloneWindows64,
+            targetGroup = BuildTargetGroup.Standalone,
+            options = BuildOptions.Development,
+        };
+
+        var previousApis = PlayerSettings.GetGraphicsAPIs(BuildTarget.StandaloneWindows64);
+        var previousFullScreenMode = PlayerSettings.fullScreenMode;
+        var previousWidth = PlayerSettings.defaultScreenWidth;
+        var previousHeight = PlayerSettings.defaultScreenHeight;
+        var previousPipeline = GraphicsSettings.defaultRenderPipeline;
+        var previousQualityPipeline = QualitySettings.renderPipeline;
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { GraphicsDeviceType.Direct3D11 });
+        PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+        PlayerSettings.defaultScreenWidth = 1280;
+        PlayerSettings.defaultScreenHeight = 720;
+
+        BuildReport report;
+        try
+        {
+            GraphicsSettings.defaultRenderPipeline = pipeline;
+            QualitySettings.renderPipeline = pipeline;
+            report = BuildPipeline.BuildPlayer(options);
+        }
+        finally
+        {
+            GraphicsSettings.defaultRenderPipeline = previousPipeline;
+            QualitySettings.renderPipeline = previousQualityPipeline;
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, previousApis);
+            PlayerSettings.fullScreenMode = previousFullScreenMode;
+            PlayerSettings.defaultScreenWidth = previousWidth;
+            PlayerSettings.defaultScreenHeight = previousHeight;
+        }
+
+        var summary = report.summary;
+        var summaryJson = JsonUtility.ToJson(new PostProcessingBloomBuildSummary
+        {
+            result = summary.result.ToString(),
+            totalErrors = summary.totalErrors,
+            totalWarnings = summary.totalWarnings,
+            totalSizeBytes = (long)summary.totalSize,
+            totalTimeSeconds = summary.totalTime.TotalSeconds,
+            executablePath = executablePath,
+            graphicsDeviceType = GraphicsDeviceType.Direct3D11.ToString(),
+            unityVersion = Application.unityVersion,
+        }, true);
+        File.WriteAllText(Path.Combine(outputDirectory, "PostProcessingPlatformBuildSummary.json"), summaryJson);
+
+        Debug.Log($"Post-processing platform player build: {summary.result} errors={summary.totalErrors} path={executablePath}");
+        EditorApplication.Exit(summary.result == BuildResult.Succeeded && summary.totalErrors == 0 ? 0 : 1);
+    }
+
+    static string ResolvePlatformOutputDirectory(string projectRoot)
+    {
+        var args = Environment.GetCommandLineArgs();
+        for (int i = 0; i < args.Length - 1; i++)
+        {
+            if (args[i] == "-pp-platform-out")
+                return Path.GetFullPath(args[i + 1]);
+        }
+
+        return Path.Combine(projectRoot, PlatformOutputRoot);
     }
 
     static VolumeProfile CreateDofProfile()

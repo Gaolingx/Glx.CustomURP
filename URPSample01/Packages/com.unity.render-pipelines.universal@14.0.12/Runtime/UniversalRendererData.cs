@@ -193,7 +193,9 @@ namespace UnityEngine.Rendering.Universal
 #endif
         [SerializeField] bool m_AccurateGbufferNormals = false;
         [SerializeField] IntermediateTextureMode m_IntermediateTextureMode = IntermediateTextureMode.Always;
-        [SerializeField] bool m_UseHDRPEffects = false;
+        // On platforms without compute the renderer skips post-processing entirely instead of mixing
+        // HDRP and URP effect paths; see UniversalRenderer.Setup.
+        [SerializeField] bool m_UseHDRPEffects = true;
 
         /// <inheritdoc/>
         protected override ScriptableRenderer Create()

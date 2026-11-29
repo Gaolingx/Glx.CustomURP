@@ -1,0 +1,13 @@
+renderdoc api 1.7.0 output=E:\GitHub\Glx.CustomURP\URPSample01\PLAN\TODO\26-PP-Improve\validation\p4\Player
+renderDoc=1.7.0
+useHDRPEffects default=True
+default: capture=True center=0.98249
+msaa: capture=True center=0.98249
+ortho: capture=True center=0.98249
+stack: capture=True center=0.97857
+ui: capture=True center=0.98249
+rollback: capture=True center=0.99042
+deltas: msaa=0.00700 ortho=0.18158 rollback=0.02099
+stack sample: overlay=1.00000 baseline=0.26515
+ui pixel: r=230 g=28 b=28
+leak smoke: rts 32->32 managedDelta=296

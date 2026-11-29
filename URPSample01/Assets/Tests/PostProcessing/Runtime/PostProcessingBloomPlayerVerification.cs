@@ -9,16 +9,19 @@ using UnityEngine;
 using UnityEngine.Profiling;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.UI;
 
 public enum PostProcessingVerificationMode
 {
     Bloom,
     DepthOfField,
+    Platform,
 }
 
-// P0b Bloom verification in a standalone player. One executable renders the same scene with
-// UniversalRendererData.useHDRPEffects off (URP bloom) and on (HDRP bloom), triggers one
-// RenderDoc capture per case through the in-application API, and records PNG/metric evidence.
+// P0b Bloom / P3 DoF / P4 platform verification in a standalone player. One executable renders
+// the scene with the URP or HDRP effect path, triggers RenderDoc captures, and records PNG/metric
+// evidence. The Platform mode covers default-on, MSAA, orthographic, camera stacking, UI overlay
+// and the useHDRPEffects rollback path.
 public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
 {
     public UniversalRenderPipelineAsset pipelineAsset;
@@ -43,6 +46,13 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
     Vignette m_Vignette;
     RenderDocApi m_RenderDoc;
     string m_OutputDirectory;
+    GameObject m_StackRigRoot;
+    Camera m_OverlayCamera;
+    GameObject m_StackSphere;
+    GameObject m_UiCanvas;
+    int m_SavedCullingMask;
+    Vector3 m_StackScreen;
+    const int kStackLayer = 31;
 
     void Awake()
     {
@@ -109,6 +119,12 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
         if (mode == PostProcessingVerificationMode.DepthOfField)
         {
             yield return RunDofVerification();
+            yield break;
+        }
+
+        if (mode == PostProcessingVerificationMode.Platform)
+        {
+            yield return RunPlatformVerification();
             yield break;
         }
 
@@ -297,6 +313,278 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
         m_Report.passed = issues.Count == 0;
     }
 
+    IEnumerator RunPlatformVerification()
+    {
+        yield return WaitFrames(WarmupFrames);
+
+        m_RenderDoc = RenderDocApi.Load(m_OutputDirectory, m_Log);
+        m_Report.renderDocAvailable = m_RenderDoc != null;
+        m_Report.renderDocVersion = m_RenderDoc != null ? m_RenderDoc.Version : "unavailable";
+        m_Log.AppendLine("renderDoc=" + m_Report.renderDocVersion);
+
+        m_Report.useHDRPDefaultEnabled = rendererData.useHDRPEffects;
+        m_Log.AppendLine($"useHDRPEffects default={m_Report.useHDRPDefaultEnabled}");
+
+        CreateBloomVolume();
+        CreateStackRig();
+        CreateUiOverlay();
+        m_StackScreen = m_Camera.WorldToScreenPoint(m_StackSphere.transform.position);
+
+        m_Report.platformDefault = new PostProcessingBloomCaseResult { name = "Platform-Default" };
+        yield return RunPlatformCase("PP_P4_Default", m_Report.platformDefault);
+        m_Log.AppendLine($"default: capture={m_Report.platformDefault.captureSucceeded} center={m_Report.platformDefault.centerLuminance:F5}");
+
+        m_Camera.allowMSAA = true;
+        m_Report.platformMsaa = new PostProcessingBloomCaseResult { name = "Platform-MSAA" };
+        yield return RunPlatformCase("PP_P4_MSAA", m_Report.platformMsaa);
+        m_Log.AppendLine($"msaa: capture={m_Report.platformMsaa.captureSucceeded} center={m_Report.platformMsaa.centerLuminance:F5}");
+        m_Camera.allowMSAA = false;
+
+        m_Camera.orthographic = true;
+        m_Report.platformOrtho = new PostProcessingBloomCaseResult { name = "Platform-Ortho" };
+        yield return RunPlatformCase("PP_P4_Ortho", m_Report.platformOrtho);
+        m_Log.AppendLine($"ortho: capture={m_Report.platformOrtho.captureSucceeded} center={m_Report.platformOrtho.centerLuminance:F5}");
+        m_Camera.orthographic = false;
+
+        SetStackEnabled(true);
+        m_Report.platformStack = new PostProcessingBloomCaseResult { name = "Platform-Stack" };
+        yield return RunPlatformCase("PP_P4_Stack", m_Report.platformStack);
+        m_Log.AppendLine($"stack: capture={m_Report.platformStack.captureSucceeded} center={m_Report.platformStack.centerLuminance:F5}");
+        SetStackEnabled(false);
+
+        if (m_UiCanvas != null)
+            m_UiCanvas.SetActive(true);
+        m_Report.platformUi = new PostProcessingBloomCaseResult { name = "Platform-UI" };
+        yield return RunPlatformCase("PP_P4_UI", m_Report.platformUi);
+        m_Log.AppendLine($"ui: capture={m_Report.platformUi.captureSucceeded} center={m_Report.platformUi.centerLuminance:F5}");
+        if (m_UiCanvas != null)
+            m_UiCanvas.SetActive(false);
+
+        rendererData.useHDRPEffects = false;
+        m_Report.platformRollback = new PostProcessingBloomCaseResult { name = "Platform-URP" };
+        yield return RunPlatformCase("PP_P4_URP", m_Report.platformRollback);
+        m_Log.AppendLine($"rollback: capture={m_Report.platformRollback.captureSucceeded} center={m_Report.platformRollback.centerLuminance:F5}");
+        rendererData.useHDRPEffects = true;
+
+        m_Report.platformMsaaMeanDelta = MeanLuminanceDelta(m_Report.platformDefault, m_Report.platformMsaa);
+        m_Report.platformOrthoMeanDelta = MeanLuminanceDelta(m_Report.platformDefault, m_Report.platformOrtho);
+        m_Report.platformRollbackMeanDelta = MeanLuminanceDelta(m_Report.platformDefault, m_Report.platformRollback);
+        m_Log.AppendLine($"deltas: msaa={m_Report.platformMsaaMeanDelta:F5} ortho={m_Report.platformOrthoMeanDelta:F5} rollback={m_Report.platformRollbackMeanDelta:F5}");
+
+        if (m_Report.platformStack.pixels != null)
+        {
+            var rect = MakePixelRegion((int)m_StackScreen.x, (int)m_StackScreen.y, 40, m_Report.platformStack.width, m_Report.platformStack.height);
+            m_Report.stackOverlayLuminance = MeanLuminance(m_Report.platformStack.pixels, m_Report.platformStack.width, m_Report.platformStack.height, rect);
+        }
+        if (m_Report.platformDefault.pixels != null)
+        {
+            var rect = MakePixelRegion((int)m_StackScreen.x, (int)m_StackScreen.y, 40, m_Report.platformDefault.width, m_Report.platformDefault.height);
+            m_Report.stackBaselineLuminance = MeanLuminance(m_Report.platformDefault.pixels, m_Report.platformDefault.width, m_Report.platformDefault.height, rect);
+        }
+        m_Log.AppendLine($"stack sample: overlay={m_Report.stackOverlayLuminance:F5} baseline={m_Report.stackBaselineLuminance:F5}");
+
+        if (m_Report.platformUi.pixels != null)
+        {
+            int x = Mathf.Clamp(160, 0, m_Report.platformUi.width - 1);
+            int y = Mathf.Clamp(m_Report.platformUi.height - 100, 0, m_Report.platformUi.height - 1);
+            var uiPixel = m_Report.platformUi.pixels[y * m_Report.platformUi.width + x];
+            m_Report.uiPixelRed = uiPixel.r;
+            m_Report.uiPixelGreen = uiPixel.g;
+            m_Report.uiPixelBlue = uiPixel.b;
+        }
+        m_Log.AppendLine($"ui pixel: r={m_Report.uiPixelRed} g={m_Report.uiPixelGreen} b={m_Report.uiPixelBlue}");
+
+        yield return WaitFrames(ToggleSettleFrames);
+        m_Report.renderTexturesBeforeLeak = CountRenderTextures();
+        m_Report.managedMemoryBeforeLeak = Profiler.GetTotalAllocatedMemoryLong();
+        yield return WaitFrames(LeakFrames);
+        m_Report.renderTexturesAfterLeak = CountRenderTextures();
+        m_Report.managedMemoryAfterLeak = Profiler.GetTotalAllocatedMemoryLong();
+        m_Report.renderTextureDelta = m_Report.renderTexturesAfterLeak - m_Report.renderTexturesBeforeLeak;
+        m_Log.AppendLine($"leak smoke: rts {m_Report.renderTexturesBeforeLeak}->{m_Report.renderTexturesAfterLeak} managedDelta={m_Report.managedMemoryAfterLeak - m_Report.managedMemoryBeforeLeak}");
+
+        EvaluatePlatform();
+        m_Report.completed = true;
+    }
+
+    IEnumerator RunPlatformCase(string captureName, PostProcessingBloomCaseResult result)
+    {
+        m_CameraData.resetHistory = true;
+        yield return WaitFrames(ToggleSettleFrames);
+        yield return CaptureAndSample(captureName, result);
+    }
+
+    void CreateBloomVolume()
+    {
+        var go = new GameObject("P4 Bloom Volume");
+        var volume = go.AddComponent<Volume>();
+        volume.isGlobal = true;
+        volume.priority = 10f;
+        volume.weight = 1f;
+
+        var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+        var bloom = profile.Add<Bloom>(true);
+        bloom.intensity.Override(1.2f);
+        bloom.threshold.Override(0.8f);
+        bloom.scatter.Override(0.7f);
+        bloom.clamp.Override(65472f);
+        bloom.highQualityFiltering.Override(true);
+        bloom.maxIterations.Override(6);
+        volume.sharedProfile = profile;
+    }
+
+    void CreateStackRig()
+    {
+        var source = GameObject.Find("PP DoF Near Sphere");
+        if (source == null)
+            throw new InvalidOperationException("The platform scene has no near sphere material for the overlay camera.");
+
+        m_StackRigRoot = new GameObject("P4 Stack Rig");
+
+        var overlayObject = new GameObject("P4 Overlay Camera");
+        overlayObject.transform.SetParent(m_StackRigRoot.transform, false);
+        overlayObject.transform.SetPositionAndRotation(m_Camera.transform.position, m_Camera.transform.rotation);
+        m_OverlayCamera = overlayObject.AddComponent<Camera>();
+        m_OverlayCamera.CopyFrom(m_Camera);
+        m_OverlayCamera.clearFlags = CameraClearFlags.Depth;
+        m_OverlayCamera.cullingMask = 1 << kStackLayer;
+        m_OverlayCamera.allowMSAA = false;
+        var overlayData = overlayObject.AddComponent<UniversalAdditionalCameraData>();
+        overlayData.renderType = CameraRenderType.Overlay;
+        overlayData.renderPostProcessing = false;
+
+        m_StackSphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        m_StackSphere.name = "P4 Stack Sphere";
+        m_StackSphere.layer = kStackLayer;
+        m_StackSphere.transform.SetParent(m_StackRigRoot.transform, false);
+        m_StackSphere.transform.position = new Vector3(2.4f, 2.2f, -3f);
+        m_StackSphere.transform.localScale = Vector3.one * 0.8f;
+        m_StackSphere.GetComponent<Renderer>().sharedMaterial = source.GetComponent<Renderer>().sharedMaterial;
+
+        m_StackRigRoot.SetActive(false);
+    }
+
+    void SetStackEnabled(bool enabled)
+    {
+        if (m_StackRigRoot == null || m_OverlayCamera == null)
+            return;
+
+        var stack = m_CameraData.cameraStack;
+        if (enabled)
+        {
+            m_SavedCullingMask = m_Camera.cullingMask;
+            m_Camera.cullingMask &= ~(1 << kStackLayer);
+            m_StackRigRoot.SetActive(true);
+            if (stack != null && !stack.Contains(m_OverlayCamera))
+                stack.Add(m_OverlayCamera);
+        }
+        else
+        {
+            if (stack != null)
+                stack.Remove(m_OverlayCamera);
+            m_StackRigRoot.SetActive(false);
+            m_Camera.cullingMask = m_SavedCullingMask;
+        }
+    }
+
+    void CreateUiOverlay()
+    {
+        m_UiCanvas = new GameObject("P4 UI Canvas");
+        var canvas = m_UiCanvas.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        m_UiCanvas.AddComponent<CanvasScaler>();
+        m_UiCanvas.AddComponent<GraphicRaycaster>();
+
+        var imageObject = new GameObject("P4 UI Image");
+        var rect = imageObject.AddComponent<RectTransform>();
+        rect.SetParent(m_UiCanvas.transform, false);
+        rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+        rect.pivot = new Vector2(0f, 1f);
+        rect.anchoredPosition = new Vector2(40f, -40f);
+        rect.sizeDelta = new Vector2(240f, 120f);
+
+        var image = imageObject.AddComponent<Image>();
+        image.color = new Color(0.9f, 0.1f, 0.1f, 1f);
+
+        m_UiCanvas.SetActive(false);
+    }
+
+    void EvaluatePlatform()
+    {
+        var issues = new List<string>();
+        if (!m_Report.renderDocAvailable)
+            issues.Add("RenderDoc was not injected.");
+        if (!m_Report.useHDRPDefaultEnabled)
+            issues.Add("useHDRPEffects is not enabled by default on the renderer data.");
+
+        CheckCase(m_Report.platformDefault, "Default", issues);
+        CheckCase(m_Report.platformMsaa, "MSAA", issues);
+        CheckCase(m_Report.platformOrtho, "Ortho", issues);
+        CheckCase(m_Report.platformStack, "Stack", issues);
+        CheckCase(m_Report.platformUi, "UI", issues);
+        CheckCase(m_Report.platformRollback, "URP rollback", issues);
+
+        if (m_Report.platformDefault != null && m_Report.platformDefault.centerLuminance <= 0.01f)
+            issues.Add("The default frame is black.");
+        if (m_Report.platformMsaaMeanDelta >= 0.05f)
+            issues.Add("MSAA changed the frame by more than 0.05 mean luminance.");
+        if (m_Report.platformOrthoMeanDelta <= 0.0005f)
+            issues.Add("The orthographic view did not change the frame.");
+        if (m_Report.platformRollbackMeanDelta <= 0.0005f)
+            issues.Add("useHDRPEffects=false produced the same frame as the HDRP path.");
+        if (m_Report.stackOverlayLuminance <= m_Report.stackBaselineLuminance + 0.02f)
+            issues.Add("The overlay camera did not cover the base image.");
+        if (m_Report.platformUi != null && (m_Report.uiPixelRed < 140 || m_Report.uiPixelGreen > 90))
+            issues.Add("The screen-space UI overlay was not found in the screenshot.");
+        if (m_Report.renderTextureDelta > 4)
+            issues.Add("Render textures grew during the 120-frame platform leak smoke.");
+
+        m_Report.issues = issues;
+        m_Report.passed = issues.Count == 0;
+    }
+
+    static void CheckCase(PostProcessingBloomCaseResult result, string label, List<string> issues)
+    {
+        if (result == null || !result.captureSucceeded)
+            issues.Add(label + " capture did not complete.");
+        else if (result.nonFinitePixels > 0)
+            issues.Add(label + " screenshot has non-finite pixels.");
+    }
+
+    static float MeanLuminanceDelta(PostProcessingBloomCaseResult a, PostProcessingBloomCaseResult b)
+    {
+        if (a == null || b == null || a.pixels == null || b.pixels == null)
+            return 0f;
+
+        int width = Mathf.Min(a.width, b.width);
+        int height = Mathf.Min(a.height, b.height);
+        return MeanLuminanceDelta(a.pixels, b.pixels, width, height);
+    }
+
+    static RectInt MakePixelRegion(int cx, int cy, int radius, int width, int height)
+    {
+        int x = Mathf.Clamp(cx - radius, 0, width - 1);
+        int y = Mathf.Clamp(cy - radius, 0, height - 1);
+        int w = Mathf.Clamp(cx + radius, 0, width - 1) - x;
+        int h = Mathf.Clamp(cy + radius, 0, height - 1) - y;
+        return new RectInt(x, y, Mathf.Max(1, w), Mathf.Max(1, h));
+    }
+
+    static float MeanLuminance(Color32[] pixels, int width, int height, RectInt region)
+    {
+        double sum = 0;
+        int count = 0;
+        for (int y = region.y; y < region.yMax && y < height; y++)
+        {
+            for (int x = region.x; x < region.xMax && x < width; x++)
+            {
+                sum += Luminance(pixels[y * width + x]);
+                count++;
+            }
+        }
+        return count > 0 ? (float)(sum / count) : 0f;
+    }
+
     IEnumerator RenderCase(bool useHDRP, VignetteMode vignetteMode, string captureName, PostProcessingBloomCaseResult result)
     {
         rendererData.useHDRPEffects = useHDRP;
@@ -304,6 +592,11 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
         m_CameraData.resetHistory = true;
         yield return WaitFrames(ToggleSettleFrames);
 
+        yield return CaptureAndSample(captureName, result);
+    }
+
+    IEnumerator CaptureAndSample(string captureName, PostProcessingBloomCaseResult result)
+    {
         if (m_RenderDoc != null)
         {
             result.captureTriggered = true;
@@ -649,6 +942,21 @@ public sealed class PostProcessingBloomPlayerReport
     public PostProcessingBloomCaseResult dofOff;
     public PostProcessingBloomCaseResult dofUrp;
     public PostProcessingBloomCaseResult dofHdrp;
+    public bool useHDRPDefaultEnabled;
+    public PostProcessingBloomCaseResult platformDefault;
+    public PostProcessingBloomCaseResult platformMsaa;
+    public PostProcessingBloomCaseResult platformOrtho;
+    public PostProcessingBloomCaseResult platformStack;
+    public PostProcessingBloomCaseResult platformUi;
+    public PostProcessingBloomCaseResult platformRollback;
+    public float platformMsaaMeanDelta;
+    public float platformOrthoMeanDelta;
+    public float platformRollbackMeanDelta;
+    public float stackOverlayLuminance;
+    public float stackBaselineLuminance;
+    public int uiPixelRed;
+    public int uiPixelGreen;
+    public int uiPixelBlue;
     public float dofFarSharpnessOff;
     public float dofFarSharpnessHdrp;
     public float dofNearSharpnessOff;
