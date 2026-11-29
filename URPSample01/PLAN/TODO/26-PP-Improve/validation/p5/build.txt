@@ -1,0 +1,13 @@
+Extracted from the Unity 2022.3.62f1 batchmode build log for
+PostProcessingBloomPlayerSetup.BuildPlatformPlayer after the P5 deletion
+(the full log is kept local):
+
+DisplayProgressNotification: Build Successful
+Build Finished, Result: Success.
+Post-processing platform player build: Succeeded errors=0 path=E:\GitHub\Glx.CustomURP\URPSample01\PLAN\TODO\26-PP-Improve\validation\p5\Player\PostProcessingPlatformPlayer.exe
+
+The build log contains no "Hidden/Universal Render Pipeline/Bloom" or
+"Hidden/Universal Render Pipeline/BokehDepthOfField" shader compilation after
+the deletion. Lit ForwardLit and ClusteredDeferred keyword axes were not
+edited; their C0 6144/1280 budget is unchanged. Counts printed by this player
+fixture differ from the C0/T5 fixture and are not compared as a budget.

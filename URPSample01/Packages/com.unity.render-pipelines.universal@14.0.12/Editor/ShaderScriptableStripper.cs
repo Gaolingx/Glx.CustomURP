@@ -103,11 +103,9 @@ namespace UnityEditor.Rendering.Universal
         }
 
         // Shaders
-        Shader m_BokehDepthOfField = Shader.Find("Hidden/Universal Render Pipeline/BokehDepthOfField");
         Shader m_GaussianDepthOfField = Shader.Find("Hidden/Universal Render Pipeline/GaussianDepthOfField");
         Shader m_CameraMotionBlur = Shader.Find("Hidden/Universal Render Pipeline/CameraMotionBlur");
         Shader m_PaniniProjection = Shader.Find("Hidden/Universal Render Pipeline/PaniniProjection");
-        Shader m_Bloom = Shader.Find("Hidden/Universal Render Pipeline/Bloom");
         Shader m_TerrainLit = Shader.Find("Universal Render Pipeline/Terrain/Lit");
         Shader m_UberPostShader = Shader.Find("Hidden/Universal Render Pipeline/UberPost");
         Shader m_HDROutputBlitShader = Shader.Find("Hidden/Universal/BlitHDROverlay");
@@ -290,14 +288,6 @@ namespace UnityEditor.Rendering.Universal
             return false;
         }
 
-        internal bool StripVolumeFeatures_BokehDepthOfFieldShader(ref IShaderScriptableStrippingData strippingData)
-        {
-            if (strippingData.shader != m_BokehDepthOfField)
-                return false;
-
-            return !strippingData.IsVolumeFeatureEnabled(VolumeFeatures.DepthOfField);
-        }
-
         internal bool StripVolumeFeatures_GaussianDepthOfFieldShader(ref IShaderScriptableStrippingData strippingData)
         {
             if (strippingData.shader != m_GaussianDepthOfField)
@@ -322,21 +312,9 @@ namespace UnityEditor.Rendering.Universal
             return !strippingData.IsVolumeFeatureEnabled(VolumeFeatures.PaniniProjection);
         }
 
-        internal bool StripVolumeFeatures_BloomShader(ref IShaderScriptableStrippingData strippingData)
-        {
-            if (strippingData.shader != m_Bloom)
-                return false;
-
-            return !strippingData.IsVolumeFeatureEnabled(VolumeFeatures.Bloom);
-        }
-
-
         internal bool StripVolumeFeatures(VolumeFeatures features, ref IShaderScriptableStrippingData strippingData)
         {
             if (StripVolumeFeatures_UberPostShader(ref strippingData))
-                return true;
-
-            if (StripVolumeFeatures_BokehDepthOfFieldShader(ref strippingData))
                 return true;
 
             if (StripVolumeFeatures_GaussianDepthOfFieldShader(ref strippingData))
@@ -346,9 +324,6 @@ namespace UnityEditor.Rendering.Universal
                 return true;
 
             if (StripVolumeFeatures_PaniniProjectionShader(ref strippingData))
-                return true;
-
-            if (StripVolumeFeatures_BloomShader(ref strippingData))
                 return true;
 
             return false;

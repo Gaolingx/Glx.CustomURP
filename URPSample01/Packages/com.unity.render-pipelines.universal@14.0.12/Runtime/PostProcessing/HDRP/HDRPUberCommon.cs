@@ -9,7 +9,6 @@ namespace UnityEngine.Rendering.Universal
     {
         public static readonly int _ChromaSpectralLut = Shader.PropertyToID("_ChromaSpectralLut");
         public static readonly int _ChromaHDRP_Params = Shader.PropertyToID("_ChromaHDRP_Params");
-        public static readonly int _Chroma_HDRP = Shader.PropertyToID("_Chroma_HDRP");
         public static readonly int _Vignette_HDRP = Shader.PropertyToID("_Vignette_HDRP");
         public static readonly int _VignetteHDRP_Params1 = Shader.PropertyToID("_VignetteHDRP_Params1");
         public static readonly int _VignetteHDRP_Params2 = Shader.PropertyToID("_VignetteHDRP_Params2");
@@ -30,12 +29,6 @@ namespace UnityEngine.Rendering.Universal
                 chromaticAberration.maxSamples.value,
                 0f,
                 0f));
-            material.SetFloat(_Chroma_HDRP, 1f);
-        }
-
-        public static void ResetChromaticAberration(Material material)
-        {
-            material.SetFloat(_Chroma_HDRP, 0f);
         }
 
         public static void SetupVignette(Material material, Vignette vignette)

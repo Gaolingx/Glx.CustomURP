@@ -245,8 +245,7 @@ namespace UnityEngine.Rendering.Universal
         internal RTHandle colorGradingLut { get => m_PostProcessPasses.colorGradingLut; }
         internal DeferredLights deferredLights { get => m_DeferredLights; }
 
-        readonly bool m_UseHDRPEffects;
-        static bool s_WarnedHDRPEffectsUnsupported;
+        static bool s_WarnedPostProcessingUnsupported;
 
         // Renderer features that draw their own transparent geometry (for example the transparent SSR
         // prepass) must use the same layer filter as the built-in transparent pass.
@@ -260,7 +259,6 @@ namespace UnityEngine.Rendering.Universal
         {
             // Query and cache runtime platform info first before setting up URP.
             PlatformAutoDetect.Initialize();
-            m_UseHDRPEffects = data.useHDRPEffects;
 
 #if ENABLE_VR && ENABLE_XR_MODULE
             Experimental.Rendering.XRSystem.Initialize(XRPassUniversal.Create, data.xrSystemData.shaders.xrOcclusionMeshPS, data.xrSystemData.shaders.xrMirrorViewPS);
@@ -408,7 +406,6 @@ namespace UnityEngine.Rendering.Universal
                 var postProcessParams = PostProcessParams.Create();
                 postProcessParams.blitMaterial = m_BlitMaterial;
                 postProcessParams.requestHDRFormat = GraphicsFormat.B10G11R11_UFloatPack32;
-                postProcessParams.useHDRPEffects = data.useHDRPEffects;
                 var asset = UniversalRenderPipeline.asset;
                 if (asset)
                     postProcessParams.requestHDRFormat = UniversalRenderPipeline.MakeRenderTextureGraphicsFormat(asset.supportsHDR, asset.hdrColorBufferPrecision, false);
@@ -617,23 +614,20 @@ namespace UnityEngine.Rendering.Universal
             return IsGLESDevice() || SystemInfo.graphicsDeviceType == GraphicsDeviceType.OpenGLCore;
         }
 
-        bool HDRPEffectsUnsupported()
+        bool PostProcessingUnsupported()
         {
-            if (!m_UseHDRPEffects)
-                return false;
-
             // The HDRP compute shaders do not target GL/GLES, so those APIs stay on the
             // "post-processing disabled" path even when the driver reports compute support.
             return IsGLDevice() || !SystemInfo.supportsComputeShaders || SystemInfo.graphicsShaderLevel < 45;
         }
 
-        static void WarnHDRPEffectsUnsupported()
+        static void WarnPostProcessingUnsupported()
         {
-            if (s_WarnedHDRPEffectsUnsupported)
+            if (s_WarnedPostProcessingUnsupported)
                 return;
 
-            s_WarnedHDRPEffectsUnsupported = true;
-            Debug.LogWarning($"useHDRPEffects requires a non-GL compute-capable device (API: {SystemInfo.graphicsDeviceType}, shader level: {SystemInfo.graphicsShaderLevel}, device: {SystemInfo.graphicsDeviceName}). Post-processing is disabled; only the final blit runs.");
+            s_WarnedPostProcessingUnsupported = true;
+            Debug.LogWarning($"Post-processing requires a non-GL compute-capable device (API: {SystemInfo.graphicsDeviceType}, shader level: {SystemInfo.graphicsShaderLevel}, device: {SystemInfo.graphicsDeviceName}). Post-processing is disabled; only the final blit runs.");
         }
 
         /// <inheritdoc />
@@ -755,23 +749,23 @@ namespace UnityEngine.Rendering.Universal
                 ClusteredDeferredCpuProbe.End(resolveStart, ref ClusteredDeferredCpuProbe.resolveMixedLighting);
             }
 
-            // HDRP effects are compute-only. Without compute the whole post stack is skipped
-            // (final blit only) rather than silently mixing HDRP and URP effect paths.
-            bool hdrpEffectsUnsupported = HDRPEffectsUnsupported();
-            if (hdrpEffectsUnsupported && (cameraData.postProcessEnabled || renderingData.postProcessingEnabled))
-                WarnHDRPEffectsUnsupported();
+            // The post effects are compute-only. Without compute the whole post stack is skipped
+            // (final blit only) instead of silently rendering without the migrated effects.
+            bool postProcessingUnsupported = PostProcessingUnsupported();
+            if (postProcessingUnsupported && (cameraData.postProcessEnabled || renderingData.postProcessingEnabled))
+                WarnPostProcessingUnsupported();
 
             // Should apply post-processing after rendering this camera?
-            bool applyPostProcessing = cameraData.postProcessEnabled && m_PostProcessPasses.isCreated && !hdrpEffectsUnsupported;
+            bool applyPostProcessing = cameraData.postProcessEnabled && m_PostProcessPasses.isCreated && !postProcessingUnsupported;
 
             // There's at least a camera in the camera stack that applies post-processing
-            bool anyPostProcessing = renderingData.postProcessingEnabled && m_PostProcessPasses.isCreated && !hdrpEffectsUnsupported;
+            bool anyPostProcessing = renderingData.postProcessingEnabled && m_PostProcessPasses.isCreated && !postProcessingUnsupported;
 
             // If Camera's PostProcessing is enabled and if there any enabled PostProcessing requires depth texture as shader read resource (Motion Blur/DoF)
             bool cameraHasPostProcessingWithDepth = applyPostProcessing && cameraData.postProcessingRequiresDepthTexture;
 
             // TODO: We could cache and generate the LUT before rendering the stack
-            bool generateColorGradingLUT = cameraData.postProcessEnabled && m_PostProcessPasses.isCreated && !hdrpEffectsUnsupported;
+            bool generateColorGradingLUT = cameraData.postProcessEnabled && m_PostProcessPasses.isCreated && !postProcessingUnsupported;
             bool isSceneViewOrPreviewCamera = cameraData.isSceneViewCamera || cameraData.isPreviewCamera;
             // This indicates whether the renderer will output a depth texture.
             bool requiresDepthTexture = cameraData.requiresDepthTexture || renderPassInputs.requiresDepthTexture || m_DepthPrimingMode == DepthPrimingMode.Forced;

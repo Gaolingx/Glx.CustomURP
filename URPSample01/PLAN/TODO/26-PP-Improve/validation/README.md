@@ -206,3 +206,30 @@ takes the median of the three leg medians.
 - Uncapped 1280x720 wall clock is CPU-submission bound, so this measures the
   added submission cost rather than a GPU-bound budget. GPU per-pass hardware
   counters, Android/GLES3, XR, HDR display and art sign-off remain PENDING.
+
+## P5 deletion checkpoint (2026-11-29)
+
+Status: the URP Bloom/Bokeh implementations and the `useHDRPEffects` switch
+are deleted; the automatable gates pass. See `p5/P5_AcceptanceSummary.md` for
+the full table and `p5/T12-deleted/HashComparison.json` for the T12 cross-run note.
+
+Taken:
+
+- `compile/p5-*-import-gate.txt`: D3D11 before/after, D3D12 and Vulkan after
+  the deletion, all exit 0 with 0 `Shader error`.
+- `runtime/p5-EditMode-2026-11-29.xml` / `p5-PlayMode-2026-11-29.xml`:
+  pre-deletion 615/615 and 78 passed / 1 ignored.
+- `runtime/p5-deleted-EditMode-2026-11-29.xml` /
+  `p5-deleted-PlayMode-2026-11-29.xml`: 602/602 (13 removed cases) and 78
+  passed / 1 ignored.
+- `T12/T12Verification.json` and `T12-deleted/T12Verification.json`:
+  34/34/35 passed in both runs; the Pillow pixel diff of all 85 images is 0
+  changed pixels (PNGs stay local).
+- `Player/`: post-deletion D3D11 platform player, `Report.json` passed,
+  5 captures (no rollback case). Default/Stack/UI are byte-identical to
+  `p4/Player`; MSAA/Ortho differ only because the URP Bokeh fallback is gone.
+- `Player/*.rdc`: RenderDoc counters, Default Bloom 12 dispatches + DoF 6
+  dispatches + blit, MSAA Bloom 12 dispatches + DoF 0 dispatches + blit.
+
+Still open: Android/GLES3, XR, HDR display, art sign-off, parent-revision
+1e-6/T0/V1 parity, GPU hardware counters and the G2 parent memory baseline.

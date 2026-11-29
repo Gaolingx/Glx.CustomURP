@@ -1,0 +1,2307 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="79" result="Skipped:Ignored" total="79" passed="78" failed="0" inconclusive="0" skipped="1" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-29 09:15:56Z" end-time="2026-11-29 09:16:02Z" duration="6.5433165">
+  <test-suite type="TestSuite" id="1000" name="URPSample01" fullname="URPSample01" runstate="Runnable" testcasecount="79" result="Skipped" label="Ignored" start-time="2026-11-29 09:15:56Z" end-time="2026-11-29 09:16:02Z" duration="6.543317" total="79" passed="78" failed="0" inconclusive="0" skipped="1" asserts="0">
+    <properties />
+    <reason>
+      <message><![CDATA[One or more child tests were ignored]]></message>
+    </reason>
+    <test-suite type="Assembly" id="1020" name="Unity.ClusteredDeferred.Tests.PlayMode.dll" fullname="E:/GitHub/Glx.CustomURP/URPSample01/Library/ScriptAssemblies/Unity.ClusteredDeferred.Tests.PlayMode.dll" runstate="Runnable" testcasecount="17" result="Passed" start-time="2026-11-29 09:15:56Z" end-time="2026-11-29 09:15:59Z" duration="3.399774" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="63532" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1021" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="17" result="Passed" start-time="2026-11-29 09:15:56Z" end-time="2026-11-29 09:15:59Z" duration="3.399110" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1022" name="ClusteredDeferred" fullname="Unity.ClusteredDeferred" runstate="Runnable" testcasecount="17" result="Passed" start-time="2026-11-29 09:15:56Z" end-time="2026-11-29 09:15:59Z" duration="3.398721" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1023" name="Tests" fullname="Unity.ClusteredDeferred.Tests" runstate="Runnable" testcasecount="17" result="Passed" start-time="2026-11-29 09:15:56Z" end-time="2026-11-29 09:15:59Z" duration="3.398330" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1024" name="PlayMode" fullname="Unity.ClusteredDeferred.Tests.PlayMode" runstate="Runnable" testcasecount="17" result="Passed" start-time="2026-11-29 09:15:56Z" end-time="2026-11-29 09:15:59Z" duration="3.397928" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1001" name="ClusteredDeferredPlayModeTests" fullname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests" classname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests" runstate="Runnable" testcasecount="17" result="Passed" start-time="2026-11-29 09:15:56Z" end-time="2026-11-29 09:15:59Z" duration="3.396882" total="17" passed="17" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1007" name="CameraStackSelectsModeBeforeCullAndPreservesPerObjectLights" fullname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests.CameraStackSelectsModeBeforeCullAndPreservesPerObjectLights" methodname="CameraStackSelectsModeBeforeCullAndPreservesPerObjectLights" classname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests" runstate="Runnable" seed="981878038" result="Passed" start-time="2026-11-29 09:15:56Z" end-time="2026-11-29 09:15:56Z" duration="0.314202" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <output><![CDATA[Shader warning in 'ClusterBuilder': use of potentially uninitialized variable (CdItemMinMaxZ) at kernel ClusterItemBounds at ClusterBuilder.compute(130) (on d3d11)
+]]></output>
+                </test-case>
+                <test-case id="1017" name="ClusteredGpuSchedulesProduceIdenticalListsAndPixels" fullname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests.ClusteredGpuSchedulesProduceIdenticalListsAndPixels" methodname="ClusteredGpuSchedulesProduceIdenticalListsAndPixels" classname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests" runstate="Runnable" seed="268751810" result="Passed" start-time="2026-11-29 09:15:56Z" end-time="2026-11-29 09:15:56Z" duration="0.253306" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-case id="1002" name="ClusteredMatchesForwardPlusAcrossMaterialTypes" fullname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests.ClusteredMatchesForwardPlusAcrossMaterialTypes" methodname="ClusteredMatchesForwardPlusAcrossMaterialTypes" classname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests" runstate="Runnable" seed="580898796" result="Passed" start-time="2026-11-29 09:15:56Z" end-time="2026-11-29 09:15:57Z" duration="0.461952" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <output><![CDATA[CommandBuffer: temporary render texture  not found while executing  (SetComputeTextureParam)
+Shader warning in 'GTAO': integer divides may be much slower, try using uints if possible. at kernel GTAOMain at E:/GitHub/Glx.CustomURP/URPSample01/Packages/com.unity.render-pipelines.universal@14.0.12/Shaders/Utils/GroundTruthAmbientOcclusion/GTAOCommon.hlsl(102) (on d3d11)
+Shader warning in 'GTAO': use of potentially uninitialized variable (GTAOGetDepthSample) at kernel GTAOMain at E:/GitHub/Glx.CustomURP/URPSample01/Packages/com.unity.render-pipelines.universal@14.0.12/Shaders/Utils/GroundTruthAmbientOcclusion/GTAOCommon.hlsl(102) (on d3d11)
+]]></output>
+                </test-case>
+                <test-case id="1016" name="ClusterListSnapshotIsDeterministicAndDescribesTheItemStream" fullname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests.ClusterListSnapshotIsDeterministicAndDescribesTheItemStream" methodname="ClusterListSnapshotIsDeterministicAndDescribesTheItemStream" classname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests" runstate="Runnable" seed="1354339679" result="Passed" start-time="2026-11-29 09:15:57Z" end-time="2026-11-29 09:15:57Z" duration="0.025207" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-case id="1019" name="CompactListsKeepPixelsIdentical" fullname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests.CompactListsKeepPixelsIdentical" methodname="CompactListsKeepPixelsIdentical" classname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests" runstate="Runnable" seed="807594732" result="Passed" start-time="2026-11-29 09:15:57Z" end-time="2026-11-29 09:15:57Z" duration="0.065530" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <output><![CDATA[Compact cells: cells 21609, entries 448056, scanned 37840, overflow cells 0, overflow tiles 128.
+]]></output>
+                </test-case>
+                <test-case id="1018" name="DepthPruneKeepsPixelsIdentical" fullname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests.DepthPruneKeepsPixelsIdentical" methodname="DepthPruneKeepsPixelsIdentical" classname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests" runstate="Runnable" seed="1716819706" result="Passed" start-time="2026-11-29 09:15:57Z" end-time="2026-11-29 09:15:57Z" duration="0.062124" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <output><![CDATA[Depth prune bits: kept 32182, cleared 54218.
+]]></output>
+                </test-case>
+                <test-case id="1015" name="ExplicitForwardPlusFallsBackBeforeCullWhenBuilderShaderIsMissing" fullname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests.ExplicitForwardPlusFallsBackBeforeCullWhenBuilderShaderIsMissing" methodname="ExplicitForwardPlusFallsBackBeforeCullWhenBuilderShaderIsMissing" classname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests" runstate="Runnable" seed="42385249" result="Passed" start-time="2026-11-29 09:15:57Z" end-time="2026-11-29 09:15:57Z" duration="0.040784" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <output><![CDATA[Forward+ fell back to Forward for camera 'Cd Camera'. Assign a supported ClusterBuilder.compute with the required kernels in the renderer shader resources.
+]]></output>
+                </test-case>
+                <test-case id="1014" name="ForwardPlusGpuMatchesFrozenCpuReference" fullname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests.ForwardPlusGpuMatchesFrozenCpuReference" methodname="ForwardPlusGpuMatchesFrozenCpuReference" classname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests" runstate="Runnable" seed="913276477" result="Passed" start-time="2026-11-29 09:15:57Z" end-time="2026-11-29 09:15:58Z" duration="0.503059" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-case id="1005" name="ForwardTransparentObjectsReadTheClusterList" fullname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests.ForwardTransparentObjectsReadTheClusterList" methodname="ForwardTransparentObjectsReadTheClusterList" classname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests" runstate="Runnable" seed="1230046169" result="Passed" start-time="2026-11-29 09:15:58Z" end-time="2026-11-29 09:15:58Z" duration="0.651869" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <output><![CDATA[[CD] transparent A/B vs Forward+: cluster over8=648 mean=0.455; per-object over8=17809 mean=11.056 (230400 px)
+]]></output>
+                </test-case>
+                <test-case id="1008" name="LightingHandsItsUavToDownstreamPasses" fullname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests.LightingHandsItsUavToDownstreamPasses" methodname="LightingHandsItsUavToDownstreamPasses" classname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests" runstate="Runnable" seed="1833892250" result="Passed" start-time="2026-11-29 09:15:58Z" end-time="2026-11-29 09:15:58Z" duration="0.018597" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-case id="1006" name="OpaqueForwardOnlyShaderGraphReadsTheClusterList" fullname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests.OpaqueForwardOnlyShaderGraphReadsTheClusterList" methodname="OpaqueForwardOnlyShaderGraphReadsTheClusterList" classname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests" runstate="Runnable" seed="733455078" result="Passed" start-time="2026-11-29 09:15:58Z" end-time="2026-11-29 09:15:59Z" duration="0.652418" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <output><![CDATA[[CD] opaque forward-only ShaderGraph A/B vs Forward+: cluster over8=0 mean=0.003; per-object over8=23760 mean=11.931 (230400 px)
+]]></output>
+                </test-case>
+                <test-case id="1004" name="OrthographicFogSkipsOnlyTheDeferredReceiver" fullname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests.OrthographicFogSkipsOnlyTheDeferredReceiver" methodname="OrthographicFogSkipsOnlyTheDeferredReceiver" classname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests" runstate="Runnable" seed="1344065958" result="Passed" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:15:59Z" duration="0.134051" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <output><![CDATA[Shader warning in 'GTAO': integer divides may be much slower, try using uints if possible. at kernel GTAOMain at E:/GitHub/Glx.CustomURP/URPSample01/Packages/com.unity.render-pipelines.universal@14.0.12/Shaders/Utils/GroundTruthAmbientOcclusion/GTAOCommon.hlsl(102) (on d3d11)
+Shader warning in 'GTAO': use of potentially uninitialized variable (GTAOGetDepthSample) at kernel GTAOMain at E:/GitHub/Glx.CustomURP/URPSample01/Packages/com.unity.render-pipelines.universal@14.0.12/Shaders/Utils/GroundTruthAmbientOcclusion/GTAOCommon.hlsl(102) (on d3d11)
+]]></output>
+                </test-case>
+                <test-case id="1003" name="PerspectiveFogMatchesForwardPlus" fullname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests.PerspectiveFogMatchesForwardPlus" methodname="PerspectiveFogMatchesForwardPlus" classname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests" runstate="Runnable" seed="717822116" result="Passed" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:15:59Z" duration="0.110832" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1013" name="TileWidthFollowsResolutionAndLightCount" fullname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests.TileWidthFollowsResolutionAndLightCount" classname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:15:59Z" duration="0.089825" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <test-case id="1009" name="TileWidthFollowsResolutionAndLightCount(tile8_640x360_8lights)" fullname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests.TileWidthFollowsResolutionAndLightCount(tile8_640x360_8lights)" methodname="TileWidthFollowsResolutionAndLightCount" classname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests" runstate="Runnable" seed="150595528" result="Passed" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:15:59Z" duration="0.018733" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1010" name="TileWidthFollowsResolutionAndLightCount(tile16_1280x720_48lights)" fullname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests.TileWidthFollowsResolutionAndLightCount(tile16_1280x720_48lights)" methodname="TileWidthFollowsResolutionAndLightCount" classname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests" runstate="Runnable" seed="1189954232" result="Passed" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:15:59Z" duration="0.022357" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1011" name="TileWidthFollowsResolutionAndLightCount(tile32_1920x1080_65lights)" fullname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests.TileWidthFollowsResolutionAndLightCount(tile32_1920x1080_65lights)" methodname="TileWidthFollowsResolutionAndLightCount" classname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests" runstate="Runnable" seed="539528586" result="Passed" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:15:59Z" duration="0.020110" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1012" name="TileWidthFollowsResolutionAndLightCount(tile64_3840x2160_65lights)" fullname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests.TileWidthFollowsResolutionAndLightCount(tile64_3840x2160_65lights)" methodname="TileWidthFollowsResolutionAndLightCount" classname="Unity.ClusteredDeferred.Tests.PlayMode.ClusteredDeferredPlayModeTests" runstate="Runnable" seed="322184075" result="Passed" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:15:59Z" duration="0.024913" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+    <test-suite type="Assembly" id="1071" name="Unity.ContactShadow.Tests.PlayMode.dll" fullname="E:/GitHub/Glx.CustomURP/URPSample01/Library/ScriptAssemblies/Unity.ContactShadow.Tests.PlayMode.dll" runstate="Runnable" testcasecount="33" result="Skipped" label="Ignored" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:16:01Z" duration="1.932529" total="33" passed="32" failed="0" inconclusive="0" skipped="1" asserts="0">
+      <properties>
+        <property name="_PID" value="63532" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <reason>
+        <message><![CDATA[One or more child tests were ignored]]></message>
+      </reason>
+      <test-suite type="TestSuite" id="1072" name="ContactShadowTests" fullname="ContactShadowTests" runstate="Runnable" testcasecount="33" result="Skipped" label="Ignored" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:16:01Z" duration="1.930984" total="33" passed="32" failed="0" inconclusive="0" skipped="1" asserts="0">
+        <properties />
+        <reason>
+          <message><![CDATA[One or more child tests were ignored]]></message>
+        </reason>
+        <test-suite type="TestSuite" id="1073" name="PlayMode" fullname="ContactShadowTests.PlayMode" runstate="Runnable" testcasecount="33" result="Skipped" label="Ignored" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:16:01Z" duration="1.930518" total="33" passed="32" failed="0" inconclusive="0" skipped="1" asserts="0">
+          <properties />
+          <reason>
+            <message><![CDATA[One or more child tests were ignored]]></message>
+          </reason>
+          <test-suite type="TestFixture" id="1025" name="ContactShadowDebugRenderTests" fullname="ContactShadowTests.PlayMode.ContactShadowDebugRenderTests" classname="ContactShadowTests.PlayMode.ContactShadowDebugRenderTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:15:59Z" duration="0.135829" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1027" name="ConsecutiveCamerasUseTheirOwnDebugImage" fullname="ContactShadowTests.PlayMode.ContactShadowDebugRenderTests.ConsecutiveCamerasUseTheirOwnDebugImage" methodname="ConsecutiveCamerasUseTheirOwnDebugImage" classname="ContactShadowTests.PlayMode.ContactShadowDebugRenderTests" runstate="Runnable" seed="1340351604" result="Passed" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:15:59Z" duration="0.082156" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+              </properties>
+              <output><![CDATA[E:\GitHub\Glx.CustomURP\URPSample01\Library\ContactShadowEvidence\Direct3D11\Debug\CameraA.png
+E:\GitHub\Glx.CustomURP\URPSample01\Library\ContactShadowEvidence\Direct3D11\Debug\CameraB.png
+E:\GitHub\Glx.CustomURP\URPSample01\Library\ContactShadowEvidence\Direct3D11\Debug\CameraBInactive.png
+]]></output>
+            </test-case>
+            <test-case id="1026" name="DebugModesDecodeTheSameContactPixels" fullname="ContactShadowTests.PlayMode.ContactShadowDebugRenderTests.DebugModesDecodeTheSameContactPixels" methodname="DebugModesDecodeTheSameContactPixels" classname="ContactShadowTests.PlayMode.ContactShadowDebugRenderTests" runstate="Runnable" seed="2052813985" result="Passed" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:15:59Z" duration="0.052081" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+              </properties>
+              <output><![CDATA[E:\GitHub\Glx.CustomURP\URPSample01\Library\ContactShadowEvidence\Direct3D11\Debug\Mask.png
+E:\GitHub\Glx.CustomURP\URPSample01\Library\ContactShadowEvidence\Direct3D11\Debug\Fade.png
+E:\GitHub\Glx.CustomURP\URPSample01\Library\ContactShadowEvidence\Direct3D11\Debug\Slot0.png
+E:\GitHub\Glx.CustomURP\URPSample01\Library\ContactShadowEvidence\Direct3D11\Debug\Raw.png
+E:\GitHub\Glx.CustomURP\URPSample01\Library\ContactShadowEvidence\Direct3D11\Debug\Slot1.png
+]]></output>
+            </test-case>
+          </test-suite>
+          <test-suite type="TestFixture" id="1028" name="ContactShadowDeferredLimitationTests" fullname="ContactShadowTests.PlayMode.ContactShadowDeferredLimitationTests" classname="ContactShadowTests.PlayMode.ContactShadowDeferredLimitationTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:15:59Z" duration="0.076321" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1029" name="AdditionalShadowsDisabledOnPipeline" fullname="ContactShadowTests.PlayMode.ContactShadowDeferredLimitationTests.AdditionalShadowsDisabledOnPipeline" methodname="AdditionalShadowsDisabledOnPipeline" classname="ContactShadowTests.PlayMode.ContactShadowDeferredLimitationTests" runstate="Runnable" seed="1033451226" result="Passed" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:15:59Z" duration="0.032402" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+              </properties>
+              <output><![CDATA[{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Deferred/D10-asset-off-main",
+    "regions": [
+        {
+            "name": "ground-behind-blocker",
+            "x": 115,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 279,
+            "darkened": 279,
+            "brightened": 0,
+            "meanOffLuma": 29.0,
+            "meanOnLuma": 9.783163070678711
+        },
+        {
+            "name": "whole-frame",
+            "x": 0,
+            "y": 0,
+            "width": 256,
+            "height": 192,
+            "changedRGBA": 393,
+            "darkened": 393,
+            "brightened": 0,
+            "meanOffLuma": 29.518667221069337,
+            "meanOnLuma": 29.302785873413087
+        }
+    ]
+}
+{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Deferred/D10-asset-off-point",
+    "regions": [
+        {
+            "name": "ground-behind-blocker",
+            "x": 115,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 16.456632614135743,
+            "meanOnLuma": 16.456632614135743
+        },
+        {
+            "name": "whole-frame",
+            "x": 0,
+            "y": 0,
+            "width": 256,
+            "height": 192,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 35.83761215209961,
+            "meanOnLuma": 35.83761215209961
+        }
+    ]
+}
+]]></output>
+            </test-case>
+            <test-case id="1030" name="ShadowlessPointCannotBorrowSpotsShadowVariant" fullname="ContactShadowTests.PlayMode.ContactShadowDeferredLimitationTests.ShadowlessPointCannotBorrowSpotsShadowVariant" methodname="ShadowlessPointCannotBorrowSpotsShadowVariant" classname="ContactShadowTests.PlayMode.ContactShadowDeferredLimitationTests" runstate="Runnable" seed="176227922" result="Passed" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:15:59Z" duration="0.041817" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+              </properties>
+              <output><![CDATA[{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Deferred/D10-point-casts",
+    "regions": [
+        {
+            "name": "ground-behind-blocker",
+            "x": 115,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 320,
+            "darkened": 320,
+            "brightened": 0,
+            "meanOffLuma": 30.806121826171876,
+            "meanOnLuma": 18.43622398376465
+        },
+        {
+            "name": "whole-frame",
+            "x": 0,
+            "y": 0,
+            "width": 256,
+            "height": 192,
+            "changedRGBA": 1222,
+            "darkened": 978,
+            "brightened": 0,
+            "meanOffLuma": 51.71934509277344,
+            "meanOnLuma": 51.45554733276367
+        }
+    ]
+}
+{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Deferred/D10-point-none-spot-casts",
+    "regions": [
+        {
+            "name": "ground-behind-blocker",
+            "x": 115,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 30.806121826171876,
+            "meanOnLuma": 30.806121826171876
+        },
+        {
+            "name": "whole-frame",
+            "x": 0,
+            "y": 0,
+            "width": 256,
+            "height": 192,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 51.71934509277344,
+            "meanOnLuma": 51.71934509277344
+        }
+    ]
+}
+{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Deferred/D10-spot-casts-point-none",
+    "regions": [
+        {
+            "name": "ground-behind-blocker",
+            "x": 115,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 320,
+            "darkened": 320,
+            "brightened": 0,
+            "meanOffLuma": 30.806121826171876,
+            "meanOnLuma": 18.538265228271486
+        },
+        {
+            "name": "whole-frame",
+            "x": 0,
+            "y": 0,
+            "width": 256,
+            "height": 192,
+            "changedRGBA": 1369,
+            "darkened": 1107,
+            "brightened": 0,
+            "meanOffLuma": 51.71934509277344,
+            "meanOnLuma": 51.49041748046875
+        }
+    ]
+}
+{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Deferred/D10-all-none",
+    "regions": [
+        {
+            "name": "ground-behind-blocker",
+            "x": 115,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 30.806121826171876,
+            "meanOnLuma": 30.806121826171876
+        },
+        {
+            "name": "whole-frame",
+            "x": 0,
+            "y": 0,
+            "width": 256,
+            "height": 192,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 51.71934509277344,
+            "meanOnLuma": 51.71934509277344
+        }
+    ]
+}
+]]></output>
+            </test-case>
+          </test-suite>
+          <test-suite type="TestFixture" id="1031" name="ContactShadowIntegrationTests" fullname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests" classname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:16:00Z" duration="0.259106" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="ParameterizedMethod" id="1047" name="BaselineScene" fullname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests.BaselineScene" classname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:15:59Z" duration="0.059125" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+              </properties>
+              <test-case id="1044" name="BaselineScene(Forward)" fullname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests.BaselineScene(Forward)" methodname="BaselineScene" classname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests" runstate="Runnable" seed="247720122" result="Passed" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:15:59Z" duration="0.019875" asserts="0">
+                <properties />
+                <output><![CDATA[{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Forward/Baseline",
+    "regions": [
+        {
+            "name": "ground-behind-blocker",
+            "x": 115,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 321,
+            "darkened": 321,
+            "brightened": 0,
+            "meanOffLuma": 57.3979606628418,
+            "meanOnLuma": 13.862244606018067
+        },
+        {
+            "name": "ground-light-facing",
+            "x": 157,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 105.48979949951172,
+            "meanOnLuma": 105.48979949951172
+        },
+        {
+            "name": "ReceiverOff",
+            "x": 17,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 39.9358024597168,
+            "meanOnLuma": 39.9358024597168
+        },
+        {
+            "name": "Transparent",
+            "x": 77,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 65.4441146850586,
+            "meanOnLuma": 65.4441146850586
+        },
+        {
+            "name": "BakedLit",
+            "x": 137,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 5.716418743133545,
+            "meanOnLuma": 5.716418743133545
+        },
+        {
+            "name": "Custom",
+            "x": 197,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 37.5487174987793,
+            "meanOnLuma": 37.5487174987793
+        }
+    ]
+}
+]]></output>
+              </test-case>
+              <test-case id="1045" name="BaselineScene(ForwardPlus)" fullname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests.BaselineScene(ForwardPlus)" methodname="BaselineScene" classname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests" runstate="Runnable" seed="930181087" result="Passed" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:15:59Z" duration="0.022305" asserts="0">
+                <properties />
+                <output><![CDATA[{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "ForwardPlus/Baseline",
+    "regions": [
+        {
+            "name": "ground-behind-blocker",
+            "x": 115,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 321,
+            "darkened": 321,
+            "brightened": 0,
+            "meanOffLuma": 57.3979606628418,
+            "meanOnLuma": 13.862244606018067
+        },
+        {
+            "name": "ground-light-facing",
+            "x": 157,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 105.48979949951172,
+            "meanOnLuma": 105.48979949951172
+        },
+        {
+            "name": "ReceiverOff",
+            "x": 17,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 39.9358024597168,
+            "meanOnLuma": 39.9358024597168
+        },
+        {
+            "name": "Transparent",
+            "x": 77,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 65.4441146850586,
+            "meanOnLuma": 65.4441146850586
+        },
+        {
+            "name": "BakedLit",
+            "x": 137,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 5.716418743133545,
+            "meanOnLuma": 5.716418743133545
+        },
+        {
+            "name": "Custom",
+            "x": 197,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 37.5487174987793,
+            "meanOnLuma": 37.5487174987793
+        }
+    ]
+}
+]]></output>
+              </test-case>
+              <test-case id="1046" name="BaselineScene(Deferred)" fullname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests.BaselineScene(Deferred)" methodname="BaselineScene" classname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests" runstate="Runnable" seed="1720353443" result="Passed" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:15:59Z" duration="0.015968" asserts="0">
+                <properties />
+                <output><![CDATA[{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Deferred/Baseline",
+    "regions": [
+        {
+            "name": "ground-behind-blocker",
+            "x": 115,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 321,
+            "darkened": 321,
+            "brightened": 0,
+            "meanOffLuma": 57.77806091308594,
+            "meanOnLuma": 13.915816307067871
+        },
+        {
+            "name": "ground-light-facing",
+            "x": 157,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 106.2551040649414,
+            "meanOnLuma": 106.2551040649414
+        },
+        {
+            "name": "ReceiverOff",
+            "x": 17,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 40.47015380859375,
+            "meanOnLuma": 40.47015380859375
+        },
+        {
+            "name": "Transparent",
+            "x": 77,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 65.4441146850586,
+            "meanOnLuma": 65.4441146850586
+        },
+        {
+            "name": "BakedLit",
+            "x": 137,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 5.716418743133545,
+            "meanOnLuma": 5.716418743133545
+        },
+        {
+            "name": "Custom",
+            "x": 197,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 37.5487174987793,
+            "meanOnLuma": 37.5487174987793
+        }
+    ]
+}
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="ParameterizedMethod" id="1035" name="Main" fullname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests.Main" classname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:16:00Z" duration="0.066490" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+              </properties>
+              <test-case id="1032" name="Main(Forward)" fullname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests.Main(Forward)" methodname="Main" classname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests" runstate="Runnable" seed="299859106" result="Passed" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:15:59Z" duration="0.022205" asserts="0">
+                <properties />
+                <output><![CDATA[{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Forward/Main",
+    "regions": [
+        {
+            "name": "ground-behind-blocker",
+            "x": 115,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 279,
+            "darkened": 279,
+            "brightened": 0,
+            "meanOffLuma": 29.0,
+            "meanOnLuma": 9.783163070678711
+        },
+        {
+            "name": "ground-light-facing",
+            "x": 157,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 29.0,
+            "meanOnLuma": 29.0
+        },
+        {
+            "name": "ReceiverOff",
+            "x": 17,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 35.94468688964844,
+            "meanOnLuma": 35.94468688964844
+        },
+        {
+            "name": "Transparent",
+            "x": 77,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 49.453060150146487,
+            "meanOnLuma": 49.453060150146487
+        },
+        {
+            "name": "BakedLit",
+            "x": 137,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 5.716418743133545,
+            "meanOnLuma": 5.716418743133545
+        },
+        {
+            "name": "Custom",
+            "x": 197,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 37.5487174987793,
+            "meanOnLuma": 37.5487174987793
+        }
+    ]
+}
+{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Forward/Main-inactive",
+    "regions": [
+        {
+            "name": "feature-disabled-vs-volume-disabled-after-active",
+            "x": 0,
+            "y": 0,
+            "width": 256,
+            "height": 192,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 29.36043357849121,
+            "meanOnLuma": 29.36043357849121
+        }
+    ]
+}
+]]></output>
+              </test-case>
+              <test-case id="1033" name="Main(ForwardPlus)" fullname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests.Main(ForwardPlus)" methodname="Main" classname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests" runstate="Runnable" seed="1929020074" result="Passed" start-time="2026-11-29 09:15:59Z" end-time="2026-11-29 09:16:00Z" duration="0.022586" asserts="0">
+                <properties />
+                <output><![CDATA[{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "ForwardPlus/Main",
+    "regions": [
+        {
+            "name": "ground-behind-blocker",
+            "x": 115,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 279,
+            "darkened": 279,
+            "brightened": 0,
+            "meanOffLuma": 29.0,
+            "meanOnLuma": 9.783163070678711
+        },
+        {
+            "name": "ground-light-facing",
+            "x": 157,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 29.0,
+            "meanOnLuma": 29.0
+        },
+        {
+            "name": "ReceiverOff",
+            "x": 17,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 35.94468688964844,
+            "meanOnLuma": 35.94468688964844
+        },
+        {
+            "name": "Transparent",
+            "x": 77,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 49.453060150146487,
+            "meanOnLuma": 49.453060150146487
+        },
+        {
+            "name": "BakedLit",
+            "x": 137,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 5.716418743133545,
+            "meanOnLuma": 5.716418743133545
+        },
+        {
+            "name": "Custom",
+            "x": 197,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 37.5487174987793,
+            "meanOnLuma": 37.5487174987793
+        }
+    ]
+}
+{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "ForwardPlus/Main-inactive",
+    "regions": [
+        {
+            "name": "feature-disabled-vs-volume-disabled-after-active",
+            "x": 0,
+            "y": 0,
+            "width": 256,
+            "height": 192,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 29.36043357849121,
+            "meanOnLuma": 29.36043357849121
+        }
+    ]
+}
+]]></output>
+              </test-case>
+              <test-case id="1034" name="Main(Deferred)" fullname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests.Main(Deferred)" methodname="Main" classname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests" runstate="Runnable" seed="1149272348" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.020751" asserts="0">
+                <properties />
+                <output><![CDATA[{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Deferred/Main",
+    "regions": [
+        {
+            "name": "ground-behind-blocker",
+            "x": 115,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 279,
+            "darkened": 279,
+            "brightened": 0,
+            "meanOffLuma": 29.0,
+            "meanOnLuma": 9.783163070678711
+        },
+        {
+            "name": "ground-light-facing",
+            "x": 157,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 29.0,
+            "meanOnLuma": 29.0
+        },
+        {
+            "name": "ReceiverOff",
+            "x": 17,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 36.157222747802737,
+            "meanOnLuma": 36.157222747802737
+        },
+        {
+            "name": "Transparent",
+            "x": 77,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 49.453060150146487,
+            "meanOnLuma": 49.453060150146487
+        },
+        {
+            "name": "BakedLit",
+            "x": 137,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 5.716418743133545,
+            "meanOnLuma": 5.716418743133545
+        },
+        {
+            "name": "Custom",
+            "x": 197,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 37.5487174987793,
+            "meanOnLuma": 37.5487174987793
+        }
+    ]
+}
+{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Deferred/Main-inactive",
+    "regions": [
+        {
+            "name": "feature-disabled-vs-volume-disabled-after-active",
+            "x": 0,
+            "y": 0,
+            "width": 256,
+            "height": 192,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 29.518667221069337,
+            "meanOnLuma": 29.518667221069337
+        }
+    ]
+}
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="ParameterizedMethod" id="1039" name="Point" fullname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests.Point" classname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.065715" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+              </properties>
+              <test-case id="1036" name="Point(Forward)" fullname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests.Point(Forward)" methodname="Point" classname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests" runstate="Runnable" seed="948230798" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.020678" asserts="0">
+                <properties />
+                <output><![CDATA[{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Forward/Point",
+    "regions": [
+        {
+            "name": "ground-behind-blocker",
+            "x": 115,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 320,
+            "darkened": 320,
+            "brightened": 0,
+            "meanOffLuma": 16.400510787963868,
+            "meanOnLuma": 4.0790815353393559
+        },
+        {
+            "name": "ground-light-facing",
+            "x": 157,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 40.47193908691406,
+            "meanOnLuma": 40.47193908691406
+        },
+        {
+            "name": "ReceiverOff",
+            "x": 17,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 4.757184982299805,
+            "meanOnLuma": 4.757184982299805
+        },
+        {
+            "name": "Transparent",
+            "x": 77,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 13.475556373596192,
+            "meanOnLuma": 13.475556373596192
+        },
+        {
+            "name": "BakedLit",
+            "x": 137,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 5.716418743133545,
+            "meanOnLuma": 5.716418743133545
+        },
+        {
+            "name": "Custom",
+            "x": 197,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 8.978020668029786,
+            "meanOnLuma": 8.978020668029786
+        }
+    ]
+}
+{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Forward/Point-inactive",
+    "regions": [
+        {
+            "name": "feature-disabled-vs-volume-disabled-after-active",
+            "x": 0,
+            "y": 0,
+            "width": 256,
+            "height": 192,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 35.6963005065918,
+            "meanOnLuma": 35.6963005065918
+        }
+    ]
+}
+]]></output>
+              </test-case>
+              <test-case id="1037" name="Point(ForwardPlus)" fullname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests.Point(ForwardPlus)" methodname="Point" classname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests" runstate="Runnable" seed="1916113256" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.022710" asserts="0">
+                <properties />
+                <output><![CDATA[{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "ForwardPlus/Point",
+    "regions": [
+        {
+            "name": "ground-behind-blocker",
+            "x": 115,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 320,
+            "darkened": 320,
+            "brightened": 0,
+            "meanOffLuma": 16.400510787963868,
+            "meanOnLuma": 4.0790815353393559
+        },
+        {
+            "name": "ground-light-facing",
+            "x": 157,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 40.47193908691406,
+            "meanOnLuma": 40.47193908691406
+        },
+        {
+            "name": "ReceiverOff",
+            "x": 17,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 4.757184982299805,
+            "meanOnLuma": 4.757184982299805
+        },
+        {
+            "name": "Transparent",
+            "x": 77,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 13.475556373596192,
+            "meanOnLuma": 13.475556373596192
+        },
+        {
+            "name": "BakedLit",
+            "x": 137,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 5.716418743133545,
+            "meanOnLuma": 5.716418743133545
+        },
+        {
+            "name": "Custom",
+            "x": 197,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 8.978020668029786,
+            "meanOnLuma": 8.978020668029786
+        }
+    ]
+}
+{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "ForwardPlus/Point-inactive",
+    "regions": [
+        {
+            "name": "feature-disabled-vs-volume-disabled-after-active",
+            "x": 0,
+            "y": 0,
+            "width": 256,
+            "height": 192,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 35.6963005065918,
+            "meanOnLuma": 35.6963005065918
+        }
+    ]
+}
+]]></output>
+              </test-case>
+              <test-case id="1038" name="Point(Deferred)" fullname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests.Point(Deferred)" methodname="Point" classname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests" runstate="Runnable" seed="1893368994" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.021429" asserts="0">
+                <properties />
+                <output><![CDATA[{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Deferred/Point",
+    "regions": [
+        {
+            "name": "ground-behind-blocker",
+            "x": 115,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 320,
+            "darkened": 320,
+            "brightened": 0,
+            "meanOffLuma": 16.456632614135743,
+            "meanOnLuma": 4.0790815353393559
+        },
+        {
+            "name": "ground-light-facing",
+            "x": 157,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 40.71428680419922,
+            "meanOnLuma": 40.71428680419922
+        },
+        {
+            "name": "ReceiverOff",
+            "x": 17,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 4.890652179718018,
+            "meanOnLuma": 4.890652179718018
+        },
+        {
+            "name": "Transparent",
+            "x": 77,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 13.475556373596192,
+            "meanOnLuma": 13.475556373596192
+        },
+        {
+            "name": "BakedLit",
+            "x": 137,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 5.716418743133545,
+            "meanOnLuma": 5.716418743133545
+        },
+        {
+            "name": "Custom",
+            "x": 197,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 8.978020668029786,
+            "meanOnLuma": 8.978020668029786
+        }
+    ]
+}
+{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Deferred/Point-inactive",
+    "regions": [
+        {
+            "name": "feature-disabled-vs-volume-disabled-after-active",
+            "x": 0,
+            "y": 0,
+            "width": 256,
+            "height": 192,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 35.83761215209961,
+            "meanOnLuma": 35.83761215209961
+        }
+    ]
+}
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="ParameterizedMethod" id="1043" name="Spot" fullname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests.Spot" classname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.066758" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+              </properties>
+              <test-case id="1040" name="Spot(Forward)" fullname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests.Spot(Forward)" methodname="Spot" classname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests" runstate="Runnable" seed="156146550" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.020567" asserts="0">
+                <properties />
+                <output><![CDATA[{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Forward/Spot",
+    "regions": [
+        {
+            "name": "ground-behind-blocker",
+            "x": 115,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 320,
+            "darkened": 320,
+            "brightened": 0,
+            "meanOffLuma": 16.31122398376465,
+            "meanOnLuma": 4.0790815353393559
+        },
+        {
+            "name": "ground-light-facing",
+            "x": 157,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 40.01785659790039,
+            "meanOnLuma": 40.01785659790039
+        },
+        {
+            "name": "ReceiverOff",
+            "x": 17,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 4.688840389251709,
+            "meanOnLuma": 4.688840389251709
+        },
+        {
+            "name": "Transparent",
+            "x": 77,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 12.923104286193848,
+            "meanOnLuma": 12.923104286193848
+        },
+        {
+            "name": "BakedLit",
+            "x": 137,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 5.716418743133545,
+            "meanOnLuma": 5.716418743133545
+        },
+        {
+            "name": "Custom",
+            "x": 197,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 8.978020668029786,
+            "meanOnLuma": 8.978020668029786
+        }
+    ]
+}
+{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Forward/Spot-inactive",
+    "regions": [
+        {
+            "name": "feature-disabled-vs-volume-disabled-after-active",
+            "x": 0,
+            "y": 0,
+            "width": 256,
+            "height": 192,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 28.986360549926759,
+            "meanOnLuma": 28.986360549926759
+        }
+    ]
+}
+]]></output>
+              </test-case>
+              <test-case id="1041" name="Spot(ForwardPlus)" fullname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests.Spot(ForwardPlus)" methodname="Spot" classname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests" runstate="Runnable" seed="1715753853" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.021726" asserts="0">
+                <properties />
+                <output><![CDATA[{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "ForwardPlus/Spot",
+    "regions": [
+        {
+            "name": "ground-behind-blocker",
+            "x": 115,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 320,
+            "darkened": 320,
+            "brightened": 0,
+            "meanOffLuma": 16.31122398376465,
+            "meanOnLuma": 4.0790815353393559
+        },
+        {
+            "name": "ground-light-facing",
+            "x": 157,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 40.01785659790039,
+            "meanOnLuma": 40.01785659790039
+        },
+        {
+            "name": "ReceiverOff",
+            "x": 17,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 4.688840389251709,
+            "meanOnLuma": 4.688840389251709
+        },
+        {
+            "name": "Transparent",
+            "x": 77,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 12.923104286193848,
+            "meanOnLuma": 12.923104286193848
+        },
+        {
+            "name": "BakedLit",
+            "x": 137,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 5.716418743133545,
+            "meanOnLuma": 5.716418743133545
+        },
+        {
+            "name": "Custom",
+            "x": 197,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 8.978020668029786,
+            "meanOnLuma": 8.978020668029786
+        }
+    ]
+}
+{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "ForwardPlus/Spot-inactive",
+    "regions": [
+        {
+            "name": "feature-disabled-vs-volume-disabled-after-active",
+            "x": 0,
+            "y": 0,
+            "width": 256,
+            "height": 192,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 28.986360549926759,
+            "meanOnLuma": 28.986360549926759
+        }
+    ]
+}
+]]></output>
+              </test-case>
+              <test-case id="1042" name="Spot(Deferred)" fullname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests.Spot(Deferred)" methodname="Spot" classname="ContactShadowTests.PlayMode.ContactShadowIntegrationTests" runstate="Runnable" seed="2011460548" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.023511" asserts="0">
+                <properties />
+                <output><![CDATA[{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Deferred/Spot",
+    "regions": [
+        {
+            "name": "ground-behind-blocker",
+            "x": 115,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 320,
+            "darkened": 320,
+            "brightened": 0,
+            "meanOffLuma": 16.354591369628908,
+            "meanOnLuma": 4.0790815353393559
+        },
+        {
+            "name": "ground-light-facing",
+            "x": 157,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 40.242347717285159,
+            "meanOnLuma": 40.242347717285159
+        },
+        {
+            "name": "ReceiverOff",
+            "x": 17,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 4.726438045501709,
+            "meanOnLuma": 4.726438045501709
+        },
+        {
+            "name": "Transparent",
+            "x": 77,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 12.923104286193848,
+            "meanOnLuma": 12.923104286193848
+        },
+        {
+            "name": "BakedLit",
+            "x": 137,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 5.716418743133545,
+            "meanOnLuma": 5.716418743133545
+        },
+        {
+            "name": "Custom",
+            "x": 197,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 8.978020668029786,
+            "meanOnLuma": 8.978020668029786
+        }
+    ]
+}
+{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Deferred/Spot-inactive",
+    "regions": [
+        {
+            "name": "feature-disabled-vs-volume-disabled-after-active",
+            "x": 0,
+            "y": 0,
+            "width": 256,
+            "height": 192,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 29.091402053833009,
+            "meanOnLuma": 29.091402053833009
+        }
+    ]
+}
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+          <test-suite type="TestFixture" id="1048" name="ContactShadowReceiveShadowsTests" fullname="ContactShadowTests.PlayMode.ContactShadowReceiveShadowsTests" classname="ContactShadowTests.PlayMode.ContactShadowReceiveShadowsTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.057261" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="ParameterizedMethod" id="1052" name="MaterialSwitchControlsSameReceiver" fullname="ContactShadowTests.PlayMode.ContactShadowReceiveShadowsTests.MaterialSwitchControlsSameReceiver" classname="ContactShadowTests.PlayMode.ContactShadowReceiveShadowsTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.056491" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+              </properties>
+              <test-case id="1049" name="MaterialSwitchControlsSameReceiver(Forward)" fullname="ContactShadowTests.PlayMode.ContactShadowReceiveShadowsTests.MaterialSwitchControlsSameReceiver(Forward)" methodname="MaterialSwitchControlsSameReceiver" classname="ContactShadowTests.PlayMode.ContactShadowReceiveShadowsTests" runstate="Runnable" seed="1481899021" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.018512" asserts="0">
+                <properties />
+                <output><![CDATA[{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Forward/Receive-False",
+    "regions": [
+        {
+            "name": "receiver-under-its-own-blocker",
+            "x": 17,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 35.94468688964844,
+            "meanOnLuma": 35.94468688964844
+        }
+    ]
+}
+{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Forward/Receive-True",
+    "regions": [
+        {
+            "name": "receiver-under-its-own-blocker",
+            "x": 17,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 174,
+            "darkened": 174,
+            "brightened": 0,
+            "meanOffLuma": 28.362499237060548,
+            "meanOnLuma": 9.149999618530274
+        }
+    ]
+}
+]]></output>
+              </test-case>
+              <test-case id="1050" name="MaterialSwitchControlsSameReceiver(ForwardPlus)" fullname="ContactShadowTests.PlayMode.ContactShadowReceiveShadowsTests.MaterialSwitchControlsSameReceiver(ForwardPlus)" methodname="MaterialSwitchControlsSameReceiver" classname="ContactShadowTests.PlayMode.ContactShadowReceiveShadowsTests" runstate="Runnable" seed="1415131189" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.018975" asserts="0">
+                <properties />
+                <output><![CDATA[{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "ForwardPlus/Receive-False",
+    "regions": [
+        {
+            "name": "receiver-under-its-own-blocker",
+            "x": 17,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 35.94468688964844,
+            "meanOnLuma": 35.94468688964844
+        }
+    ]
+}
+{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "ForwardPlus/Receive-True",
+    "regions": [
+        {
+            "name": "receiver-under-its-own-blocker",
+            "x": 17,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 174,
+            "darkened": 174,
+            "brightened": 0,
+            "meanOffLuma": 28.362499237060548,
+            "meanOnLuma": 9.149999618530274
+        }
+    ]
+}
+]]></output>
+              </test-case>
+              <test-case id="1051" name="MaterialSwitchControlsSameReceiver(Deferred)" fullname="ContactShadowTests.PlayMode.ContactShadowReceiveShadowsTests.MaterialSwitchControlsSameReceiver(Deferred)" methodname="MaterialSwitchControlsSameReceiver" classname="ContactShadowTests.PlayMode.ContactShadowReceiveShadowsTests" runstate="Runnable" seed="90630368" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.018018" asserts="0">
+                <properties />
+                <output><![CDATA[{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Deferred/Receive-False",
+    "regions": [
+        {
+            "name": "receiver-under-its-own-blocker",
+            "x": 17,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 36.157222747802737,
+            "meanOnLuma": 36.157222747802737
+        }
+    ]
+}
+{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Deferred/Receive-True",
+    "regions": [
+        {
+            "name": "receiver-under-its-own-blocker",
+            "x": 17,
+            "y": 54,
+            "width": 24,
+            "height": 10,
+            "changedRGBA": 174,
+            "darkened": 174,
+            "brightened": 0,
+            "meanOffLuma": 29.0,
+            "meanOnLuma": 9.425000190734864
+        }
+    ]
+}
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+          <test-suite type="TestFixture" id="1053" name="ContactShadowRuntimeToggleTests" fullname="ContactShadowTests.PlayMode.ContactShadowRuntimeToggleTests" classname="ContactShadowTests.PlayMode.ContactShadowRuntimeToggleTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.039694" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1054" name="MarkerVolumeFeatureAndNextCameraDoNotLeak" fullname="ContactShadowTests.PlayMode.ContactShadowRuntimeToggleTests.MarkerVolumeFeatureAndNextCameraDoNotLeak" methodname="MarkerVolumeFeatureAndNextCameraDoNotLeak" classname="ContactShadowTests.PlayMode.ContactShadowRuntimeToggleTests" runstate="Runnable" seed="1639309796" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.038779" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+              </properties>
+              <output><![CDATA[{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Forward/marker-disabled",
+    "regions": [
+        {
+            "name": "whole-frame",
+            "x": 0,
+            "y": 0,
+            "width": 256,
+            "height": 192,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 29.36043357849121,
+            "meanOnLuma": 29.36043357849121
+        }
+    ]
+}
+{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Forward/marker-restored",
+    "regions": [
+        {
+            "name": "whole-frame",
+            "x": 0,
+            "y": 0,
+            "width": 256,
+            "height": 192,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 29.14455223083496,
+            "meanOnLuma": 29.14455223083496
+        }
+    ]
+}
+{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Forward/feature-disabled",
+    "regions": [
+        {
+            "name": "whole-frame",
+            "x": 0,
+            "y": 0,
+            "width": 256,
+            "height": 192,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 29.36043357849121,
+            "meanOnLuma": 29.36043357849121
+        }
+    ]
+}
+{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Forward/feature-restored",
+    "regions": [
+        {
+            "name": "whole-frame",
+            "x": 0,
+            "y": 0,
+            "width": 256,
+            "height": 192,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 29.14455223083496,
+            "meanOnLuma": 29.14455223083496
+        }
+    ]
+}
+{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Forward/volume-disabled",
+    "regions": [
+        {
+            "name": "whole-frame",
+            "x": 0,
+            "y": 0,
+            "width": 256,
+            "height": 192,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 29.36043357849121,
+            "meanOnLuma": 29.36043357849121
+        }
+    ]
+}
+]]></output>
+            </test-case>
+          </test-suite>
+          <test-suite type="TestFixture" id="1055" name="ContactShadowT8MatrixTests" fullname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests" classname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests" runstate="Runnable" testcasecount="13" result="Skipped" label="Ignored" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:01Z" duration="1.360616" total="13" passed="12" failed="0" inconclusive="0" skipped="1" asserts="0">
+            <properties />
+            <reason>
+              <message><![CDATA[One or more child tests were ignored]]></message>
+            </reason>
+            <test-suite type="ParameterizedMethod" id="1070" name="CameraConfigurations" fullname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests.CameraConfigurations" classname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests" runstate="Runnable" testcasecount="3" result="Skipped" label="Ignored" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.054844" total="3" passed="2" failed="0" inconclusive="0" skipped="1" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+              </properties>
+              <reason>
+                <message><![CDATA[One or more child tests were ignored]]></message>
+              </reason>
+              <test-case id="1067" name="CameraConfigurations(&quot;ortho&quot;)" fullname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests.CameraConfigurations(&quot;ortho&quot;)" methodname="CameraConfigurations" classname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests" runstate="Runnable" seed="781268839" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.018626" asserts="0">
+                <properties />
+                <output><![CDATA[scaledWidth=256
+targetSamples=1
+darkened=286
+]]></output>
+              </test-case>
+              <test-case id="1068" name="CameraConfigurations(&quot;msaa&quot;)" fullname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests.CameraConfigurations(&quot;msaa&quot;)" methodname="CameraConfigurations" classname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests" runstate="Runnable" seed="1465895876" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.019336" asserts="0">
+                <properties />
+                <output><![CDATA[scaledWidth=256
+targetSamples=4
+darkened=279
+]]></output>
+              </test-case>
+              <test-case id="1069" name="CameraConfigurations(&quot;dynamic&quot;)" fullname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests.CameraConfigurations(&quot;dynamic&quot;)" methodname="CameraConfigurations" classname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests" runstate="Runnable" seed="984010494" result="Skipped" label="Ignored" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.015870" asserts="0">
+                <properties />
+                <reason>
+                  <message><![CDATA[Requested 75% DRS; camera remained at native width 256]]></message>
+                </reason>
+                <output><![CDATA[scaledWidth=256
+targetSamples=1
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-case id="1061" name="DistanceSequence" fullname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests.DistanceSequence" methodname="DistanceSequence" classname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests" runstate="Runnable" seed="670067195" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.022986" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+              </properties>
+              <output><![CDATA[distance/2.5=0
+distance/4=127
+distance/5=255
+distance/6=127
+distance/9.5=0
+]]></output>
+            </test-case>
+            <test-case id="1062" name="EdgeBands" fullname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests.EdgeBands" methodname="EdgeBands" classname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests" runstate="Runnable" seed="541823922" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.027111" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+              </properties>
+              <output><![CDATA[edge/151=255
+edge/177=247.0323
+edge/182=193.8065
+edge/186=112.7813
+edge/190=19.1875
+]]></output>
+            </test-case>
+            <test-case id="1064" name="MaskAcrossModes" fullname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests.MaskAcrossModes" methodname="MaskAcrossModes" classname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests" runstate="Runnable" seed="220144856" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.054045" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+              </properties>
+              <output><![CDATA[ForwardPlus/differentMaskPixels=0
+Deferred/differentMaskPixels=0
+]]></output>
+            </test-case>
+            <test-suite type="ParameterizedMethod" id="1059" name="OpacityAndMaterials" fullname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests.OpacityAndMaterials" classname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.099656" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+              </properties>
+              <test-case id="1056" name="OpacityAndMaterials(Forward)" fullname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests.OpacityAndMaterials(Forward)" methodname="OpacityAndMaterials" classname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests" runstate="Runnable" seed="1461094932" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.024356" asserts="0">
+                <properties />
+                <output><![CDATA[opacity/0/lumaDrop=0
+opacity/0.5/lumaDrop=9.964285
+opacity/1/lumaDrop=19.21684
+]]></output>
+              </test-case>
+              <test-case id="1057" name="OpacityAndMaterials(ForwardPlus)" fullname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests.OpacityAndMaterials(ForwardPlus)" methodname="OpacityAndMaterials" classname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests" runstate="Runnable" seed="1270609957" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.025406" asserts="0">
+                <properties />
+                <output><![CDATA[opacity/0/lumaDrop=0
+opacity/0.5/lumaDrop=9.964285
+opacity/1/lumaDrop=19.21684
+]]></output>
+              </test-case>
+              <test-case id="1058" name="OpacityAndMaterials(Deferred)" fullname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests.OpacityAndMaterials(Deferred)" methodname="OpacityAndMaterials" classname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests" runstate="Runnable" seed="1293063739" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:00Z" duration="0.048937" asserts="0">
+                <properties />
+                <output><![CDATA[opacity/0/lumaDrop=0
+opacity/0.5/lumaDrop=9.635204
+opacity/1/lumaDrop=19.21684
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-case id="1066" name="SceneViewCamera" fullname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests.SceneViewCamera" methodname="SceneViewCamera" classname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests" runstate="Runnable" seed="2103918015" result="Passed" start-time="2026-11-29 09:16:00Z" end-time="2026-11-29 09:16:01Z" duration="0.823452" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+              </properties>
+              <output><![CDATA[{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Forward/SceneView",
+    "regions": [
+        {
+            "name": "behind",
+            "x": 115,
+            "y": 123,
+            "width": 28,
+            "height": 14,
+            "changedRGBA": 279,
+            "darkened": 279,
+            "brightened": 0,
+            "meanOffLuma": 29.0,
+            "meanOnLuma": 9.783163070678711
+        },
+        {
+            "name": "whole",
+            "x": 0,
+            "y": 0,
+            "width": 256,
+            "height": 192,
+            "changedRGBA": 393,
+            "darkened": 393,
+            "brightened": 0,
+            "meanOffLuma": 29.44500732421875,
+            "meanOnLuma": 29.2291316986084
+        }
+    ]
+}
+]]></output>
+            </test-case>
+            <test-case id="1065" name="SlotIdentityAndOverflow" fullname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests.SlotIdentityAndOverflow" methodname="SlotIdentityAndOverflow" classname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests" runstate="Runnable" seed="1470609097" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.229966" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+              </properties>
+              <output><![CDATA[active/1/slotToFixture=0
+active/4/slotToFixture=0,7,5,3
+active/24/slotToFixture=0,2,8,23,16,1,13,21,12,9,7,5,3,11,14,17,18,10,15,19,22,20,6,4
+active/24/slotToFixture=2,8,23,16,1,13,21,12,9,24,7,5,3,11,14,17,18,10,15,19,22,20,6,4
+active/25/slotToFixture=0,2,8,23,16,1,13,21,12,9,24,7,5,3,11,14,17,18,10,15,19,22,20,6
+overflow/removed=4/10
+receiver24/crowdedChanged=3
+receiver24/x,y/fadeOn,Off=225,158/255,246
+receiver24/x,y/fadeOn,Off=229,159/255,244
+receiver24/x,y/fadeOn,Off=226,160/255,242
+{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "ForwardPlus/one-marker",
+    "regions": [
+        {
+            "name": "local",
+            "x": 135,
+            "y": 66,
+            "width": 18,
+            "height": 14,
+            "changedRGBA": 163,
+            "darkened": 153,
+            "brightened": 0,
+            "meanOffLuma": 88.83333587646485,
+            "meanOnLuma": 69.01190185546875
+        },
+        {
+            "name": "receiver24",
+            "x": 223,
+            "y": 155,
+            "width": 12,
+            "height": 8,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 78.92708587646485,
+            "meanOnLuma": 78.92708587646485
+        }
+    ]
+}
+]]></output>
+            </test-case>
+            <test-case id="1060" name="ThreeViews" fullname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests.ThreeViews" methodname="ThreeViews" classname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests" runstate="Runnable" seed="1640475694" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.023568" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+              </properties>
+              <output><![CDATA[{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Forward/view0",
+    "regions": [
+        {
+            "name": "behind",
+            "x": 123,
+            "y": 126,
+            "width": 16,
+            "height": 8,
+            "changedRGBA": 121,
+            "darkened": 121,
+            "brightened": 0,
+            "meanOffLuma": 29.0,
+            "meanOnLuma": 3.4765625
+        },
+        {
+            "name": "facing",
+            "x": 163,
+            "y": 126,
+            "width": 16,
+            "height": 8,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 29.0,
+            "meanOnLuma": 29.0
+        }
+    ]
+}
+{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Forward/view-12",
+    "regions": [
+        {
+            "name": "behind",
+            "x": 123,
+            "y": 126,
+            "width": 16,
+            "height": 8,
+            "changedRGBA": 123,
+            "darkened": 123,
+            "brightened": 0,
+            "meanOffLuma": 29.0,
+            "meanOnLuma": 3.0546875
+        },
+        {
+            "name": "facing",
+            "x": 164,
+            "y": 127,
+            "width": 16,
+            "height": 8,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 29.0,
+            "meanOnLuma": 29.0
+        }
+    ]
+}
+{
+    "api": "Direct3D11",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "unity": "2022.3.62f1",
+    "comparison": "Forward/view12",
+    "regions": [
+        {
+            "name": "behind",
+            "x": 123,
+            "y": 126,
+            "width": 16,
+            "height": 8,
+            "changedRGBA": 116,
+            "darkened": 116,
+            "brightened": 0,
+            "meanOffLuma": 29.0,
+            "meanOnLuma": 4.53125
+        },
+        {
+            "name": "facing",
+            "x": 160,
+            "y": 125,
+            "width": 16,
+            "height": 8,
+            "changedRGBA": 0,
+            "darkened": 0,
+            "brightened": 0,
+            "meanOffLuma": 29.125,
+            "meanOnLuma": 29.125
+        }
+    ]
+}
+]]></output>
+            </test-case>
+            <test-case id="1063" name="TraceBoundaries" fullname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests.TraceBoundaries" methodname="TraceBoundaries" classname="ContactShadowTests.PlayMode.ContactShadowT8MatrixTests" runstate="Runnable" seed="896518993" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.022684" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+              </properties>
+              <output><![CDATA[samples,thickness,bias/(4.00, 0.15, 0.20)=131
+samples,thickness,bias/(10.00, 0.15, 0.20)=279
+samples,thickness,bias/(64.00, 0.15, 0.20)=318
+samples,thickness,bias/(10.00, 0.02, 0.20)=252
+samples,thickness,bias/(10.00, 1.00, 0.20)=279
+samples,thickness,bias/(10.00, 0.15, 0.00)=303
+samples,thickness,bias/(10.00, 0.15, 1.00)=186
+]]></output>
+            </test-case>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+    <test-suite type="Assembly" id="1104" name="Unity.RenderPipelines.Universal.Runtime.Tests.dll" fullname="E:/GitHub/Glx.CustomURP/URPSample01/Library/ScriptAssemblies/Unity.RenderPipelines.Universal.Runtime.Tests.dll" runstate="Runnable" testcasecount="23" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.098328" total="23" passed="23" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="63532" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestFixture" id="1075" name="RuntimeTests" fullname="RuntimeTests" classname="RuntimeTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.005632" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="1076" name="PipelineHasCorrectColorSpace" fullname="RuntimeTests.PipelineHasCorrectColorSpace" methodname="PipelineHasCorrectColorSpace" classname="RuntimeTests" runstate="Runnable" seed="712408318" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.003418" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+          </properties>
+          <reason>
+            <message><![CDATA[Render Pipeline Asset is Null, test pass by default]]></message>
+          </reason>
+        </test-case>
+        <test-case id="1077" name="PipelineSetsAndRestoreGlobalShaderTagCorrectly" fullname="RuntimeTests.PipelineSetsAndRestoreGlobalShaderTagCorrectly" methodname="PipelineSetsAndRestoreGlobalShaderTagCorrectly" classname="RuntimeTests" runstate="Runnable" seed="1151860104" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.001311" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+          </properties>
+          <reason>
+            <message><![CDATA[Render Pipeline Asset is Null, test pass by default]]></message>
+          </reason>
+        </test-case>
+      </test-suite>
+      <test-suite type="TestSuite" id="1105" name="UnityEngine" fullname="UnityEngine" runstate="Runnable" testcasecount="21" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.092215" total="21" passed="21" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1106" name="Rendering" fullname="UnityEngine.Rendering" runstate="Runnable" testcasecount="21" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.091766" total="21" passed="21" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1107" name="Universal" fullname="UnityEngine.Rendering.Universal" runstate="Runnable" testcasecount="21" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.091372" total="21" passed="21" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1108" name="Tests" fullname="UnityEngine.Rendering.Universal.Tests" runstate="Runnable" testcasecount="21" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.090927" total="21" passed="21" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1078" name="DecalTests" fullname="UnityEngine.Rendering.Universal.Tests.DecalTests" classname="UnityEngine.Rendering.Universal.Tests.DecalTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.026206" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1079" name="DecalDestroyEmptyChunk" fullname="UnityEngine.Rendering.Universal.Tests.DecalTests.DecalDestroyEmptyChunk" methodname="DecalDestroyEmptyChunk" classname="UnityEngine.Rendering.Universal.Tests.DecalTests" runstate="Runnable" seed="884062778" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.025296" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1087" name="LightTests" fullname="UnityEngine.Rendering.Universal.Tests.LightTests" classname="UnityEngine.Rendering.Universal.Tests.LightTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.001828" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1088" name="TestMainLightRenderingLayerMaskSyncWithUniversalLightAndShadowLayers" fullname="UnityEngine.Rendering.Universal.Tests.LightTests.TestMainLightRenderingLayerMaskSyncWithUniversalLightAndShadowLayers" methodname="TestMainLightRenderingLayerMaskSyncWithUniversalLightAndShadowLayers" classname="UnityEngine.Rendering.Universal.Tests.LightTests" runstate="Runnable" seed="1163126845" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.000901" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1080" name="MultipleObjectLight2DTests" fullname="UnityEngine.Rendering.Universal.Tests.MultipleObjectLight2DTests" classname="UnityEngine.Rendering.Universal.Tests.MultipleObjectLight2DTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.056632" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1085" name="CachedMeshDataIsOverriddenByRuntimeChanges" fullname="UnityEngine.Rendering.Universal.Tests.MultipleObjectLight2DTests.CachedMeshDataIsOverriddenByRuntimeChanges" methodname="CachedMeshDataIsOverriddenByRuntimeChanges" classname="UnityEngine.Rendering.Universal.Tests.MultipleObjectLight2DTests" runstate="Runnable" seed="1589576268" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.048281" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1084" name="CachedMeshDataIsUpdatedOnChange" fullname="UnityEngine.Rendering.Universal.Tests.MultipleObjectLight2DTests.CachedMeshDataIsUpdatedOnChange" methodname="CachedMeshDataIsUpdatedOnChange" classname="UnityEngine.Rendering.Universal.Tests.MultipleObjectLight2DTests" runstate="Runnable" seed="1728157548" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.001200" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1086" name="EnsureShapeMeshGenerationDoesNotOverflowAllocation" fullname="UnityEngine.Rendering.Universal.Tests.MultipleObjectLight2DTests.EnsureShapeMeshGenerationDoesNotOverflowAllocation" methodname="EnsureShapeMeshGenerationDoesNotOverflowAllocation" classname="UnityEngine.Rendering.Universal.Tests.MultipleObjectLight2DTests" runstate="Runnable" seed="608261588" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.001527" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1082" name="LightIsInVisibleListIfInCameraView" fullname="UnityEngine.Rendering.Universal.Tests.MultipleObjectLight2DTests.LightIsInVisibleListIfInCameraView" methodname="LightIsInVisibleListIfInCameraView" classname="UnityEngine.Rendering.Universal.Tests.MultipleObjectLight2DTests" runstate="Runnable" seed="508158402" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.003070" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1083" name="LightIsNotInVisibleListIfNotInCameraView" fullname="UnityEngine.Rendering.Universal.Tests.MultipleObjectLight2DTests.LightIsNotInVisibleListIfNotInCameraView" methodname="LightIsNotInVisibleListIfNotInCameraView" classname="UnityEngine.Rendering.Universal.Tests.MultipleObjectLight2DTests" runstate="Runnable" seed="1966100775" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.000549" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1081" name="LightsAreSortedByLightOrder" fullname="UnityEngine.Rendering.Universal.Tests.MultipleObjectLight2DTests.LightsAreSortedByLightOrder" methodname="LightsAreSortedByLightOrder" classname="UnityEngine.Rendering.Universal.Tests.MultipleObjectLight2DTests" runstate="Runnable" seed="793156207" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.000752" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1089" name="PixelPerfectCameraTests" fullname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests" classname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests" runstate="Runnable" testcasecount="13" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.005590" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="ParameterizedMethod" id="1099" name="CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs" fullname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests.CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs" classname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.003119" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1090" name="CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs(UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+PixelPerfectCameraTestComponent,800,500,UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+CalculateCameraPropertiesResult)" fullname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests.CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs(UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+PixelPerfectCameraTestComponent,800,500,UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+CalculateCameraPropertiesResult)" methodname="CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs" classname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests" runstate="Runnable" seed="200475258" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.001362" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1091" name="CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs(UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+PixelPerfectCameraTestComponent,1100,900,UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+CalculateCameraPropertiesResult)" fullname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests.CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs(UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+PixelPerfectCameraTestComponent,1100,900,UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+CalculateCameraPropertiesResult)" methodname="CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs" classname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests" runstate="Runnable" seed="1815059049" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.000111" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1092" name="CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs(UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+PixelPerfectCameraTestComponent,400,250,UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+CalculateCameraPropertiesResult)" fullname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests.CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs(UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+PixelPerfectCameraTestComponent,400,250,UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+CalculateCameraPropertiesResult)" methodname="CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs" classname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests" runstate="Runnable" seed="1964599807" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.000081" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1093" name="CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs(UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+PixelPerfectCameraTestComponent,1600,1200,UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+CalculateCameraPropertiesResult)" fullname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests.CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs(UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+PixelPerfectCameraTestComponent,1600,1200,UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+CalculateCameraPropertiesResult)" methodname="CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs" classname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests" runstate="Runnable" seed="720295030" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.000082" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1094" name="CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs(UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+PixelPerfectCameraTestComponent,1600,1100,UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+CalculateCameraPropertiesResult)" fullname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests.CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs(UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+PixelPerfectCameraTestComponent,1600,1100,UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+CalculateCameraPropertiesResult)" methodname="CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs" classname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests" runstate="Runnable" seed="1305976933" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.000083" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1095" name="CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs(UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+PixelPerfectCameraTestComponent,800,600,UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+CalculateCameraPropertiesResult)" fullname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests.CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs(UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+PixelPerfectCameraTestComponent,800,600,UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+CalculateCameraPropertiesResult)" methodname="CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs" classname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests" runstate="Runnable" seed="880883140" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.000082" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1096" name="CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs(UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+PixelPerfectCameraTestComponent,800,700,UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+CalculateCameraPropertiesResult)" fullname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests.CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs(UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+PixelPerfectCameraTestComponent,800,700,UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+CalculateCameraPropertiesResult)" methodname="CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs" classname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests" runstate="Runnable" seed="1220143730" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.000076" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1097" name="CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs(UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+PixelPerfectCameraTestComponent,900,600,UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+CalculateCameraPropertiesResult)" fullname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests.CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs(UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+PixelPerfectCameraTestComponent,900,600,UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+CalculateCameraPropertiesResult)" methodname="CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs" classname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests" runstate="Runnable" seed="1026777877" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.000078" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1098" name="CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs(UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+PixelPerfectCameraTestComponent,900,600,UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+CalculateCameraPropertiesResult)" fullname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests.CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs(UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+PixelPerfectCameraTestComponent,900,600,UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests+CalculateCameraPropertiesResult)" methodname="CalculateCameraPropertiesProvidesCorrectResultsWithVariousInputs" classname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests" runstate="Runnable" seed="1357296663" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.000062" asserts="0">
+                    <properties>
+                      <property name="childIndex" value="2" />
+                      <property name="childIndex" value="2" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1103" name="CalculateFinalBlitPixelRectCenteredWorksWithoutUpscaleRT" fullname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests.CalculateFinalBlitPixelRectCenteredWorksWithoutUpscaleRT" methodname="CalculateFinalBlitPixelRectCenteredWorksWithoutUpscaleRT" classname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests" runstate="Runnable" seed="1547708178" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.000426" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1102" name="CalculateFinalBlitPixelRectCenteredWorksWithUpscaleRT" fullname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests.CalculateFinalBlitPixelRectCenteredWorksWithUpscaleRT" methodname="CalculateFinalBlitPixelRectCenteredWorksWithUpscaleRT" classname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests" runstate="Runnable" seed="80906057" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.000216" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1100" name="CalculateFinalBlitPixelRectStretchToFitHeightWorks" fullname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests.CalculateFinalBlitPixelRectStretchToFitHeightWorks" methodname="CalculateFinalBlitPixelRectStretchToFitHeightWorks" classname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests" runstate="Runnable" seed="129804886" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.000201" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1101" name="CalculateFinalBlitPixelRectStretchToFitWidthWorks" fullname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests.CalculateFinalBlitPixelRectStretchToFitWidthWorks" methodname="CalculateFinalBlitPixelRectStretchToFitWidthWorks" classname="UnityEngine.Rendering.Universal.Tests.PixelPerfectCameraTests" runstate="Runnable" seed="1936995298" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.000186" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+    <test-suite type="Assembly" id="1118" name="Unity.ScreenSpaceLighting.Tests.PlayMode.dll" fullname="E:/GitHub/Glx.CustomURP/URPSample01/Library/ScriptAssemblies/Unity.ScreenSpaceLighting.Tests.PlayMode.dll" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:02Z" duration="1.106475" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="63532" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1119" name="Unity" fullname="Unity" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:02Z" duration="1.106001" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1120" name="ScreenSpaceLighting" fullname="Unity.ScreenSpaceLighting" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:02Z" duration="1.105606" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1121" name="Tests" fullname="Unity.ScreenSpaceLighting.Tests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:02Z" duration="1.105216" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1122" name="PlayMode" fullname="Unity.ScreenSpaceLighting.Tests.PlayMode" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:02Z" duration="1.104807" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1109" name="ScreenSpaceLightingPlayModeTests" fullname="Unity.ScreenSpaceLighting.Tests.PlayMode.ScreenSpaceLightingPlayModeTests" classname="Unity.ScreenSpaceLighting.Tests.PlayMode.ScreenSpaceLightingPlayModeTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:02Z" duration="1.104369" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-suite type="ParameterizedMethod" id="1113" name="AllEffectsDispatchAndRestoreReference" fullname="Unity.ScreenSpaceLighting.Tests.PlayMode.ScreenSpaceLightingPlayModeTests.AllEffectsDispatchAndRestoreReference" classname="Unity.ScreenSpaceLighting.Tests.PlayMode.ScreenSpaceLightingPlayModeTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:02Z" duration="0.549585" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <test-case id="1110" name="AllEffectsDispatchAndRestoreReference(&quot;Forward&quot;)" fullname="Unity.ScreenSpaceLighting.Tests.PlayMode.ScreenSpaceLightingPlayModeTests.AllEffectsDispatchAndRestoreReference(&quot;Forward&quot;)" methodname="AllEffectsDispatchAndRestoreReference" classname="Unity.ScreenSpaceLighting.Tests.PlayMode.ScreenSpaceLightingPlayModeTests" runstate="Runnable" seed="1468548669" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:01Z" duration="0.251989" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1111" name="AllEffectsDispatchAndRestoreReference(&quot;ForwardPlus&quot;)" fullname="Unity.ScreenSpaceLighting.Tests.PlayMode.ScreenSpaceLightingPlayModeTests.AllEffectsDispatchAndRestoreReference(&quot;ForwardPlus&quot;)" methodname="AllEffectsDispatchAndRestoreReference" classname="Unity.ScreenSpaceLighting.Tests.PlayMode.ScreenSpaceLightingPlayModeTests" runstate="Runnable" seed="1446847497" result="Passed" start-time="2026-11-29 09:16:01Z" end-time="2026-11-29 09:16:02Z" duration="0.149837" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1112" name="AllEffectsDispatchAndRestoreReference(&quot;Deferred&quot;)" fullname="Unity.ScreenSpaceLighting.Tests.PlayMode.ScreenSpaceLightingPlayModeTests.AllEffectsDispatchAndRestoreReference(&quot;Deferred&quot;)" methodname="AllEffectsDispatchAndRestoreReference" classname="Unity.ScreenSpaceLighting.Tests.PlayMode.ScreenSpaceLightingPlayModeTests" runstate="Runnable" seed="2022566702" result="Passed" start-time="2026-11-29 09:16:02Z" end-time="2026-11-29 09:16:02Z" duration="0.146827" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+                <test-suite type="ParameterizedMethod" id="1117" name="RuntimeControlsAndCameraLifetime" fullname="Unity.ScreenSpaceLighting.Tests.PlayMode.ScreenSpaceLightingPlayModeTests.RuntimeControlsAndCameraLifetime" classname="Unity.ScreenSpaceLighting.Tests.PlayMode.ScreenSpaceLightingPlayModeTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-11-29 09:16:02Z" end-time="2026-11-29 09:16:02Z" duration="0.553964" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties>
+                    <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  </properties>
+                  <test-case id="1114" name="RuntimeControlsAndCameraLifetime(&quot;Forward&quot;)" fullname="Unity.ScreenSpaceLighting.Tests.PlayMode.ScreenSpaceLightingPlayModeTests.RuntimeControlsAndCameraLifetime(&quot;Forward&quot;)" methodname="RuntimeControlsAndCameraLifetime" classname="Unity.ScreenSpaceLighting.Tests.PlayMode.ScreenSpaceLightingPlayModeTests" runstate="Runnable" seed="1593206022" result="Passed" start-time="2026-11-29 09:16:02Z" end-time="2026-11-29 09:16:02Z" duration="0.181217" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1115" name="RuntimeControlsAndCameraLifetime(&quot;ForwardPlus&quot;)" fullname="Unity.ScreenSpaceLighting.Tests.PlayMode.ScreenSpaceLightingPlayModeTests.RuntimeControlsAndCameraLifetime(&quot;ForwardPlus&quot;)" methodname="RuntimeControlsAndCameraLifetime" classname="Unity.ScreenSpaceLighting.Tests.PlayMode.ScreenSpaceLightingPlayModeTests" runstate="Runnable" seed="169843658" result="Passed" start-time="2026-11-29 09:16:02Z" end-time="2026-11-29 09:16:02Z" duration="0.180889" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="1116" name="RuntimeControlsAndCameraLifetime(&quot;Deferred&quot;)" fullname="Unity.ScreenSpaceLighting.Tests.PlayMode.ScreenSpaceLightingPlayModeTests.RuntimeControlsAndCameraLifetime(&quot;Deferred&quot;)" methodname="RuntimeControlsAndCameraLifetime" classname="Unity.ScreenSpaceLighting.Tests.PlayMode.ScreenSpaceLightingPlayModeTests" runstate="Runnable" seed="474336110" result="Passed" start-time="2026-11-29 09:16:02Z" end-time="2026-11-29 09:16:02Z" duration="0.189387" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

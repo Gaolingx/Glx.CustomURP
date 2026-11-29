@@ -1,6 +1,6 @@
 # 26-PP-Improve（修订）：把 HDRP 效果迁移进 URP 后处理，不引入 HDRP 兼容层
 
-**状态：** P0b、P1、P3（DoF）、P3b（2-mip 颜色金字塔）与 P4（默认开启 + 平台门禁 + G1 帧时间）已实现并完成 D3D11 编辑器/Player 验证（2026-11-29）；P2（TAA）暂缓；Android/GLES3 真机、XR、HDR 显示端、观感签收与 GPU pass 计数器未取。本文不是签收。
+**状态：** P0b、P1、P3（DoF）、P3b（2-mip 颜色金字塔）、P4（默认开启 + 平台门禁 + G1 帧时间）与 P5（删除旧 URP Bloom/Bokeh/Uber 与开关）已实现并完成 D3D11 编辑器/Player 验证（2026-11-29）；P2（TAA）暂缓；Android/GLES3 真机、XR、HDR 显示端、观感签收、父版像素对比与 GPU pass 计数器未取。本文不是签收。
 **基线：** `cba2517`（P0a 着色器切片）；计划/基线提交 `47f7c82`、`448a7f3`、`9e81686`。
 **范围变更：** 放弃“整套替换 HDRP PostProcessing 栈 + HDRP 兼容层”的方案。**不移植** HDRP Exposure、HDRP Volume 组件、`HDCamera`/`FrameSettings`/`HDShaderIDs`/`HDUtils`、RenderGraph shim、3D LUT、TAAU 以及依赖 HDRP 相机/质量参数的选项。**主要迁移** Bloom、UberPost、DoF、TAA 等效果算法，宿主仍是 URP 的 `PostProcessPass`，曝光/颜色分级/Final/UI/HDR 输出继续使用 URP 语义。
 
@@ -210,6 +210,15 @@ Assets/Tests/PostProcessing/  // 独立夹具/Profile/Renderer/PlayMode
 
 完成判据：
 - 删除后重新编译、EditMode/PlayMode/T12 全绿；无 Missing Script/Shader；GLES3 无后处理 smoke 通过；最终 A/B 与验收报告一致。
+
+**实施记录（2026-11-29）：**
+- 删除 `Bloom.shader`（URP gaussian 金字塔、`SetupURPBloom`、bloom 材质、`_USE_RGBM`/`_Bloom_RGBM`/`_SourceTexLowMip`）与 `BokehDepthOfField.shader`（kernel、常量、材质、回退分支；Gaussian 保留）。`PostProcessData` 字段/资产、stripper 与包测试同步删除。
+- UberPost 只保留 HDRP 数学：spectral CA、HDRP bloom 合成、HDRP vignette 成为唯一路径（XR vignette 仍走 URP）；3 样本 CA、RGBM bloom、加法 bloom 分支和 `_Bloom_HDRP`/`_Chroma_HDRP`/`_Chroma_Params` 删除。
+- 删除 `useHDRPEffects`（RendererData 字段/属性、Renderer 构造与参数、`PostProcessParams`、Inspector、包测试）与 harness 的 URP A/B、rollback、FrameTiming 模式；GL/无 compute 的“整段后处理关闭 + 一次 warning”保留，改名 `PostProcessingUnsupported`。
+- Owner 决定：MSAA/正交的 Bokeh 不再回退 URP，直接跳过 DoF（一次 blit-through）；gamma/RGBM 下 HDRP Bloom 跳过并警告、DoF blit-through。
+- 门禁：删除前 EditMode 615/615、PlayMode 78/1、T12 34/34/35、三 API 导入 0 shader error；删除后 EditMode 602/602（移除 13 个相关用例）、PlayMode 78/1、T12 34/34/35 且 85/85 图像像素一致、三 API 导入 0 shader error、dotnet 四程序集 0 error。
+- 最终 D3D11 Player：`Report.json` passed，RT 32→32，`graphicsDriverBytes=88,707,575`；Default/Stack/UI 与 P4 逐字节一致，MSAA/Ortho 仅因删除 Bokeh 回退而按预期变化（mean 1.99/4.60，max 52/87）。RenderDoc：Default Bloom 12 dispatch + DoF 6 dispatch + blit；MSAA Bloom 12 dispatch + DoF 0 dispatch + blit。
+- 证据：`validation/p5/`。未取：Android/GLES3、XR、HDR 显示端、观感签收、父版 1e-6/T0/V1、GPU 硬件计数器与 G2 父版显存对比（标 PENDING）。
 
 ## 4. 门禁矩阵
 

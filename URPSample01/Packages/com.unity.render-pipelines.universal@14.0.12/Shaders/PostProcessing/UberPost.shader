@@ -55,11 +55,8 @@ Shader "Hidden/Universal Render Pipeline/UberPost"
         float4 _Lut_Params;
         float4 _UserLut_Params;
         float4 _Bloom_Params;
-        float _Bloom_RGBM;
-        float _Bloom_HDRP;
         float4 _BloomThreshold;
         float4 _ChromaHDRP_Params;
-        float _Chroma_HDRP;
         float _Vignette_HDRP;
         float4 _VignetteHDRP_Params1;
         float4 _VignetteHDRP_Params2;
@@ -68,7 +65,6 @@ Shader "Hidden/Universal Render Pipeline/UberPost"
         float _LensDirt_Intensity;
         float4 _Distortion_Params1;
         float4 _Distortion_Params2;
-        float _Chroma_Params;
         half4 _Vignette_Params1;
         float4 _Vignette_Params2;
     #ifdef USING_STEREO_MATRICES
@@ -87,11 +83,8 @@ Shader "Hidden/Universal Render Pipeline/UberPost"
         #define DistScale               _Distortion_Params2.z
         #define DistIntensity           _Distortion_Params2.w
 
-        #define ChromaAmount            _Chroma_Params.x
-
         #define BloomIntensity          _Bloom_Params.x
         #define BloomTint               _Bloom_Params.yzw
-        #define BloomRGBM               _Bloom_RGBM.x
         #define LensDirtScale           _LensDirt_Params.xy
         #define LensDirtOffset          _LensDirt_Params.zw
         #define LensDirtIntensity       _LensDirt_Intensity.x
@@ -163,47 +156,29 @@ Shader "Hidden/Universal Render Pipeline/UberPost"
 
             #if _CHROMATIC_ABERRATION
             {
-                UNITY_BRANCH
-                if (_Chroma_HDRP > 0.0)
+                // HDRP spectral chromatic aberration: integrate the spectrum with as many
+                // taps as the screen-space displacement needs, capped by maxSamples.
+                float2 coords = 2.0 * uv - 1.0;
+                float2 end = uv - coords * dot(coords, coords) * _ChromaHDRP_Params.x;
+                float2 diff = end - uv;
+                int samples = clamp(int(length(_ScreenParams.xy * diff / 2.0)), 3, int(_ChromaHDRP_Params.y));
+                float2 delta = diff / samples;
+                float2 pos = uv;
+                float3 sum = 0.0;
+                float3 filterSum = 0.0;
+
+                for (int i = 0; i < samples; i++)
                 {
-                    // HDRP spectral chromatic aberration: integrate the spectrum with as many
-                    // taps as the screen-space displacement needs, capped by maxSamples.
-                    float2 coords = 2.0 * uv - 1.0;
-                    float2 end = uv - coords * dot(coords, coords) * _ChromaHDRP_Params.x;
-                    float2 diff = end - uv;
-                    int samples = clamp(int(length(_ScreenParams.xy * diff / 2.0)), 3, int(_ChromaHDRP_Params.y));
-                    float2 delta = diff / samples;
-                    float2 pos = uv;
-                    float3 sum = 0.0;
-                    float3 filterSum = 0.0;
-
-                    for (int i = 0; i < samples; i++)
-                    {
-                        float t = (i + 0.5) / samples;
-                        float3 s = SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_LinearClamp,
-                            SCREEN_COORD_REMOVE_SCALEBIAS(DistortUV(pos)), 0.0).xyz;
-                        float3 filter = SAMPLE_TEXTURE2D_LOD(_ChromaSpectralLut, sampler_LinearClamp, float2(t, 0.0), 0.0).xyz;
-                        sum += s * filter;
-                        filterSum += filter;
-                        pos += delta;
-                    }
-
-                    color = sum / filterSum;
+                    float t = (i + 0.5) / samples;
+                    float3 s = SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_LinearClamp,
+                        SCREEN_COORD_REMOVE_SCALEBIAS(DistortUV(pos)), 0.0).xyz;
+                    float3 filter = SAMPLE_TEXTURE2D_LOD(_ChromaSpectralLut, sampler_LinearClamp, float2(t, 0.0), 0.0).xyz;
+                    sum += s * filter;
+                    filterSum += filter;
+                    pos += delta;
                 }
-                else
-                {
-                    // Very fast version of chromatic aberration from HDRP using 3 samples and hardcoded
-                    // spectral lut. Performs significantly better on lower end GPUs.
-                    float2 coords = 2.0 * uv - 1.0;
-                    float2 end = uv - coords * dot(coords, coords) * ChromaAmount;
-                    float2 delta = (end - uv) / 3.0;
 
-                    half r = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, SCREEN_COORD_REMOVE_SCALEBIAS(uvDistorted)                ).x;
-                    half g = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, SCREEN_COORD_REMOVE_SCALEBIAS(DistortUV(delta + uv)      )).y;
-                    half b = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, SCREEN_COORD_REMOVE_SCALEBIAS(DistortUV(delta * 2.0 + uv))).z;
-
-                    color = half3(r, g, b);
-                }
+                color = sum / filterSum;
             }
             #else
             {
@@ -238,32 +213,17 @@ Shader "Hidden/Universal Render Pipeline/UberPost"
                 bloom.xyz *= bloom.xyz; // γ to linear
                 #endif
 
-                UNITY_BRANCH
-                if (BloomRGBM > 0)
-                {
-                    bloom.xyz = DecodeRGBM(bloom);
-                }
-
-                UNITY_BRANCH
-                if (_Bloom_HDRP > 0.0)
-                {
-                    // HDRP energy-conserving composite: keep the above-threshold core sharp and
-                    // add the bloom pyramid, instead of adding the whole bloom texture on top.
-                    // HDRP clamps intensity to [0, 1]; URP allows values above 1, so the core
-                    // swap is saturated and the excess is added on top. Extrapolating the
-                    // subtraction instead drives isolated highlights (where the blurred bloom
-                    // is far below the sharp core) below zero -> black dots.
-                    float3 sceneColor = color;
-                    float3 thresholdedColor = QuadraticThreshold(sceneColor, _BloomThreshold.x, _BloomThreshold.yzw);
-                    float blend = saturate(BloomIntensity);
-                    float3 bloomed = (sceneColor - thresholdedColor) + (bloom.xyz * BloomTint);
-                    color = lerp(sceneColor, bloomed, blend) + bloom.xyz * BloomTint * (BloomIntensity - blend);
-                }
-                else
-                {
-                    bloom.xyz *= BloomIntensity;
-                    color += bloom.xyz * BloomTint;
-                }
+                // HDRP energy-conserving composite: keep the above-threshold core sharp and
+                // add the bloom pyramid, instead of adding the whole bloom texture on top.
+                // HDRP clamps intensity to [0, 1]; URP allows values above 1, so the core
+                // swap is saturated and the excess is added on top. Extrapolating the
+                // subtraction instead drives isolated highlights (where the blurred bloom
+                // is far below the sharp core) below zero -> black dots.
+                float3 sceneColor = color;
+                float3 thresholdedColor = QuadraticThreshold(sceneColor, _BloomThreshold.x, _BloomThreshold.yzw);
+                float blend = saturate(BloomIntensity);
+                float3 bloomed = (sceneColor - thresholdedColor) + (bloom.xyz * BloomTint);
+                color = lerp(sceneColor, bloomed, blend) + bloom.xyz * BloomTint * (BloomIntensity - blend);
 
                 #if defined(BLOOM_DIRT)
                 {

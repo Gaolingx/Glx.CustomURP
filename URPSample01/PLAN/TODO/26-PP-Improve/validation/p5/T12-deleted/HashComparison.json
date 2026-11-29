@@ -1,0 +1,604 @@
+{
+ "note": "T12 image matrix before vs after deleting the URP Bloom/Bokeh implementations and the useHDRPEffects switch. PNG files are local-only. The T12 report sha256 is taken from the raw capture and is not stable across runs (it differs in almost every case even when the 8-bit image metrics are identical). Before pruning the PNGs, a Pillow RGBA pixel diff compared every post-deletion image against the pre-deletion image: 85/85 had zero changed pixels. The md5 list below is informational; 83/85 PNG byte streams were also identical and the other two are encoder byte differences with identical pixels.",
+ "identical": 83,
+ "total": 85,
+ "files": [
+  {
+   "file": "T12_Deferred_AlgorithmSwitch.png",
+   "md5_pre": "9e4d5c20df0a7d0213b40f367bacb01f",
+   "md5_post": "9e4d5c20df0a7d0213b40f367bacb01f",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_AllOffAgain.png",
+   "md5_pre": "dc071ce261990d86d52b2dc16f10d7c2",
+   "md5_post": "dc071ce261990d86d52b2dc16f10d7c2",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_AllOn.png",
+   "md5_pre": "64f80235334479c02a6199c48209e8a7",
+   "md5_post": "64f80235334479c02a6199c48209e8a7",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_CameraCut.png",
+   "md5_pre": "ac95ba77b68cdabdae301b38854b3217",
+   "md5_post": "a0a0994d28173aad8a87e23bab5108a1",
+   "identical": false,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_CameraVolumeMask.png",
+   "md5_pre": "dc071ce261990d86d52b2dc16f10d7c2",
+   "md5_post": "dc071ce261990d86d52b2dc16f10d7c2",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_DecalDBuffer.png",
+   "md5_pre": "f0cf479a5e625976591d073ca932c3a8",
+   "md5_post": "f0cf479a5e625976591d073ca932c3a8",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_DecalScreenSpace.png",
+   "md5_pre": "2de1b2c403a6ad75cc053eac35dfa2c2",
+   "md5_post": "2de1b2c403a6ad75cc053eac35dfa2c2",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_DeferredFallbackForward.png",
+   "md5_pre": "a386bbcc3d9ffd01252b06c15a9cc2e0",
+   "md5_post": "a386bbcc3d9ffd01252b06c15a9cc2e0",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_DepthPrimingForced.png",
+   "md5_pre": "64f80235334479c02a6199c48209e8a7",
+   "md5_post": "64f80235334479c02a6199c48209e8a7",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_GtaoAndSsl.png",
+   "md5_pre": "9f27d5f99ab96ba757a1a59c5a51fa90",
+   "md5_post": "9f27d5f99ab96ba757a1a59c5a51fa90",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_GtaoFirst.png",
+   "md5_pre": "64f80235334479c02a6199c48209e8a7",
+   "md5_post": "64f80235334479c02a6199c48209e8a7",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_GtaoOnly.png",
+   "md5_pre": "57bfd174e8c5a8a15a87e0fe3b8ae373",
+   "md5_post": "57bfd174e8c5a8a15a87e0fe3b8ae373",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_MSAA4x.png",
+   "md5_pre": "64f80235334479c02a6199c48209e8a7",
+   "md5_post": "64f80235334479c02a6199c48209e8a7",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_MotionBlur.png",
+   "md5_pre": "d2128c9012e3881e53f802d12f2d08f4",
+   "md5_post": "d2128c9012e3881e53f802d12f2d08f4",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_NoVolumeComponents.png",
+   "md5_pre": "dc071ce261990d86d52b2dc16f10d7c2",
+   "md5_post": "dc071ce261990d86d52b2dc16f10d7c2",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_OpaqueTexture.png",
+   "md5_pre": "dc071ce261990d86d52b2dc16f10d7c2",
+   "md5_post": "dc071ce261990d86d52b2dc16f10d7c2",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_OverrideStateOff.png",
+   "md5_pre": "dc071ce261990d86d52b2dc16f10d7c2",
+   "md5_post": "dc071ce261990d86d52b2dc16f10d7c2",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_PostProcessingOn.png",
+   "md5_pre": "7366f90dc27da2e3ec0c187c9740a168",
+   "md5_post": "7366f90dc27da2e3ec0c187c9740a168",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_Reference.png",
+   "md5_pre": "dc071ce261990d86d52b2dc16f10d7c2",
+   "md5_post": "dc071ce261990d86d52b2dc16f10d7c2",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_RefractionOnly.png",
+   "md5_pre": "1d360e860876a61357055ec065c45f6f",
+   "md5_post": "1d360e860876a61357055ec065c45f6f",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_RenderScale75.png",
+   "md5_pre": "afb3c534643362bb58a0f7d738c10efc",
+   "md5_post": "afb3c534643362bb58a0f7d738c10efc",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_RuntimeToggleOff.png",
+   "md5_pre": "dc071ce261990d86d52b2dc16f10d7c2",
+   "md5_post": "dc071ce261990d86d52b2dc16f10d7c2",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_SameFrameDoubleRender.png",
+   "md5_pre": "a6ef23f50bed4b3ce2d8776da7745820",
+   "md5_post": "a6ef23f50bed4b3ce2d8776da7745820",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_SsgiOnly.png",
+   "md5_pre": "2670e1eda43b5b1fc4b0d8b5979f9ccb",
+   "md5_post": "2670e1eda43b5b1fc4b0d8b5979f9ccb",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_SsgiSsr.png",
+   "md5_pre": "11d7f38562f205e552faf6edcb8192cd",
+   "md5_post": "11d7f38562f205e552faf6edcb8192cd",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_SsrOnly.png",
+   "md5_pre": "01f3888e4a2560aa5229615fd177b68b",
+   "md5_post": "01f3888e4a2560aa5229615fd177b68b",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_TargetResize.png",
+   "md5_pre": "a8e413463ee92ecd7fd60f6e2fdbbb2c",
+   "md5_post": "a8e413463ee92ecd7fd60f6e2fdbbb2c",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_TemporalAA.png",
+   "md5_pre": "c770de1d70e6d864c7b5a46cccb71acc",
+   "md5_post": "c770de1d70e6d864c7b5a46cccb71acc",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Deferred_TwoVolumes.png",
+   "md5_pre": "6671839f33187e52b3e36b90f85b006e",
+   "md5_post": "6671839f33187e52b3e36b90f85b006e",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_AlgorithmSwitch.png",
+   "md5_pre": "af35b302b110dfc8838b80154c47a5b3",
+   "md5_post": "af35b302b110dfc8838b80154c47a5b3",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_AllOffAgain.png",
+   "md5_pre": "0b78fb1724b7f544b48b31b7645f9117",
+   "md5_post": "0b78fb1724b7f544b48b31b7645f9117",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_AllOn.png",
+   "md5_pre": "1a6fa85666f3381a1c3a0c8d41b3e4b4",
+   "md5_post": "1a6fa85666f3381a1c3a0c8d41b3e4b4",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_CameraCut.png",
+   "md5_pre": "a1c5601d514a26c16bbe2ded1cf054e9",
+   "md5_post": "a1c5601d514a26c16bbe2ded1cf054e9",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_CameraVolumeMask.png",
+   "md5_pre": "0b78fb1724b7f544b48b31b7645f9117",
+   "md5_post": "0b78fb1724b7f544b48b31b7645f9117",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_DecalDBuffer.png",
+   "md5_pre": "c89f623b023ab9d72d9a05624bd6e905",
+   "md5_post": "c89f623b023ab9d72d9a05624bd6e905",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_DecalScreenSpace.png",
+   "md5_pre": "eb589e0e40a267612061b08f4a986964",
+   "md5_post": "eb589e0e40a267612061b08f4a986964",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_DepthPrimingForced.png",
+   "md5_pre": "1a6fa85666f3381a1c3a0c8d41b3e4b4",
+   "md5_post": "1a6fa85666f3381a1c3a0c8d41b3e4b4",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_GtaoAndSsl.png",
+   "md5_pre": "295ca143bf005983875449c1caf0a4e4",
+   "md5_post": "295ca143bf005983875449c1caf0a4e4",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_GtaoFirst.png",
+   "md5_pre": "1a6fa85666f3381a1c3a0c8d41b3e4b4",
+   "md5_post": "1a6fa85666f3381a1c3a0c8d41b3e4b4",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_GtaoOnly.png",
+   "md5_pre": "8e5380f8ce85f605fc5f85be5bc340cd",
+   "md5_post": "8e5380f8ce85f605fc5f85be5bc340cd",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_MSAA4x.png",
+   "md5_pre": "02cb0ccb0ba7ac0b1329159b8a53e853",
+   "md5_post": "02cb0ccb0ba7ac0b1329159b8a53e853",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_MotionBlur.png",
+   "md5_pre": "4b4afbc63a4dc8567acdf25f09c9432d",
+   "md5_post": "4b4afbc63a4dc8567acdf25f09c9432d",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_NoVolumeComponents.png",
+   "md5_pre": "0b78fb1724b7f544b48b31b7645f9117",
+   "md5_post": "0b78fb1724b7f544b48b31b7645f9117",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_OpaqueTexture.png",
+   "md5_pre": "0b78fb1724b7f544b48b31b7645f9117",
+   "md5_post": "0b78fb1724b7f544b48b31b7645f9117",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_OverrideStateOff.png",
+   "md5_pre": "0b78fb1724b7f544b48b31b7645f9117",
+   "md5_post": "0b78fb1724b7f544b48b31b7645f9117",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_PostProcessingOn.png",
+   "md5_pre": "4aee3952a49c531e77d0cd43d4a4cc03",
+   "md5_post": "4aee3952a49c531e77d0cd43d4a4cc03",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_Reference.png",
+   "md5_pre": "0b78fb1724b7f544b48b31b7645f9117",
+   "md5_post": "0b78fb1724b7f544b48b31b7645f9117",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_RefractionOnly.png",
+   "md5_pre": "ed1306451db63b41bb520368a74cf3fa",
+   "md5_post": "ed1306451db63b41bb520368a74cf3fa",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_RenderScale75.png",
+   "md5_pre": "465ff4494091cfe82fa681da5ce2d73e",
+   "md5_post": "927b5059cb32cd3753615013c27afb4c",
+   "identical": false,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_RuntimeToggleOff.png",
+   "md5_pre": "0b78fb1724b7f544b48b31b7645f9117",
+   "md5_post": "0b78fb1724b7f544b48b31b7645f9117",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_SameFrameDoubleRender.png",
+   "md5_pre": "d60499cfbb0c46379e277cc913ddab66",
+   "md5_post": "d60499cfbb0c46379e277cc913ddab66",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_SsgiOnly.png",
+   "md5_pre": "64d2c65b0eded6d0a1dbdaaa1965cc2f",
+   "md5_post": "64d2c65b0eded6d0a1dbdaaa1965cc2f",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_SsgiSsr.png",
+   "md5_pre": "0fe992824d6f5199b42dc93723f9a780",
+   "md5_post": "0fe992824d6f5199b42dc93723f9a780",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_SsrOnly.png",
+   "md5_pre": "a8f86f6072a04f894a6f293fc5fbf4c0",
+   "md5_post": "a8f86f6072a04f894a6f293fc5fbf4c0",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_TargetResize.png",
+   "md5_pre": "a73f68e44044b65a9739dc138c70f58b",
+   "md5_post": "a73f68e44044b65a9739dc138c70f58b",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_TemporalAA.png",
+   "md5_pre": "0e782e3a2cea274716d4f1299b1f96b1",
+   "md5_post": "0e782e3a2cea274716d4f1299b1f96b1",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_ForwardPlus_TwoVolumes.png",
+   "md5_pre": "879186379e18ac576123161bba8366bd",
+   "md5_post": "879186379e18ac576123161bba8366bd",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_AlgorithmSwitch.png",
+   "md5_pre": "af35b302b110dfc8838b80154c47a5b3",
+   "md5_post": "af35b302b110dfc8838b80154c47a5b3",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_AllOffAgain.png",
+   "md5_pre": "0b78fb1724b7f544b48b31b7645f9117",
+   "md5_post": "0b78fb1724b7f544b48b31b7645f9117",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_AllOn.png",
+   "md5_pre": "2cb604e5f691bc2cddfd1214df41e515",
+   "md5_post": "2cb604e5f691bc2cddfd1214df41e515",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_CameraCut.png",
+   "md5_pre": "a1c5601d514a26c16bbe2ded1cf054e9",
+   "md5_post": "a1c5601d514a26c16bbe2ded1cf054e9",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_CameraVolumeMask.png",
+   "md5_pre": "0b78fb1724b7f544b48b31b7645f9117",
+   "md5_post": "0b78fb1724b7f544b48b31b7645f9117",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_DecalDBuffer.png",
+   "md5_pre": "9b99de4dd9b00d7be282c1fde330dddd",
+   "md5_post": "9b99de4dd9b00d7be282c1fde330dddd",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_DecalScreenSpace.png",
+   "md5_pre": "737b5746daba5fc0d2568de1ccab2e9a",
+   "md5_post": "737b5746daba5fc0d2568de1ccab2e9a",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_DepthPrimingForced.png",
+   "md5_pre": "2cb604e5f691bc2cddfd1214df41e515",
+   "md5_post": "2cb604e5f691bc2cddfd1214df41e515",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_GtaoAndSsl.png",
+   "md5_pre": "ee4f6b2ae5b0fa1b58febeb924793215",
+   "md5_post": "ee4f6b2ae5b0fa1b58febeb924793215",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_GtaoFirst.png",
+   "md5_pre": "2cb604e5f691bc2cddfd1214df41e515",
+   "md5_post": "2cb604e5f691bc2cddfd1214df41e515",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_GtaoOnly.png",
+   "md5_pre": "8e5380f8ce85f605fc5f85be5bc340cd",
+   "md5_post": "8e5380f8ce85f605fc5f85be5bc340cd",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_MSAA4x.png",
+   "md5_pre": "575f6c67aa2ff80bc68771b06426407b",
+   "md5_post": "575f6c67aa2ff80bc68771b06426407b",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_MotionBlur.png",
+   "md5_pre": "a46d9a1130c8503107b2eabda2ae53c9",
+   "md5_post": "a46d9a1130c8503107b2eabda2ae53c9",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_NoVolumeComponents.png",
+   "md5_pre": "0b78fb1724b7f544b48b31b7645f9117",
+   "md5_post": "0b78fb1724b7f544b48b31b7645f9117",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_OpaqueTexture.png",
+   "md5_pre": "0b78fb1724b7f544b48b31b7645f9117",
+   "md5_post": "0b78fb1724b7f544b48b31b7645f9117",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_OverrideStateOff.png",
+   "md5_pre": "0b78fb1724b7f544b48b31b7645f9117",
+   "md5_post": "0b78fb1724b7f544b48b31b7645f9117",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_PostProcessingOn.png",
+   "md5_pre": "0e5fc4ebacde05620756a11e32dbfb8a",
+   "md5_post": "0e5fc4ebacde05620756a11e32dbfb8a",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_Reference.png",
+   "md5_pre": "0b78fb1724b7f544b48b31b7645f9117",
+   "md5_post": "0b78fb1724b7f544b48b31b7645f9117",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_RefractionOnly.png",
+   "md5_pre": "ed1306451db63b41bb520368a74cf3fa",
+   "md5_post": "ed1306451db63b41bb520368a74cf3fa",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_RenderScale75.png",
+   "md5_pre": "7272f9c0a6feef764c820ba1d08e1de1",
+   "md5_post": "7272f9c0a6feef764c820ba1d08e1de1",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_RuntimeToggleOff.png",
+   "md5_pre": "0b78fb1724b7f544b48b31b7645f9117",
+   "md5_post": "0b78fb1724b7f544b48b31b7645f9117",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_SameFrameDoubleRender.png",
+   "md5_pre": "b68465ac7a297895e5d2d495c9a6e0c6",
+   "md5_post": "b68465ac7a297895e5d2d495c9a6e0c6",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_SsgiOnly.png",
+   "md5_pre": "79b3fa0d4d70ef9a80222c4636205058",
+   "md5_post": "79b3fa0d4d70ef9a80222c4636205058",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_SsgiSsr.png",
+   "md5_pre": "dea2241d5b574a23271d374e33a4df67",
+   "md5_post": "dea2241d5b574a23271d374e33a4df67",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_SsrOnly.png",
+   "md5_pre": "a8f86f6072a04f894a6f293fc5fbf4c0",
+   "md5_post": "a8f86f6072a04f894a6f293fc5fbf4c0",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_TargetResize.png",
+   "md5_pre": "51949b538cab7f74c987d44be42225d6",
+   "md5_post": "51949b538cab7f74c987d44be42225d6",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_TemporalAA.png",
+   "md5_pre": "49628275566d4404742e1aa3766ab507",
+   "md5_post": "49628275566d4404742e1aa3766ab507",
+   "identical": true,
+   "pixelIdentical": true
+  },
+  {
+   "file": "T12_Forward_TwoVolumes.png",
+   "md5_pre": "879186379e18ac576123161bba8366bd",
+   "md5_post": "879186379e18ac576123161bba8366bd",
+   "identical": true,
+   "pixelIdentical": true
+  }
+ ],
+ "pixelIdentical": 85,
+ "byteIdentical": 83
+}

@@ -677,3 +677,11 @@ Windows（Win64 D3D12 + D3D11）按 B0 逐里程碑交付：B0/T1–T4、G1/G2/G
 P0 契约冻结、P1 虚拟命中表面与命中核、P2 未启动；P3（SSR 221 / 绑定 222 / 合成 225 / 230、原因位 6 硬件补集、A1/A2/A3 环境源）在 B7/B8 之后重测：24 组抓帧（双 API × 6 用例 × 两进程）确定性 12/12；`thick(0.05)`/`k-low(8192)` 对 ROI 影响 ≤4.8e-5（剩余缝不由厚度/预算主导），`nodenoise` 5.3e-4。`ssrAfterGbuffer` 已暴露到 feature Inspector（`91f5fb1`）但默认关闭；owner 目视签收“显著改善，仅余一条缝”，`3f4bcb5` 把剪影置信度移入 R1 并把退化份额转为 reason 6 的硬件请求，闭合了 `SsrRaw` 的丝状缺口。
 
 **未决（不阻塞归档）**：门禁 1 的 reason-2 mask 随覆盖率拆分失效（ss 槽 8149→55、pairs 556→149），需改为连续份额口径后重判；门禁 2/3/5 未在 B6.1 重测（B6 旧值 2 PARTIAL、3 NOT MET 字面、5 OPEN/proxy）；D3D12 P1 回滚哈希因 B8 命中核阴影变体变为 `3fc8ab22`（D3D11 `7fb3e01b` 不变），需重录基线；`fullResolution=true` 不属于 P3 合法配置（命中核与请求队列要求半分辨率 + requestQueue）。B6 的 `p3` 证据（B7 前）标 SUPERSEDED；`Player`、`frame.raw`、`*.bin`、`.rdc` 按证据政策仅留本机。
+
+## 27. 26-PP-Improve（2026-11-29，P5 删除完成；PASS*）
+
+[计划](TODO/26-PP-Improve/plan.md) · [已知差异](TODO/26-PP-Improve/KnownDifferences.md) · [证据索引](TODO/26-PP-Improve/validation/README.md) · [P5 汇总](TODO/26-PP-Improve/validation/p5/P5_AcceptanceSummary.md)。
+
+HDRP Bloom、Uber 数学与 physically based DoF 迁入 URP；P2（TAA）暂缓，保留 URP TAA。P5 删除 `Bloom.shader` 的 URP 金字塔、`BokehDepthOfField.shader` 与 `useHDRPEffects` 开关，UberPost 只保留 HDRP 分支。删除前 EditMode 615/615、PlayMode 78/1、T12 34/34/35、D3D11/D3D12/Vulkan 导入 0 shader error；删除后 EditMode 602/602（移除 13 个相关用例）、PlayMode 78/1、T12 34/34/35 且 85/85 图像像素一致、三 API 导入 0；D3D11 Player `Report.json` passed，Default/Stack/UI 与 P4 逐字节一致，MSAA/Ortho 仅因 Bokeh 回退删除而变化（mean 1.99/4.60，max 52/87）。G1 帧时间为 HDRP 0.890 ms vs URP 0.478 ms（+0.412 ms，PASS，`3dfde63`）。
+
+**PASS\* 边界**：Android/GLES3、XR、HDR 显示端、观感签收、父版 1e-6/T0/V1、GPU 硬件计数器与 G2 父版显存基线未取（PENDING），见 KnownDifferences。MSAA/正交无 Bokeh DoF、gamma/RGBM 跳过 Bloom/DoF 是 owner 认可的 P5 删除后果；不再以 URP 回退为默认。

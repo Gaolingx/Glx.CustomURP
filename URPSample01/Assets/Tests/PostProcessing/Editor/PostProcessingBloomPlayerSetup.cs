@@ -7,9 +7,8 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
-// Builds the D3D11 player used by the P0b Bloom A/B and RenderDoc dispatch check.
-// The player toggles UniversalRendererData.useHDRPEffects at runtime, so one executable
-// produces the URP and HDRP bloom frames from the same camera and scene.
+// Builds the D3D11 player used by the Bloom/DoF/platform RenderDoc checks from one
+// scene and camera. The HDRP-derived effects are the only post path after P5.
 public static class PostProcessingBloomPlayerSetup
 {
     const string ScenePath = "Assets/Tests/PostProcessing/Scenes/PostProcessingBloomPlayer.unity";

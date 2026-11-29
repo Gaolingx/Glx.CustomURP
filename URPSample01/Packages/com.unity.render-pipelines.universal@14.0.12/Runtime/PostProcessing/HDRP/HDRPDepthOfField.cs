@@ -5,7 +5,7 @@ namespace UnityEngine.Rendering.Universal
     // HDRP 14.0.12 physically based DoF chain, hosted on URP RTHandles and CommandBuffer.
     // Reference: HDRenderPipeline.PostProcess.DoPhysicallyBasedDepthOfField and Shaders/HDRPPostProcess/DoF*.compute.
     // Deliberate divergences (not part of this round's acceptance): no CoC history/TAA reprojection, no blue noise
-    // (RNG path), no blades (physical circular aperture), ENABLE_ALPHA off, and MSAA/orthographic fall back to URP Bokeh.
+    // (RNG path), no blades (physical circular aperture), ENABLE_ALPHA off, and MSAA/orthographic cameras skip DoF.
     // The color pyramid is a fixed half-resolution 2-mip chain: FORCE_POINT_SAMPLING only reads the half-res level,
     // which is stored at mip0 here instead of mip1 of HDRP's full-resolution chain.
     internal sealed class HDRPDepthOfField

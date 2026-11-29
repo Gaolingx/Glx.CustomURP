@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using UnityEngine.Experimental.Rendering;
 
 namespace UnityEngine.Rendering.Universal
@@ -76,22 +75,17 @@ namespace UnityEngine.Rendering.Universal
         readonly GraphicsFormat m_SMAAEdgeFormat;
         readonly GraphicsFormat m_GaussianCoCFormat;
 
-        // HDRP-derived effect implementations, opted in per renderer.
-        readonly bool m_UseHDRPEffects;
+        // HDRP-derived effect implementations.
         readonly HDRPBloom m_HDRPBloom;
         readonly GraphicsFormat m_HDRPBloomFormat;
         readonly bool m_HDRPBloomSupported;
         readonly HDRPDepthOfField m_HDRPDepthOfField;
         readonly GraphicsFormat m_HDRPDofFormat;
         readonly bool m_HDRPDofSupported;
+        static bool s_WarnedHDRPBloomUnsupported;
 
         int m_DitheringTextureIndex;
         RenderTargetIdentifier[] m_MRT2;
-        Vector4[] m_BokehKernel;
-        int m_BokehHash;
-        // Needed if the device changes its render target width/height (ex, Mobile platform allows change of orientation)
-        float m_BokehMaxRadius;
-        float m_BokehRCPAspect;
 
         // True when this is the very last pass in the pipeline
         bool m_IsFinalPass;
@@ -195,9 +189,8 @@ namespace UnityEngine.Rendering.Universal
                 m_UseRGBM = true;
             }
 
-            m_UseHDRPEffects = postProcessParams.useHDRPEffects;
             m_HDRPBloomFormat = GraphicsFormat.None;
-            if (m_UseHDRPEffects && !m_UseRGBM && QualitySettings.activeColorSpace == ColorSpace.Linear)
+            if (!m_UseRGBM && QualitySettings.activeColorSpace == ColorSpace.Linear)
             {
                 m_HDRPBloom = new HDRPBloom(data.shaders);
                 if (m_HDRPBloom.isValid)
@@ -206,7 +199,7 @@ namespace UnityEngine.Rendering.Universal
             m_HDRPBloomSupported = m_HDRPBloom != null && m_HDRPBloom.isValid && m_HDRPBloomFormat != GraphicsFormat.None;
 
             m_HDRPDofFormat = GraphicsFormat.None;
-            if (m_UseHDRPEffects && !m_UseRGBM && QualitySettings.activeColorSpace == ColorSpace.Linear)
+            if (!m_UseRGBM && QualitySettings.activeColorSpace == ColorSpace.Linear)
             {
                 m_HDRPDepthOfField = new HDRPDepthOfField(data.shaders);
                 if (m_HDRPDepthOfField.isValid)
@@ -380,8 +373,8 @@ namespace UnityEngine.Rendering.Universal
             //We blit back and forth without msaa until the last blit.
             bool useStopNan = cameraData.isStopNaNEnabled && m_Materials.stopNaN != null;
             bool useSubPixeMorpAA = cameraData.antialiasing == AntialiasingMode.SubpixelMorphologicalAntiAliasing && SystemInfo.graphicsDeviceType != GraphicsDeviceType.OpenGLES2;
-            var dofMaterial = m_DepthOfField.mode.value == DepthOfFieldMode.Gaussian ? m_Materials.gaussianDepthOfField : m_Materials.bokehDepthOfField;
-            bool useDepthOfField = m_DepthOfField.IsActive() && !isSceneViewCamera && dofMaterial != null;
+            bool useDepthOfField = m_DepthOfField.IsActive() && !isSceneViewCamera
+                && (m_DepthOfField.mode.value != DepthOfFieldMode.Gaussian || m_Materials.gaussianDepthOfField != null);
             bool useLensFlare = !LensFlareCommonSRP.Instance.IsEmpty() && m_SupportDataDrivenLensFlare;
             bool useMotionBlur = m_MotionBlur.IsActive() && !isSceneViewCamera;
             bool usePaniniProjection = m_PaniniProjection.IsActive() && !isSceneViewCamera;
@@ -525,7 +518,12 @@ namespace UnityEngine.Rendering.Universal
                 m_Materials.uber.shaderKeywords = null;
 
                 // Bloom goes first
-                bool bloomActive = m_Bloom.IsActive();
+                bool bloomActive = m_Bloom.IsActive() && m_HDRPBloomSupported;
+                if (m_Bloom.IsActive() && !m_HDRPBloomSupported && !s_WarnedHDRPBloomUnsupported)
+                {
+                    s_WarnedHDRPBloomUnsupported = true;
+                    Debug.LogWarning($"HDRP Bloom needs a compute-capable device, a linear color space and a non-RGBM HDR format (API: {SystemInfo.graphicsDeviceType}, color space: {QualitySettings.activeColorSpace}, RGBM: {m_UseRGBM}). Bloom is skipped.");
+                }
                 if (bloomActive)
                 {
                     using (new ProfilingScope(cmd, ProfilingSampler.Get(URPProfileId.Bloom)))
@@ -724,19 +722,22 @@ namespace UnityEngine.Rendering.Universal
         void DoDepthOfField(Camera camera, CommandBuffer cmd, RTHandle source, RTHandle destination, Rect pixelRect)
         {
             if (m_DepthOfField.mode.value == DepthOfFieldMode.Gaussian)
-                DoGaussianDepthOfField(camera, cmd, source, destination, pixelRect);
-            else if (m_DepthOfField.mode.value == DepthOfFieldMode.Bokeh)
             {
-                if (TryDoHDRPDepthOfField(camera, cmd, source, destination))
-                    return;
-
-                DoBokehDepthOfField(cmd, source, destination, pixelRect);
+                DoGaussianDepthOfField(camera, cmd, source, destination, pixelRect);
+                return;
             }
+
+            // Bokeh is the HDRP physically based chain; MSAA, orthographic and unsupported
+            // formats keep the frame unchanged instead of falling back to the removed URP Bokeh.
+            if (TryDoHDRPDepthOfField(camera, cmd, source, destination))
+                return;
+
+            Blitter.BlitCameraTexture(cmd, source, destination);
         }
 
         bool TryDoHDRPDepthOfField(Camera camera, CommandBuffer cmd, RTHandle source, RTHandle destination)
         {
-            if (!m_UseHDRPEffects || !m_HDRPDofSupported || camera.orthographic || m_Descriptor.msaaSamples > 1)
+            if (!m_HDRPDofSupported || camera.orthographic || m_Descriptor.msaaSamples > 1)
                 return false;
 
             return m_HDRPDepthOfField.Render(cmd, camera, m_DepthOfField, m_Descriptor, m_HDRPDofFormat, source, m_Depth, destination);
@@ -789,120 +790,6 @@ namespace UnityEngine.Rendering.Universal
             // Composite
             cmd.SetGlobalTexture(ShaderConstants._ColorTexture, m_PingTexture.nameID);
             cmd.SetGlobalTexture(ShaderConstants._FullCoCTexture, m_FullCoCTexture.nameID);
-            Blitter.BlitCameraTexture(cmd, source, destination, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store, material, 4);
-        }
-
-        void PrepareBokehKernel(float maxRadius, float rcpAspect)
-        {
-            const int kRings = 4;
-            const int kPointsPerRing = 7;
-
-            // Check the existing array
-            if (m_BokehKernel == null)
-                m_BokehKernel = new Vector4[42];
-
-            // Fill in sample points (concentric circles transformed to rotated N-Gon)
-            int idx = 0;
-            float bladeCount = m_DepthOfField.bladeCount.value;
-            float curvature = 1f - m_DepthOfField.bladeCurvature.value;
-            float rotation = m_DepthOfField.bladeRotation.value * Mathf.Deg2Rad;
-            const float PI = Mathf.PI;
-            const float TWO_PI = Mathf.PI * 2f;
-
-            for (int ring = 1; ring < kRings; ring++)
-            {
-                float bias = 1f / kPointsPerRing;
-                float radius = (ring + bias) / (kRings - 1f + bias);
-                int points = ring * kPointsPerRing;
-
-                for (int point = 0; point < points; point++)
-                {
-                    // Angle on ring
-                    float phi = 2f * PI * point / points;
-
-                    // Transform to rotated N-Gon
-                    // Adapted from "CryEngine 3 Graphics Gems" [Sousa13]
-                    float nt = Mathf.Cos(PI / bladeCount);
-                    float dt = Mathf.Cos(phi - (TWO_PI / bladeCount) * Mathf.Floor((bladeCount * phi + Mathf.PI) / TWO_PI));
-                    float r = radius * Mathf.Pow(nt / dt, curvature);
-                    float u = r * Mathf.Cos(phi - rotation);
-                    float v = r * Mathf.Sin(phi - rotation);
-
-                    float uRadius = u * maxRadius;
-                    float vRadius = v * maxRadius;
-                    float uRadiusPowTwo = uRadius * uRadius;
-                    float vRadiusPowTwo = vRadius * vRadius;
-                    float kernelLength = Mathf.Sqrt((uRadiusPowTwo + vRadiusPowTwo));
-                    float uRCP = uRadius * rcpAspect;
-
-                    m_BokehKernel[idx] = new Vector4(uRadius, vRadius, kernelLength, uRCP);
-                    idx++;
-                }
-            }
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        static float GetMaxBokehRadiusInPixels(float viewportHeight)
-        {
-            // Estimate the maximum radius of bokeh (empirically derived from the ring count)
-            const float kRadiusInPixels = 14f;
-            return Mathf.Min(0.05f, kRadiusInPixels / viewportHeight);
-        }
-
-        void DoBokehDepthOfField(CommandBuffer cmd, RTHandle source, RTHandle destination, Rect pixelRect)
-        {
-            int downSample = 2;
-            var material = m_Materials.bokehDepthOfField;
-            int wh = m_Descriptor.width / downSample;
-            int hh = m_Descriptor.height / downSample;
-
-            // "A Lens and Aperture Camera Model for Synthetic Image Generation" [Potmesil81]
-            float F = m_DepthOfField.focalLength.value / 1000f;
-            float A = m_DepthOfField.focalLength.value / m_DepthOfField.aperture.value;
-            float P = m_DepthOfField.focusDistance.value;
-            float maxCoC = (A * F) / (P - F);
-            float maxRadius = GetMaxBokehRadiusInPixels(m_Descriptor.height);
-            float rcpAspect = 1f / (wh / (float)hh);
-
-            CoreUtils.SetKeyword(material, ShaderKeywordStrings.UseFastSRGBLinearConversion, m_UseFastSRGBLinearConversion);
-            cmd.SetGlobalVector(ShaderConstants._CoCParams, new Vector4(P, maxCoC, maxRadius, rcpAspect));
-
-            // Prepare the bokeh kernel constant buffer
-            int hash = m_DepthOfField.GetHashCode();
-            if (hash != m_BokehHash || maxRadius != m_BokehMaxRadius || rcpAspect != m_BokehRCPAspect)
-            {
-                m_BokehHash = hash;
-                m_BokehMaxRadius = maxRadius;
-                m_BokehRCPAspect = rcpAspect;
-                PrepareBokehKernel(maxRadius, rcpAspect);
-            }
-
-            cmd.SetGlobalVectorArray(ShaderConstants._BokehKernel, m_BokehKernel);
-
-            RenderingUtils.ReAllocateIfNeeded(ref m_FullCoCTexture, GetCompatibleDescriptor(m_Descriptor.width, m_Descriptor.height, GraphicsFormat.R8_UNorm), FilterMode.Bilinear, TextureWrapMode.Clamp, name: "_FullCoCTexture");
-            RenderingUtils.ReAllocateIfNeeded(ref m_PingTexture, GetCompatibleDescriptor(wh, hh, GraphicsFormat.R16G16B16A16_SFloat), FilterMode.Bilinear, TextureWrapMode.Clamp, name: "_PingTexture");
-            RenderingUtils.ReAllocateIfNeeded(ref m_PongTexture, GetCompatibleDescriptor(wh, hh, GraphicsFormat.R16G16B16A16_SFloat), FilterMode.Bilinear, TextureWrapMode.Clamp, name: "_PongTexture");
-
-            PostProcessUtils.SetSourceSize(cmd, m_Descriptor);
-            cmd.SetGlobalVector(ShaderConstants._DownSampleScaleFactor, new Vector4(1.0f / downSample, 1.0f / downSample, downSample, downSample));
-            float uvMargin = (1.0f / m_Descriptor.height) * downSample;
-            cmd.SetGlobalVector(ShaderConstants._BokehConstants, new Vector4(uvMargin, uvMargin * 2.0f));
-
-            // Compute CoC
-            Blitter.BlitCameraTexture(cmd, source, m_FullCoCTexture, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store, material, 0);
-            cmd.SetGlobalTexture(ShaderConstants._FullCoCTexture, m_FullCoCTexture.nameID);
-
-            // Downscale & prefilter color + coc
-            Blitter.BlitCameraTexture(cmd, source, m_PingTexture, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store, material, 1);
-
-            // Bokeh blur
-            Blitter.BlitCameraTexture(cmd, m_PingTexture, m_PongTexture, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store, material, 2);
-
-            // Post-filtering
-            Blitter.BlitCameraTexture(cmd, m_PongTexture, m_PingTexture, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store, material, 3);
-
-            // Composite
-            cmd.SetGlobalTexture(ShaderConstants._DofTexture, m_PingTexture.nameID);
             Blitter.BlitCameraTexture(cmd, source, destination, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store, material, 4);
         }
 
@@ -1105,13 +992,7 @@ namespace UnityEngine.Rendering.Universal
 
         void SetupBloom(CommandBuffer cmd, RTHandle source, Material uberMaterial)
         {
-            bool useHDRP = false;
-            var thresholdParams = Vector4.zero;
-            if (m_HDRPBloomSupported)
-                useHDRP = m_HDRPBloom.Render(cmd, m_Bloom, m_Descriptor, source, m_BloomMipDown, m_BloomMipUp, m_HDRPBloomFormat, out thresholdParams);
-
-            if (!useHDRP)
-                SetupURPBloom(cmd, source);
+            m_HDRPBloom.Render(cmd, m_Bloom, m_Descriptor, source, m_BloomMipDown, m_BloomMipUp, m_HDRPBloomFormat, out var thresholdParams);
 
             // Setup bloom on uber
             var tint = m_Bloom.tint.value.linear;
@@ -1120,10 +1001,7 @@ namespace UnityEngine.Rendering.Universal
 
             var bloomParams = new Vector4(m_Bloom.intensity.value, tint.r, tint.g, tint.b);
             uberMaterial.SetVector(ShaderConstants._Bloom_Params, bloomParams);
-            uberMaterial.SetFloat(ShaderConstants._Bloom_RGBM, !useHDRP && m_UseRGBM ? 1f : 0f);
-            uberMaterial.SetFloat(ShaderConstants._Bloom_HDRP, useHDRP ? 1f : 0f);
-            if (useHDRP)
-                uberMaterial.SetVector(ShaderConstants._BloomThreshold, thresholdParams);
+            uberMaterial.SetVector(ShaderConstants._BloomThreshold, thresholdParams);
 
             cmd.SetGlobalTexture(ShaderConstants._Bloom_Texture, m_BloomMipUp[0]);
 
@@ -1156,79 +1034,6 @@ namespace UnityEngine.Rendering.Universal
                 uberMaterial.EnableKeyword(dirtIntensity > 0f ? ShaderKeywordStrings.BloomHQDirt : ShaderKeywordStrings.BloomHQ);
             else
                 uberMaterial.EnableKeyword(dirtIntensity > 0f ? ShaderKeywordStrings.BloomLQDirt : ShaderKeywordStrings.BloomLQ);
-        }
-
-        void SetupURPBloom(CommandBuffer cmd, RTHandle source)
-        {
-            // Start at half-res
-            int downres = 1;
-            switch (m_Bloom.downscale.value)
-            {
-                case BloomDownscaleMode.Half:
-                    downres = 1;
-                    break;
-                case BloomDownscaleMode.Quarter:
-                    downres = 2;
-                    break;
-                default:
-                    throw new System.ArgumentOutOfRangeException();
-            }
-            int tw = m_Descriptor.width >> downres;
-            int th = m_Descriptor.height >> downres;
-
-            // Determine the iteration count
-            int maxSize = Mathf.Max(tw, th);
-            int iterations = Mathf.FloorToInt(Mathf.Log(maxSize, 2f) - 1);
-            int mipCount = Mathf.Clamp(iterations, 1, m_Bloom.maxIterations.value);
-
-            // Pre-filtering parameters
-            float clamp = m_Bloom.clamp.value;
-            float threshold = Mathf.GammaToLinearSpace(m_Bloom.threshold.value);
-            float thresholdKnee = threshold * 0.5f; // Hardcoded soft knee
-
-            // Material setup
-            float scatter = Mathf.Lerp(0.05f, 0.95f, m_Bloom.scatter.value);
-            var bloomMaterial = m_Materials.bloom;
-            bloomMaterial.SetVector(ShaderConstants._Params, new Vector4(scatter, clamp, threshold, thresholdKnee));
-            CoreUtils.SetKeyword(bloomMaterial, ShaderKeywordStrings.BloomHQ, m_Bloom.highQualityFiltering.value);
-            CoreUtils.SetKeyword(bloomMaterial, ShaderKeywordStrings.UseRGBM, m_UseRGBM);
-
-            // Prefilter
-            var desc = GetCompatibleDescriptor(tw, th, m_DefaultHDRFormat);
-            for (int i = 0; i < mipCount; i++)
-            {
-                RenderingUtils.ReAllocateIfNeeded(ref m_BloomMipUp[i], desc, FilterMode.Bilinear, TextureWrapMode.Clamp, name: m_BloomMipUp[i].name);
-                RenderingUtils.ReAllocateIfNeeded(ref m_BloomMipDown[i], desc, FilterMode.Bilinear, TextureWrapMode.Clamp, name: m_BloomMipDown[i].name);
-                desc.width = Mathf.Max(1, desc.width >> 1);
-                desc.height = Mathf.Max(1, desc.height >> 1);
-            }
-
-            Blitter.BlitCameraTexture(cmd, source, m_BloomMipDown[0], RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store, bloomMaterial, 0);
-
-            // Downsample - gaussian pyramid
-            var lastDown = m_BloomMipDown[0];
-            for (int i = 1; i < mipCount; i++)
-            {
-                // Classic two pass gaussian blur - use mipUp as a temporary target
-                //   First pass does 2x downsampling + 9-tap gaussian
-                //   Second pass does 9-tap gaussian using a 5-tap filter + bilinear filtering
-                Blitter.BlitCameraTexture(cmd, lastDown, m_BloomMipUp[i], RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store, bloomMaterial, 1);
-                Blitter.BlitCameraTexture(cmd, m_BloomMipUp[i], m_BloomMipDown[i], RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store, bloomMaterial, 2);
-
-                lastDown = m_BloomMipDown[i];
-            }
-
-            // Upsample (bilinear by default, HQ filtering does bicubic instead
-            for (int i = mipCount - 2; i >= 0; i--)
-            {
-                var lowMip = (i == mipCount - 2) ? m_BloomMipDown[i + 1] : m_BloomMipUp[i + 1];
-                var highMip = m_BloomMipDown[i];
-                var dst = m_BloomMipUp[i];
-
-                cmd.SetGlobalTexture(ShaderConstants._SourceTexLowMip, lowMip);
-                Blitter.BlitCameraTexture(cmd, highMip, dst, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store, bloomMaterial, 3);
-            }
-
         }
 
 #endregion
@@ -1267,12 +1072,7 @@ namespace UnityEngine.Rendering.Universal
 
         void SetupChromaticAberration(Material material)
         {
-            material.SetFloat(ShaderConstants._Chroma_Params, m_ChromaticAberration.intensity.value * 0.05f);
-
-            if (m_UseHDRPEffects)
-                HDRPUberCommon.SetupChromaticAberration(material, m_ChromaticAberration);
-            else
-                HDRPUberCommon.ResetChromaticAberration(material);
+            HDRPUberCommon.SetupChromaticAberration(material, m_ChromaticAberration);
 
             if (m_ChromaticAberration.IsActive())
                 material.EnableKeyword(ShaderKeywordStrings.ChromaticAberration);
@@ -1314,7 +1114,7 @@ namespace UnityEngine.Rendering.Universal
             material.SetVector(ShaderConstants._Vignette_Params1, v1);
             material.SetVector(ShaderConstants._Vignette_Params2, v2);
 
-            bool useHDRPVignette = m_UseHDRPEffects && (xrPass == null || !xrPass.enabled);
+            bool useHDRPVignette = xrPass == null || !xrPass.enabled;
             if (useHDRPVignette)
                 HDRPUberCommon.SetupVignette(material, m_Vignette);
             else
@@ -1626,10 +1426,8 @@ namespace UnityEngine.Rendering.Universal
             public readonly Material stopNaN;
             public readonly Material subpixelMorphologicalAntialiasing;
             public readonly Material gaussianDepthOfField;
-            public readonly Material bokehDepthOfField;
             public readonly Material cameraMotionBlur;
             public readonly Material paniniProjection;
-            public readonly Material bloom;
             public readonly Material temporalAntialiasing;
             public readonly Material scalingSetup;
             public readonly Material easu;
@@ -1646,10 +1444,8 @@ namespace UnityEngine.Rendering.Universal
                 stopNaN = Load(data.shaders.stopNanPS);
                 subpixelMorphologicalAntialiasing = Load(data.shaders.subpixelMorphologicalAntialiasingPS);
                 gaussianDepthOfField = Load(data.shaders.gaussianDepthOfFieldPS);
-                bokehDepthOfField = Load(data.shaders.bokehDepthOfFieldPS);
                 cameraMotionBlur = Load(data.shaders.cameraMotionBlurPS);
                 paniniProjection = Load(data.shaders.paniniProjectionPS);
-                bloom = Load(data.shaders.bloomPS);
                 temporalAntialiasing = Load(data.shaders.temporalAntialiasingPS);
                 scalingSetup = Load(data.shaders.scalingSetupPS);
                 easu = Load(data.shaders.easuPS);
@@ -1678,10 +1474,8 @@ namespace UnityEngine.Rendering.Universal
                 CoreUtils.Destroy(stopNaN);
                 CoreUtils.Destroy(subpixelMorphologicalAntialiasing);
                 CoreUtils.Destroy(gaussianDepthOfField);
-                CoreUtils.Destroy(bokehDepthOfField);
                 CoreUtils.Destroy(cameraMotionBlur);
                 CoreUtils.Destroy(paniniProjection);
-                CoreUtils.Destroy(bloom);
                 CoreUtils.Destroy(temporalAntialiasing);
                 CoreUtils.Destroy(scalingSetup);
                 CoreUtils.Destroy(easu);
@@ -1702,10 +1496,7 @@ namespace UnityEngine.Rendering.Universal
 
             public static readonly int _FullCoCTexture = Shader.PropertyToID("_FullCoCTexture");
             public static readonly int _HalfCoCTexture = Shader.PropertyToID("_HalfCoCTexture");
-            public static readonly int _DofTexture = Shader.PropertyToID("_DofTexture");
             public static readonly int _CoCParams = Shader.PropertyToID("_CoCParams");
-            public static readonly int _BokehKernel = Shader.PropertyToID("_BokehKernel");
-            public static readonly int _BokehConstants = Shader.PropertyToID("_BokehConstants");
             public static readonly int _PongTexture = Shader.PropertyToID("_PongTexture");
             public static readonly int _PingTexture = Shader.PropertyToID("_PingTexture");
 
@@ -1717,18 +1508,14 @@ namespace UnityEngine.Rendering.Universal
 
             public static readonly int _ColorTexture = Shader.PropertyToID("_ColorTexture");
             public static readonly int _Params = Shader.PropertyToID("_Params");
-            public static readonly int _SourceTexLowMip = Shader.PropertyToID("_SourceTexLowMip");
             public static readonly int _Bloom_Params = Shader.PropertyToID("_Bloom_Params");
-            public static readonly int _Bloom_RGBM = Shader.PropertyToID("_Bloom_RGBM");
             public static readonly int _Bloom_Texture = Shader.PropertyToID("_Bloom_Texture");
-            public static readonly int _Bloom_HDRP = Shader.PropertyToID("_Bloom_HDRP");
             public static readonly int _BloomThreshold = Shader.PropertyToID("_BloomThreshold");
             public static readonly int _LensDirt_Texture = Shader.PropertyToID("_LensDirt_Texture");
             public static readonly int _LensDirt_Params = Shader.PropertyToID("_LensDirt_Params");
             public static readonly int _LensDirt_Intensity = Shader.PropertyToID("_LensDirt_Intensity");
             public static readonly int _Distortion_Params1 = Shader.PropertyToID("_Distortion_Params1");
             public static readonly int _Distortion_Params2 = Shader.PropertyToID("_Distortion_Params2");
-            public static readonly int _Chroma_Params = Shader.PropertyToID("_Chroma_Params");
             public static readonly int _Vignette_Params1 = Shader.PropertyToID("_Vignette_Params1");
             public static readonly int _Vignette_Params2 = Shader.PropertyToID("_Vignette_Params2");
             public static readonly int _Vignette_ParamsXR = Shader.PropertyToID("_Vignette_ParamsXR");

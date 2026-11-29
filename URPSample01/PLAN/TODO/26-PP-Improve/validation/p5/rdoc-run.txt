@@ -1,0 +1,2 @@
+Launching 'E:/GitHub/Glx.CustomURP/URPSample01/PLAN/TODO/26-PP-Improve/validation/p5/Player/PostProcessingPlatformPlayer.exe' with params: -pp-bloom-out E:/GitHub/Glx.CustomURP/URPSample01/PLAN/TODO/26-PP-Improve/validation/p5/Player
+'E:/GitHub/Glx.CustomURP/URPSample01/PLAN/TODO/26-PP-Improve/validation/p5/Player/PostProcessingPlatformPlayer.exe' finished executing.

@@ -16,13 +16,12 @@ public enum PostProcessingVerificationMode
     Bloom,
     DepthOfField,
     Platform,
-    FrameTiming,
 }
 
 // P0b Bloom / P3 DoF / P4 platform verification in a standalone player. One executable renders
-// the scene with the URP or HDRP effect path, triggers RenderDoc captures, and records PNG/metric
-// evidence. The Platform mode covers default-on, MSAA, orthographic, camera stacking, UI overlay
-// and the useHDRPEffects rollback path.
+// the scene with the HDRP-derived effect path, triggers RenderDoc captures, and records PNG/metric
+// evidence. The Platform mode covers default rendering, MSAA, orthographic, camera stacking and
+// the UI overlay.
 public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
 {
     public UniversalRenderPipelineAsset pipelineAsset;
@@ -81,11 +80,6 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
     IEnumerator Start()
     {
         mode = ResolveMode(mode);
-        if (mode == PostProcessingVerificationMode.FrameTiming)
-        {
-            QualitySettings.vSyncCount = 0;
-            Application.targetFrameRate = -1;
-        }
 
         m_Report.utcTimestamp = DateTime.UtcNow.ToString("O");
         m_Report.unityVersion = Application.unityVersion;
@@ -138,12 +132,6 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
             yield break;
         }
 
-        if (mode == PostProcessingVerificationMode.FrameTiming)
-        {
-            yield return RunFrameTimingVerification();
-            yield break;
-        }
-
         yield return WaitFrames(WarmupFrames);
 
         m_RenderDoc = RenderDocApi.Load(m_OutputDirectory, m_Log);
@@ -151,27 +139,15 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
         m_Report.renderDocVersion = m_RenderDoc != null ? m_RenderDoc.Version : "unavailable";
         m_Log.AppendLine("renderDoc=" + m_Report.renderDocVersion);
 
-        m_Report.urp = new PostProcessingBloomCaseResult { name = "URP" };
-        yield return RenderCase(false, VignetteMode.Procedural, "PP_Bloom_URP", m_Report.urp);
-        m_Log.AppendLine($"URP: capture={m_Report.urp.captureSucceeded} center={m_Report.urp.centerLuminance:F5} halo={m_Report.urp.haloLuminance:F5} edge={m_Report.urp.edgeLuminance:F5}");
-
         m_Report.hdrp = new PostProcessingBloomCaseResult { name = "HDRP" };
-        yield return RenderCase(true, VignetteMode.Procedural, "PP_Bloom_HDRP", m_Report.hdrp);
+        yield return RenderCase(VignetteMode.Procedural, "PP_Bloom_HDRP", m_Report.hdrp);
         m_Log.AppendLine($"HDRP: capture={m_Report.hdrp.captureSucceeded} center={m_Report.hdrp.centerLuminance:F5} halo={m_Report.hdrp.haloLuminance:F5} edge={m_Report.hdrp.edgeLuminance:F5}");
 
         m_Report.hdrpMasked = new PostProcessingBloomCaseResult { name = "HDRP-Masked" };
-        yield return RenderCase(true, VignetteMode.Masked, "PP_Bloom_HDRP_Masked", m_Report.hdrpMasked);
+        yield return RenderCase(VignetteMode.Masked, "PP_Bloom_HDRP_Masked", m_Report.hdrpMasked);
         m_Log.AppendLine($"HDRP masked: capture={m_Report.hdrpMasked.captureSucceeded} edge={m_Report.hdrpMasked.edgeLuminance:F5}");
 
-        if (m_Report.urp.pixels != null && m_Report.hdrp.pixels != null)
-        {
-            Compare(m_Report.urp, m_Report.hdrp);
-            m_Log.AppendLine($"compare: haloMeanDelta={m_Report.haloMeanDelta:F5} haloChangedPixels={m_Report.haloChangedPixels}");
-        }
-
-        // The HDRP path stays enabled for the leak smoke.
         SetVignetteMode(VignetteMode.Procedural);
-        rendererData.useHDRPEffects = true;
         yield return WaitFrames(ToggleSettleFrames);
         m_Report.renderTexturesBeforeLeak = CountRenderTextures();
         m_Report.managedMemoryBeforeLeak = Profiler.GetTotalAllocatedMemoryLong();
@@ -199,7 +175,7 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
 
         dof.mode.Override(DepthOfFieldMode.Off);
         m_Report.dofOff = new PostProcessingBloomCaseResult { name = "DoF-Off" };
-        yield return RenderCase(false, VignetteMode.Procedural, "PP_DoF_Off", m_Report.dofOff);
+        yield return RenderCase(VignetteMode.Procedural, "PP_DoF_Off", m_Report.dofOff);
         m_Log.AppendLine($"DoF off: capture={m_Report.dofOff.captureSucceeded}");
 
         dof.mode.Override(DepthOfFieldMode.Bokeh);
@@ -208,12 +184,8 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
         dof.focalLength.Override(50f);
         dof.highQualitySampling.Override(true);
 
-        m_Report.dofUrp = new PostProcessingBloomCaseResult { name = "DoF-URP" };
-        yield return RenderCase(false, VignetteMode.Procedural, "PP_DoF_URP", m_Report.dofUrp);
-        m_Log.AppendLine($"DoF URP: capture={m_Report.dofUrp.captureSucceeded}");
-
         m_Report.dofHdrp = new PostProcessingBloomCaseResult { name = "DoF-HDRP" };
-        yield return RenderCase(true, VignetteMode.Procedural, "PP_DoF_HDRP", m_Report.dofHdrp);
+        yield return RenderCase(VignetteMode.Procedural, "PP_DoF_HDRP", m_Report.dofHdrp);
         m_Log.AppendLine($"DoF HDRP: capture={m_Report.dofHdrp.captureSucceeded}");
 
         if (m_Report.dofOff.pixels != null && m_Report.dofHdrp.pixels != null)
@@ -229,14 +201,6 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
             m_Log.AppendLine($"DoF sharpness: far {m_Report.dofFarSharpnessOff:F5}->{m_Report.dofFarSharpnessHdrp:F5} near {m_Report.dofNearSharpnessOff:F5}->{m_Report.dofNearSharpnessHdrp:F5}");
         }
 
-        if (m_Report.dofUrp.pixels != null && m_Report.dofHdrp.pixels != null)
-        {
-            int width = Mathf.Min(m_Report.dofUrp.width, m_Report.dofHdrp.width);
-            int height = Mathf.Min(m_Report.dofUrp.height, m_Report.dofHdrp.height);
-            m_Report.dofImageMeanDelta = MeanLuminanceDelta(m_Report.dofUrp.pixels, m_Report.dofHdrp.pixels, width, height);
-            m_Log.AppendLine($"DoF URP vs HDRP mean delta={m_Report.dofImageMeanDelta:F5}");
-        }
-
         if (m_Report.dofOff.pixels != null && m_Report.dofHdrp.pixels != null)
         {
             int width = Mathf.Min(m_Report.dofOff.width, m_Report.dofHdrp.width);
@@ -245,7 +209,6 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
             m_Log.AppendLine($"DoF off vs HDRP mean delta={m_Report.dofOffHdrpMeanDelta:F5}");
         }
 
-        rendererData.useHDRPEffects = true;
         yield return WaitFrames(ToggleSettleFrames);
         m_Report.renderTexturesBeforeLeak = CountRenderTextures();
         m_Report.managedMemoryBeforeLeak = Profiler.GetTotalAllocatedMemoryLong();
@@ -312,16 +275,12 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
             issues.Add("RenderDoc was not injected.");
         if (m_Report.dofOff == null || !m_Report.dofOff.captureSucceeded)
             issues.Add("DoF-off capture did not complete.");
-        if (m_Report.dofUrp == null || !m_Report.dofUrp.captureSucceeded)
-            issues.Add("URP Bokeh capture did not complete.");
         if (m_Report.dofHdrp == null || !m_Report.dofHdrp.captureSucceeded)
             issues.Add("HDRP DoF capture did not complete.");
         if (m_Report.dofHdrp != null && m_Report.dofHdrp.nonFinitePixels > 0)
             issues.Add("HDRP DoF screenshot has non-finite pixels.");
         if (m_Report.dofOffHdrpMeanDelta <= 0.0005f)
             issues.Add("HDRP DoF did not change the image versus DoF off.");
-        if (m_Report.dofImageMeanDelta <= 0.0002f)
-            issues.Add("URP Bokeh and HDRP DoF images are effectively identical, the HDRP path may not have run.");
         if (m_Report.renderTextureDelta > 4)
             issues.Add("Render textures grew during the 120-frame HDRP DoF leak smoke.");
 
@@ -337,9 +296,6 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
         m_Report.renderDocAvailable = m_RenderDoc != null;
         m_Report.renderDocVersion = m_RenderDoc != null ? m_RenderDoc.Version : "unavailable";
         m_Log.AppendLine("renderDoc=" + m_Report.renderDocVersion);
-
-        m_Report.useHDRPDefaultEnabled = rendererData.useHDRPEffects;
-        m_Log.AppendLine($"useHDRPEffects default={m_Report.useHDRPDefaultEnabled}");
 
         CreateBloomVolume();
         CreateStackRig();
@@ -376,16 +332,9 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
         if (m_UiCanvas != null)
             m_UiCanvas.SetActive(false);
 
-        rendererData.useHDRPEffects = false;
-        m_Report.platformRollback = new PostProcessingBloomCaseResult { name = "Platform-URP" };
-        yield return RunPlatformCase("PP_P4_URP", m_Report.platformRollback);
-        m_Log.AppendLine($"rollback: capture={m_Report.platformRollback.captureSucceeded} center={m_Report.platformRollback.centerLuminance:F5}");
-        rendererData.useHDRPEffects = true;
-
         m_Report.platformMsaaMeanDelta = MeanLuminanceDelta(m_Report.platformDefault, m_Report.platformMsaa);
         m_Report.platformOrthoMeanDelta = MeanLuminanceDelta(m_Report.platformDefault, m_Report.platformOrtho);
-        m_Report.platformRollbackMeanDelta = MeanLuminanceDelta(m_Report.platformDefault, m_Report.platformRollback);
-        m_Log.AppendLine($"deltas: msaa={m_Report.platformMsaaMeanDelta:F5} ortho={m_Report.platformOrthoMeanDelta:F5} rollback={m_Report.platformRollbackMeanDelta:F5}");
+        m_Log.AppendLine($"deltas: msaa={m_Report.platformMsaaMeanDelta:F5} ortho={m_Report.platformOrthoMeanDelta:F5}");
 
         if (m_Report.platformStack.pixels != null)
         {
@@ -416,98 +365,12 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
         yield return WaitFrames(LeakFrames);
         m_Report.renderTexturesAfterLeak = CountRenderTextures();
         m_Report.managedMemoryAfterLeak = Profiler.GetTotalAllocatedMemoryLong();
+        m_Report.graphicsDriverBytes = Profiler.GetAllocatedMemoryForGraphicsDriver();
         m_Report.renderTextureDelta = m_Report.renderTexturesAfterLeak - m_Report.renderTexturesBeforeLeak;
-        m_Log.AppendLine($"leak smoke: rts {m_Report.renderTexturesBeforeLeak}->{m_Report.renderTexturesAfterLeak} managedDelta={m_Report.managedMemoryAfterLeak - m_Report.managedMemoryBeforeLeak}");
+        m_Log.AppendLine($"leak smoke: rts {m_Report.renderTexturesBeforeLeak}->{m_Report.renderTexturesAfterLeak} managedDelta={m_Report.managedMemoryAfterLeak - m_Report.managedMemoryBeforeLeak} graphicsDriver={m_Report.graphicsDriverBytes}");
 
         EvaluatePlatform();
         m_Report.completed = true;
-    }
-
-    IEnumerator RunFrameTimingVerification()
-    {
-        const int settleFrames = 30;
-        const int measureFrames = 600;
-        const int rounds = 3;
-
-        m_Report.useHDRPDefaultEnabled = rendererData.useHDRPEffects;
-        m_Report.frameTimingVsync = QualitySettings.vSyncCount;
-        m_Report.frameTimingWidth = Screen.width;
-        m_Report.frameTimingHeight = Screen.height;
-        m_Report.frameTimingHdrpEligible = rendererData.useHDRPEffects
-            && SystemInfo.supportsComputeShaders
-            && SystemInfo.graphicsShaderLevel >= 45
-            && SystemInfo.graphicsDeviceType != GraphicsDeviceType.OpenGLES2
-            && SystemInfo.graphicsDeviceType != GraphicsDeviceType.OpenGLES3
-            && SystemInfo.graphicsDeviceType != GraphicsDeviceType.OpenGLCore;
-        m_Log.AppendLine($"frame timing: default={rendererData.useHDRPEffects} eligible={m_Report.frameTimingHdrpEligible} api={SystemInfo.graphicsDeviceType} shaderLevel={SystemInfo.graphicsShaderLevel}");
-
-        CreateBloomVolume();
-        m_Report.frameTimingRounds = new List<PostProcessingFrameTimingRound>();
-        var hdrpMedians = new List<float>();
-        var urpMedians = new List<float>();
-
-        for (int round = 0; round < rounds; round++)
-        {
-            bool hdrpFirst = (round % 2) == 0;
-            for (int order = 0; order < 2; order++)
-            {
-                bool hdrp = (order == 0) == hdrpFirst;
-                rendererData.useHDRPEffects = hdrp;
-                m_CameraData.resetHistory = true;
-                yield return WaitFrames(settleFrames);
-
-                var samples = new float[measureFrames];
-                for (int i = 0; i < measureFrames; i++)
-                {
-                    yield return new WaitForEndOfFrame();
-                    samples[i] = Time.unscaledDeltaTime * 1000f;
-                }
-
-                Array.Sort(samples);
-                var row = new PostProcessingFrameTimingRound
-                {
-                    name = hdrp ? "HDRP" : "URP",
-                    round = round,
-                    order = order,
-                    medianMs = samples[measureFrames / 2],
-                    meanMs = samples.Average(),
-                    p95Ms = samples[Mathf.Clamp((int)(measureFrames * 0.95f), 0, measureFrames - 1)],
-                };
-                m_Report.frameTimingRounds.Add(row);
-                (hdrp ? hdrpMedians : urpMedians).Add(row.medianMs);
-                m_Log.AppendLine($"frame timing: {row.name} round={round} order={order} median={row.medianMs:F3} mean={row.meanMs:F3} p95={row.p95Ms:F3}");
-            }
-        }
-
-        rendererData.useHDRPEffects = m_Report.useHDRPDefaultEnabled;
-        m_Report.frameTimingHdrpMedianMs = Median(hdrpMedians);
-        m_Report.frameTimingUrpMedianMs = Median(urpMedians);
-        m_Report.frameTimingDeltaMs = m_Report.frameTimingHdrpMedianMs - m_Report.frameTimingUrpMedianMs;
-        m_Log.AppendLine($"frame timing: HDRP median={m_Report.frameTimingHdrpMedianMs:F3} URP median={m_Report.frameTimingUrpMedianMs:F3} delta={m_Report.frameTimingDeltaMs:F3}");
-
-        var issues = new List<string>();
-        if (!m_Report.useHDRPDefaultEnabled)
-            issues.Add("useHDRPEffects is not enabled by default on the renderer data.");
-        if (!m_Report.frameTimingHdrpEligible)
-            issues.Add("The HDRP post path is not eligible on this device, so the A/B does not measure it.");
-        if (m_Report.frameTimingHdrpMedianMs <= 0f || m_Report.frameTimingUrpMedianMs <= 0f)
-            issues.Add("Frame timing samples are empty.");
-        if (m_Report.frameTimingDeltaMs > 0.5f)
-            issues.Add($"HDRP default regresses frame time by {m_Report.frameTimingDeltaMs:F3} ms (> 0.5 ms).");
-
-        m_Report.frameTimingPassed = issues.Count == 0;
-        m_Report.issues = issues;
-        m_Report.passed = issues.Count == 0;
-        m_Report.completed = true;
-    }
-
-    static float Median(List<float> values)
-    {
-        if (values.Count == 0)
-            return 0f;
-        var sorted = new List<float>(values);
-        sorted.Sort();
-        return sorted[sorted.Count / 2];
     }
 
     IEnumerator RunPlatformCase(string captureName, PostProcessingBloomCaseResult result)
@@ -617,15 +480,12 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
         var issues = new List<string>();
         if (!m_Report.renderDocAvailable)
             issues.Add("RenderDoc was not injected.");
-        if (!m_Report.useHDRPDefaultEnabled)
-            issues.Add("useHDRPEffects is not enabled by default on the renderer data.");
 
         CheckCase(m_Report.platformDefault, "Default", issues);
         CheckCase(m_Report.platformMsaa, "MSAA", issues);
         CheckCase(m_Report.platformOrtho, "Ortho", issues);
         CheckCase(m_Report.platformStack, "Stack", issues);
         CheckCase(m_Report.platformUi, "UI", issues);
-        CheckCase(m_Report.platformRollback, "URP rollback", issues);
 
         if (m_Report.platformDefault != null && m_Report.platformDefault.centerLuminance <= 0.01f)
             issues.Add("The default frame is black.");
@@ -633,8 +493,6 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
             issues.Add("MSAA changed the frame by more than 0.05 mean luminance.");
         if (m_Report.platformOrthoMeanDelta <= 0.0005f)
             issues.Add("The orthographic view did not change the frame.");
-        if (m_Report.platformRollbackMeanDelta <= 0.0005f)
-            issues.Add("useHDRPEffects=false produced the same frame as the HDRP path.");
         if (m_Report.stackOverlayLuminance <= m_Report.stackBaselineLuminance + 0.02f)
             issues.Add("The overlay camera did not cover the base image.");
         if (m_Report.platformUi != null && (m_Report.uiPixelRed < 140 || m_Report.uiPixelGreen > 90))
@@ -688,9 +546,8 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
         return count > 0 ? (float)(sum / count) : 0f;
     }
 
-    IEnumerator RenderCase(bool useHDRP, VignetteMode vignetteMode, string captureName, PostProcessingBloomCaseResult result)
+    IEnumerator RenderCase(VignetteMode vignetteMode, string captureName, PostProcessingBloomCaseResult result)
     {
-        rendererData.useHDRPEffects = useHDRP;
         SetVignetteMode(vignetteMode);
         m_CameraData.resetHistory = true;
         yield return WaitFrames(ToggleSettleFrames);
@@ -798,67 +655,21 @@ public sealed class PostProcessingBloomPlayerVerification : MonoBehaviour
         result.nonFinitePixels = nonFinite;
     }
 
-    void Compare(PostProcessingBloomCaseResult urp, PostProcessingBloomCaseResult hdrp)
-    {
-        int width = Mathf.Min(urp.width, hdrp.width);
-        int height = Mathf.Min(urp.height, hdrp.height);
-        int cx = width / 2;
-        int cy = height / 2;
-
-        double haloSum = 0;
-        int haloCount = 0;
-        int haloChanged = 0;
-        double imageSum = 0;
-        int imageCount = 0;
-        for (int y = 0; y < height; y++)
-        {
-            for (int x = 0; x < width; x++)
-            {
-                int index = y * width + x;
-                float delta = Mathf.Abs(Luminance(urp.pixels[index]) - Luminance(hdrp.pixels[index]));
-                imageSum += delta;
-                imageCount++;
-
-                int dx = x - cx;
-                int dy = y - cy;
-                int radiusSquared = dx * dx + dy * dy;
-                if (radiusSquared >= HaloRadiusMin * HaloRadiusMin && radiusSquared <= HaloRadiusMax * HaloRadiusMax)
-                {
-                    haloSum += delta;
-                    haloCount++;
-                    if (delta > 1f / 255f)
-                        haloChanged++;
-                }
-            }
-        }
-
-        m_Report.imageMeanDelta = imageCount > 0 ? (float)(imageSum / imageCount) : 0f;
-        m_Report.haloMeanDelta = haloCount > 0 ? (float)(haloSum / haloCount) : 0f;
-        m_Report.haloChangedPixels = haloChanged;
-        m_Report.haloPixelCount = haloCount;
-    }
-
     void Evaluate()
     {
         var issues = new List<string>();
         if (!m_Report.renderDocAvailable)
             issues.Add("RenderDoc was not injected.");
-        if (m_Report.urp == null || !m_Report.urp.captureSucceeded)
-            issues.Add("URP bloom capture did not complete.");
         if (m_Report.hdrp == null || !m_Report.hdrp.captureSucceeded)
             issues.Add("HDRP bloom capture did not complete.");
         if (m_Report.hdrpMasked == null || !m_Report.hdrpMasked.captureSucceeded)
             issues.Add("HDRP masked vignette capture did not complete.");
-        if (m_Report.urp != null && m_Report.urp.nonFinitePixels > 0)
-            issues.Add("URP screenshot has non-finite pixels.");
         if (m_Report.hdrp != null && m_Report.hdrp.nonFinitePixels > 0)
             issues.Add("HDRP screenshot has non-finite pixels.");
         if (m_Report.hdrpMasked != null && m_Report.hdrpMasked.nonFinitePixels > 0)
             issues.Add("HDRP masked screenshot has non-finite pixels.");
         if (m_Report.hdrp != null && m_Report.hdrp.haloLuminance <= m_Report.hdrp.backgroundLuminance + 0.001f)
             issues.Add("HDRP bloom halo is not above the background.");
-        if (m_Report.urp != null && m_Report.urp.haloLuminance <= m_Report.urp.backgroundLuminance + 0.001f)
-            issues.Add("URP bloom halo is not above the background.");
         if (m_Report.renderTextureDelta > 4)
             issues.Add("Render textures grew during the 120-frame HDRP leak smoke.");
 
@@ -1052,22 +863,17 @@ public sealed class PostProcessingBloomPlayerReport
     public string mode;
     public bool renderDocAvailable;
     public string renderDocVersion;
-    public PostProcessingBloomCaseResult urp;
     public PostProcessingBloomCaseResult hdrp;
     public PostProcessingBloomCaseResult hdrpMasked;
     public PostProcessingBloomCaseResult dofOff;
-    public PostProcessingBloomCaseResult dofUrp;
     public PostProcessingBloomCaseResult dofHdrp;
-    public bool useHDRPDefaultEnabled;
     public PostProcessingBloomCaseResult platformDefault;
     public PostProcessingBloomCaseResult platformMsaa;
     public PostProcessingBloomCaseResult platformOrtho;
     public PostProcessingBloomCaseResult platformStack;
     public PostProcessingBloomCaseResult platformUi;
-    public PostProcessingBloomCaseResult platformRollback;
     public float platformMsaaMeanDelta;
     public float platformOrthoMeanDelta;
-    public float platformRollbackMeanDelta;
     public float stackOverlayLuminance;
     public float stackBaselineLuminance;
     public int uiPixelRed;
@@ -1077,42 +883,18 @@ public sealed class PostProcessingBloomPlayerReport
     public float dofFarSharpnessHdrp;
     public float dofNearSharpnessOff;
     public float dofNearSharpnessHdrp;
-    public float dofImageMeanDelta;
     public float dofOffHdrpMeanDelta;
-    public float imageMeanDelta;
-    public float haloMeanDelta;
-    public int haloChangedPixels;
-    public int haloPixelCount;
     public int renderTexturesBeforeLeak;
     public int renderTexturesAfterLeak;
     public int renderTextureDelta;
     public long managedMemoryBeforeLeak;
     public long managedMemoryAfterLeak;
-    public int frameTimingVsync;
-    public int frameTimingWidth;
-    public int frameTimingHeight;
-    public bool frameTimingHdrpEligible;
-    public float frameTimingHdrpMedianMs;
-    public float frameTimingUrpMedianMs;
-    public float frameTimingDeltaMs;
-    public bool frameTimingPassed;
-    public List<PostProcessingFrameTimingRound> frameTimingRounds;
+    public long graphicsDriverBytes;
     public bool passed;
     public bool completed;
     public string error;
     public List<string> issues;
     public string log;
-}
-
-[Serializable]
-public sealed class PostProcessingFrameTimingRound
-{
-    public string name;
-    public int round;
-    public int order;
-    public float medianMs;
-    public float meanMs;
-    public float p95Ms;
 }
 
 [Serializable]

@@ -193,9 +193,6 @@ namespace UnityEngine.Rendering.Universal
 #endif
         [SerializeField] bool m_AccurateGbufferNormals = false;
         [SerializeField] IntermediateTextureMode m_IntermediateTextureMode = IntermediateTextureMode.Always;
-        // On platforms without compute the renderer skips post-processing entirely instead of mixing
-        // HDRP and URP effect paths; see UniversalRenderer.Setup.
-        [SerializeField] bool m_UseHDRPEffects = true;
 
         /// <inheritdoc/>
         protected override ScriptableRenderer Create()
@@ -322,22 +319,6 @@ namespace UnityEngine.Rendering.Universal
             {
                 SetDirty();
                 m_IntermediateTextureMode = value;
-            }
-        }
-
-        /// <summary>
-        /// Uses the HDRP-derived post-processing effect implementations where available.
-        /// </summary>
-        public bool useHDRPEffects
-        {
-            get => m_UseHDRPEffects;
-            set
-            {
-                if (m_UseHDRPEffects == value)
-                    return;
-
-                SetDirty();
-                m_UseHDRPEffects = value;
             }
         }
 

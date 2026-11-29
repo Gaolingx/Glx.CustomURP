@@ -1,0 +1,12 @@
+mode=Platform vsync=1 targetFrameRate=-1
+renderdoc api 1.7.0 output=E:\GitHub\Glx.CustomURP\URPSample01\PLAN\TODO\26-PP-Improve\validation\p5\Player
+renderDoc=1.7.0
+default: capture=True center=0.98249
+msaa: capture=True center=0.98249
+ortho: capture=True center=0.98220
+stack: capture=True center=0.97857
+ui: capture=True center=0.98249
+deltas: msaa=0.00112 ortho=0.19527
+stack sample: overlay=1.00000 baseline=0.26515
+ui pixel: r=230 g=28 b=28
+leak smoke: rts 32->32 managedDelta=464 graphicsDriver=88707575

@@ -66,12 +66,6 @@ namespace UnityEngine.Rendering.Universal
             public Shader gaussianDepthOfFieldPS;
 
             /// <summary>
-            /// The Bokeh Depth Of Field Post Processing shader.
-            /// </summary>
-            [Reload("Shaders/PostProcessing/BokehDepthOfField.shader")]
-            public Shader bokehDepthOfFieldPS;
-
-            /// <summary>
             /// The Motion Blur Post Processing shader.
             /// </summary>
             [Reload("Shaders/PostProcessing/CameraMotionBlur.shader")]
@@ -94,12 +88,6 @@ namespace UnityEngine.Rendering.Universal
             /// </summary>
             [Reload("Shaders/PostProcessing/LutBuilderHdr.shader")]
             public Shader lutBuilderHdrPS;
-
-            /// <summary>
-            /// The Bloom Post Processing shader.
-            /// </summary>
-            [Reload("Shaders/PostProcessing/Bloom.shader")]
-            public Shader bloomPS;
 
             /// <summary>
             /// The Temporal-antialiasing Post Processing shader.

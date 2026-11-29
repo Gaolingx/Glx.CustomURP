@@ -125,11 +125,9 @@ namespace ShaderStrippingAndPrefiltering
         [TestCase("Universal Render Pipeline/Nature/SpeedTree7 Billboard")]
         [TestCase("Universal Render Pipeline/Nature/SpeedTree8_PBRLit")]
         [TestCase("Universal Render Pipeline/Complex Lit")]
-        [TestCase("Hidden/Universal Render Pipeline/BokehDepthOfField")]
         [TestCase("Hidden/Universal Render Pipeline/GaussianDepthOfField")]
         [TestCase("Hidden/Universal Render Pipeline/CameraMotionBlur")]
         [TestCase("Hidden/Universal Render Pipeline/PaniniProjection")]
-        [TestCase("Hidden/Universal Render Pipeline/Bloom")]
         [TestCase("Hidden/Universal Render Pipeline/UberPost")]
         [TestCase("Hidden/Universal Render Pipeline/ScreenSpaceShadows")]
         [TestCase("Hidden/Universal Render Pipeline/DBufferClear")]
@@ -166,11 +164,9 @@ namespace ShaderStrippingAndPrefiltering
         [TestCase("Universal Render Pipeline/Nature/SpeedTree7 Billboard")]
         [TestCase("Universal Render Pipeline/Nature/SpeedTree8_PBRLit")]
         [TestCase("Universal Render Pipeline/Complex Lit")]
-        [TestCase("Hidden/Universal Render Pipeline/BokehDepthOfField")]
         [TestCase("Hidden/Universal Render Pipeline/GaussianDepthOfField")]
         [TestCase("Hidden/Universal Render Pipeline/CameraMotionBlur")]
         [TestCase("Hidden/Universal Render Pipeline/PaniniProjection")]
-        [TestCase("Hidden/Universal Render Pipeline/Bloom")]
         [TestCase("Hidden/Universal Render Pipeline/UberPost")]
         [TestCase("Hidden/Universal Render Pipeline/ScreenSpaceShadows")]
         [TestCase("Hidden/Universal Render Pipeline/DBufferClear")]
@@ -391,11 +387,9 @@ namespace ShaderStrippingAndPrefiltering
         [TestCase("Universal Render Pipeline/Nature/SpeedTree7 Billboard", false, false, true)]
         [TestCase("Universal Render Pipeline/Nature/SpeedTree8_PBRLit", false, false, true)]
         [TestCase("Universal Render Pipeline/Complex Lit", false, false, true)]
-        [TestCase("Hidden/Universal Render Pipeline/BokehDepthOfField", false, false, true)]
         [TestCase("Hidden/Universal Render Pipeline/GaussianDepthOfField", false, false, true)]
         [TestCase("Hidden/Universal Render Pipeline/CameraMotionBlur", false, false, true)]
         [TestCase("Hidden/Universal Render Pipeline/PaniniProjection", false, false, true)]
-        [TestCase("Hidden/Universal Render Pipeline/Bloom", false, false, true)]
         [TestCase("Hidden/Universal Render Pipeline/UberPost", false, false, true)]
         [TestCase("Hidden/Universal Render Pipeline/ScreenSpaceShadows", false, false, true)]
         [TestCase("Hidden/Universal Render Pipeline/DBufferClear", false, false, true)]
@@ -544,11 +538,9 @@ namespace ShaderStrippingAndPrefiltering
         [TestCase("Universal Render Pipeline/Nature/SpeedTree7 Billboard", true, true, true)]
         [TestCase("Universal Render Pipeline/Nature/SpeedTree8_PBRLit", true, true, true)]
         [TestCase("Universal Render Pipeline/Complex Lit", true, true, true)]
-        [TestCase("Hidden/Universal Render Pipeline/BokehDepthOfField", true, true, true)]
         [TestCase("Hidden/Universal Render Pipeline/GaussianDepthOfField", true, true, true)]
         [TestCase("Hidden/Universal Render Pipeline/CameraMotionBlur", true, true, true)]
         [TestCase("Hidden/Universal Render Pipeline/PaniniProjection", true, true, true)]
-        [TestCase("Hidden/Universal Render Pipeline/Bloom", true, true, true)]
         [TestCase("Hidden/Universal Render Pipeline/UberPost", true, true, true)]
         [TestCase("Hidden/Universal Render Pipeline/ScreenSpaceShadows", true, true, true)]
         [TestCase("Hidden/Universal Render Pipeline/DBufferClear", true, true, true)]
@@ -620,11 +612,9 @@ namespace ShaderStrippingAndPrefiltering
         [TestCase("Universal Render Pipeline/Nature/SpeedTree7 Billboard")]
         [TestCase("Universal Render Pipeline/Nature/SpeedTree8_PBRLit")]
         [TestCase("Universal Render Pipeline/Complex Lit")]
-        [TestCase("Hidden/Universal Render Pipeline/BokehDepthOfField")]
         [TestCase("Hidden/Universal Render Pipeline/GaussianDepthOfField")]
         [TestCase("Hidden/Universal Render Pipeline/CameraMotionBlur")]
         [TestCase("Hidden/Universal Render Pipeline/PaniniProjection")]
-        [TestCase("Hidden/Universal Render Pipeline/Bloom")]
         [TestCase("Hidden/Universal Render Pipeline/UberPost")]
         [TestCase("Hidden/Universal Render Pipeline/ScreenSpaceShadows")]
         [TestCase("Hidden/Universal Render Pipeline/DBufferClear")]
@@ -1971,20 +1961,16 @@ namespace ShaderStrippingAndPrefiltering
         [TestCase(null)]
         [TestCase("")]
         [TestCase("Hidden/Universal Render Pipeline/UberPost")]
-        [TestCase("Hidden/Universal Render Pipeline/BokehDepthOfField")]
         [TestCase("Hidden/Universal Render Pipeline/GaussianDepthOfField")]
         [TestCase("Hidden/Universal Render Pipeline/CameraMotionBlur")]
         [TestCase("Hidden/Universal Render Pipeline/PaniniProjection")]
-        [TestCase("Hidden/Universal Render Pipeline/Bloom")]
         public void TestStripVolumeFeatures(string shaderName)
         {
             Shader shader = Shader.Find(shaderName);
             TestStripVolumeFeatures_UberPostShader(shader);
-            TestStripVolumeFeatures_BokehDepthOfFieldShader(shader);
             TestStripVolumeFeatures_GaussianDepthOfFieldShader(shader);
             TestStripVolumeFeatures_CameraMotionBlurShader(shader);
             TestStripVolumeFeatures_PaniniProjectionShader(shader);
-            TestStripVolumeFeatures_BloomShader(shader);
         }
 
         public void TestStripVolumeFeatures_UberPostShader(Shader shader)
@@ -2144,18 +2130,6 @@ namespace ShaderStrippingAndPrefiltering
             helper.IsFalse(helper.stripper.StripVolumeFeatures_UberPostShader(ref helper.data));
         }
 
-        public void TestStripVolumeFeatures_BokehDepthOfFieldShader(Shader shader)
-        {
-            bool isCorrectShader = shader == Shader.Find("Hidden/Universal Render Pipeline/BokehDepthOfField");
-            TestHelper helper;
-
-            helper = new TestHelper(shader, ShaderFeatures.None);
-            helper.AreEqual(isCorrectShader, helper.stripper.StripVolumeFeatures_BokehDepthOfFieldShader(ref helper.data));
-
-            helper = new TestHelper(shader, ShaderFeatures.None, volumeFeatures:VolumeFeatures.DepthOfField);
-            helper.IsFalse(helper.stripper.StripVolumeFeatures_BokehDepthOfFieldShader(ref helper.data));
-        }
-
         public void TestStripVolumeFeatures_GaussianDepthOfFieldShader(Shader shader)
         {
             bool isCorrectShader = shader == Shader.Find("Hidden/Universal Render Pipeline/GaussianDepthOfField");
@@ -2192,16 +2166,5 @@ namespace ShaderStrippingAndPrefiltering
             helper.IsFalse(helper.stripper.StripVolumeFeatures_PaniniProjectionShader(ref helper.data));
         }
 
-        public void TestStripVolumeFeatures_BloomShader(Shader shader)
-        {
-            bool isCorrectShader = shader == Shader.Find("Hidden/Universal Render Pipeline/Bloom");
-            TestHelper helper;
-
-            helper = new TestHelper(shader, ShaderFeatures.None);
-            helper.AreEqual(isCorrectShader, helper.stripper.StripVolumeFeatures_BloomShader(ref helper.data));
-
-            helper = new TestHelper(shader, ShaderFeatures.None, volumeFeatures:VolumeFeatures.Bloom);
-            helper.IsFalse(helper.stripper.StripVolumeFeatures_BloomShader(ref helper.data));
-        }
     }
 }
