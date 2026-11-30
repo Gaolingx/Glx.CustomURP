@@ -26,7 +26,7 @@ RenderSettings:
   m_AmbientIntensity: 2
   m_AmbientMode: 0
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
-  m_SkyboxMaterial: {fileID: 2100000, guid: 40bc3964dc59fe045b8369797a3f5add, type: 2}
+  m_SkyboxMaterial: {fileID: 2100000, guid: 8cfcf2bfc18ecde42822abad28de3dda, type: 2}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
@@ -98,7 +98,7 @@ LightmapSettings:
     m_LightProbeSampleCountMultiplier: 4
   m_LightingDataAsset: {fileID: 112000004, guid: 67496b68880a746da8667809dcd1d83f,
     type: 2}
-  m_LightingSettings: {fileID: 4890085278179872738, guid: 5a9a631f104009d4e9df8bdb41e6a4b8,
+  m_LightingSettings: {fileID: 4890085278179872738, guid: 2412748f7608a534095861cec6936da5,
     type: 2}
 --- !u!196 &4
 NavMeshSettings:
@@ -1347,7 +1347,7 @@ MonoBehaviour:
   priority: 0
   blendDistance: 0
   weight: 1
-  sharedProfile: {fileID: 11400000, guid: 0dd9a24532ccbff4e8a9184e55d5e59d, type: 2}
+  sharedProfile: {fileID: 11400000, guid: e4cbbccbce86bc5479db77b44e6a1377, type: 2}
 --- !u!4 &1471075638
 Transform:
   m_ObjectHideFlags: 0
