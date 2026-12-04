@@ -11,6 +11,13 @@
 TEXTURECUBE(_GlxProbeSkyCube);
 SAMPLER(sampler_GlxProbeSkyCube);
 float4 _GlxProbeSkyCubeHDR;
+// Matches the raster ambient probe's intensity multiplier. Skybox tint and exposure are already in
+// the default reflection cube, so only the scene-level intensity is applied here.
+float4 _GlxProbeSkyScale;
+// 0: default reflection cube (Skybox ambient). 1: RenderSettings.ambientProbe deconvolved to radiance,
+// which is the field gradient, flat colour and custom ambient modes evaluate on the raster side.
+uint _GlxProbeSkyMode;
+float4 _GlxProbeSkySH[7];
 
 // Prepared on the GPU from the published probe offset/state: ray origins never need a
 // CPU readback of the relocation offsets. meta = (mode, probeSlot, rayIndex, valid).
@@ -71,8 +78,21 @@ void GlxProbeMiss(inout GlxBasicPayload payload : SV_RayPayload)
         payload.flags = GlxMiss;
         return;
     }
-    float4 encoded = SAMPLE_TEXTURECUBE_LOD(_GlxProbeSkyCube, sampler_GlxProbeSkyCube, WorldRayDirection(), 0);
-    payload.radiance = DecodeHDREnvironment(encoded, _GlxProbeSkyCubeHDR);
+    if (_GlxProbeSkyMode == 0)
+    {
+        float4 encoded = SAMPLE_TEXTURECUBE_LOD(_GlxProbeSkyCube, sampler_GlxProbeSkyCube, WorldRayDirection(), 0);
+        payload.radiance = DecodeHDREnvironment(encoded, _GlxProbeSkyCubeHDR) * _GlxProbeSkyScale.rgb;
+    }
+    else
+    {
+        // SampleSH9 evaluates the same polynomial the raster ambient uses. Clamped at zero because the
+        // irradiance convolution rejects any sample with a negative channel, so a negative L2 lobe
+        // would drop the whole ray instead of cancelling inside the integral.
+        float4 sh[7] = {
+            _GlxProbeSkySH[0], _GlxProbeSkySH[1], _GlxProbeSkySH[2], _GlxProbeSkySH[3],
+            _GlxProbeSkySH[4], _GlxProbeSkySH[5], _GlxProbeSkySH[6] };
+        payload.radiance = max(SampleSH9(sh, WorldRayDirection()), float3(0.0, 0.0, 0.0));
+    }
     payload.hitT = GLX_PROBE_SKY_TMAX;
     payload.flags = GlxSky;
 }

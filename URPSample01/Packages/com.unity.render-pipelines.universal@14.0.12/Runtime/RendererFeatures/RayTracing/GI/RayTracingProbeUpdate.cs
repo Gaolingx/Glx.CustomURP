@@ -85,6 +85,9 @@ namespace UnityEngine.Rendering.Universal
         static readonly int s_Scene = Shader.PropertyToID("_GlxScene");
         static readonly int s_SkyCube = Shader.PropertyToID("_GlxProbeSkyCube");
         static readonly int s_SkyCubeHDR = Shader.PropertyToID("_GlxProbeSkyCubeHDR");
+        static readonly int s_SkyScale = Shader.PropertyToID("_GlxProbeSkyScale");
+        static readonly int s_SkyMode = Shader.PropertyToID("_GlxProbeSkyMode");
+        static readonly int s_SkySH = Shader.PropertyToID("_GlxProbeSkySH");
         // Published generation, read by the probe closest hit for the 1-hop feedback term and by
         // the material-side consumer. Kept as globals so one binding serves ray tracing and draws.
         // Internal so the fallback can publish an invalid snapshot when nothing is ready.
@@ -249,6 +252,19 @@ namespace UnityEngine.Rendering.Universal
                 cmd.SetRayTracingTextureParam(m_Trace, s_SkyCube, new RenderTargetIdentifier(sky));
                 cmd.SetRayTracingVectorParam(m_Trace, s_SkyCubeHDR, ReflectionProbe.defaultTextureHDRDecodeValues);
             }
+            // The raster ambient probe carries RenderSettings.ambientIntensity, so a sky sample has to
+            // carry it too or full probe coverage trades a boosted ambient for a dimmer one. Skybox
+            // tint and exposure need no term: the default reflection cube is rendered from the skybox
+            // material, so they are already in the sampled radiance.
+            // Gradient, flat colour and custom ambient have no cube at all: the raster path evaluates
+            // RenderSettings.ambientProbe, which already folds in whatever those modes use, so the miss
+            // shader emits the radiance field that convolves back to that same SH.
+            bool skyboxAmbient = RenderSettings.ambientMode == AmbientMode.Skybox;
+            float skyScale = skyboxAmbient ? RenderSettings.ambientIntensity : 1f;
+            cmd.SetRayTracingVectorParam(m_Trace, s_SkyScale, new Vector4(skyScale, skyScale, skyScale, 1f));
+            cmd.SetRayTracingIntParam(m_Trace, s_SkyMode, skyboxAmbient ? 0 : 1);
+            if (!skyboxAmbient)
+                cmd.SetRayTracingVectorArrayParam(m_Trace, s_SkySH, BuildSkyRadianceSH());
             // The batch traces from the previously published offset/state, so the hit shader can
             // read that same generation for one 8-neighbour feedback query (never this batch's
             // write targets). First batch has no published generation.
@@ -350,6 +366,28 @@ namespace UnityEngine.Rendering.Universal
             if (cmd == null || !m_Allocated || m_BatchVersion == 0) return false;
             BindSnapshotGlobals(cmd, m_Publish);
             return true;
+        }
+
+        static readonly Vector4[] s_SkyRadianceSH = new Vector4[7];
+
+        // Radiance field whose clamped-cosine convolution reproduces RenderSettings.ambientProbe, packed
+        // in the unity_SHAr..unity_SHC layout SampleSH9 evaluates. The stored probe is already convolved
+        // with Unity's per-band coefficients {1, 2/3, 1/4} (kClampedCosineCoefs), so each band is scaled
+        // by its reciprocal. The shader basis has no (3z^2 - 1) term, so the z^2 slot takes 3x the
+        // deconvolved L20 coefficient and the constant slot gives that coefficient back.
+        static Vector4[] BuildSkyRadianceSH()
+        {
+            SphericalHarmonicsL2 probe = RenderSettings.ambientProbe;
+            for (int c = 0; c < 3; ++c)
+            {
+                float l20 = 4f * probe[c, 6];
+                s_SkyRadianceSH[c] = new Vector4(
+                    1.5f * probe[c, 3], 1.5f * probe[c, 1], 1.5f * probe[c, 2], probe[c, 0] - l20);
+                s_SkyRadianceSH[3 + c] = new Vector4(
+                    4f * probe[c, 4], 4f * probe[c, 5], 3f * l20, 4f * probe[c, 7]);
+            }
+            s_SkyRadianceSH[6] = new Vector4(4f * probe[0, 8], 4f * probe[1, 8], 4f * probe[2, 8], 0f);
+            return s_SkyRadianceSH;
         }
 
         void BindMasks(CommandBuffer cmd, int kernel, int publish)
