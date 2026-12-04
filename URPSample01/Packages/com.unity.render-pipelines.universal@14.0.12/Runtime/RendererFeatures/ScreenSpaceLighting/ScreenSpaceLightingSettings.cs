@@ -61,7 +61,7 @@ namespace UnityEngine.Rendering.Universal
         [SerializeField, Min(0.01f)] internal float probeGridSpacing = 1f;
         [SerializeField, Tooltip("Probe counts per axis. The producer clamps each axis to 16 (atlas texture size), so a larger authored axis is truncated: 32 x 16 x 32 runs as 16 x 16 x 16.")]
         internal Vector3Int probeGridCounts = new Vector3Int(8, 4, 8);
-        [SerializeField, Range(1, 1024), Tooltip("Probes updated per batch. Raising it raises the per-frame ray budget and shortens a full sweep, prioritizing convergence over frame time.")]
+        [SerializeField, Min(1), Tooltip("Probes updated per frame. At the probe count every probe updates every frame and the rolling sweep disappears. Higher values cost frame time.")]
         internal int probeBatchSize = 16;
         [SerializeField, Range(32, 1024), Tooltip("Rays traced per probe visit, including the 32 fixed maintenance rays. Raising it lowers the noise each visit writes into the cache, prioritizing quality over frame time.")]
         internal int probeRaysPerProbe = 128;

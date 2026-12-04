@@ -16,7 +16,8 @@ namespace UnityEditor.Rendering.Universal
         {
             "probeGridOrigin", "probeGridSpacing", "probeGridCounts",
             "probeBatchSize", "probeRaysPerProbe", "probeHysteresis",
-            "probeFeedback", "probeRelocation", "probeClassification", "probeCoverage"
+            "probeFeedback", "probeRelocation", "probeClassification", "probeCoverage",
+            "probeNormalBias", "probeViewBias"
         };
 
         internal static readonly string[] k_DebugFields = { "debugMode", "debugMip" };

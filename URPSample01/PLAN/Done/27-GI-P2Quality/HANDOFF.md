@@ -12,7 +12,7 @@
 | C# 编辑器 | `dotnet build Unity.RenderPipelines.Universal.Editor.csproj` | 0 error |
 | EditMode + HLSL 导入 | `Unity.exe -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -assemblyNames Unity.RayTracing.Tests.Editor` | 34 passed / 1 failed（`RayTracingT2Tests.ManualSceneKnownVectors`，既有失败）；`Shader error` = 0 |
 
-证据：[G1](validation/G1/Win64-Editor/Tests-Assembly.xml)（SHA-1 `af356cf7…`）、[G2](validation/G2/Win64-Editor/Tests-Assembly.xml)（SHA-1 `dcdbfc1c…`）、[G3](validation/G3/Win64-Editor/Tests-Assembly.xml)（SHA-1 `30944ef1…`）、[G4](validation/G4/Win64-Editor/Tests-Assembly.xml)（SHA-1 `80428e10…`）、[G5](validation/G5/Win64-Editor/Tests-Assembly.xml)（SHA-1 `7d544fa4…`，bias 符号修正）。原始 Unity 日志留本地，不入库。
+证据：[G1](validation/G1/Win64-Editor/Tests-Assembly.xml)（SHA-1 `af356cf7…`）、[G2](validation/G2/Win64-Editor/Tests-Assembly.xml)（SHA-1 `dcdbfc1c…`）、[G3](validation/G3/Win64-Editor/Tests-Assembly.xml)（SHA-1 `30944ef1…`）、[G4](validation/G4/Win64-Editor/Tests-Assembly.xml)（SHA-1 `80428e10…`）、[G5](validation/G5/Win64-Editor/Tests-Assembly.xml)（SHA-1 `7d544fa4…`，bias 符号修正）、[G6](validation/G6/Win64-Editor/Tests-Assembly.xml)（SHA-1 `771f9bee…`，batch 上限开放）。原始 Unity 日志留本地，不入库。
 
 ## 一、射线随机化（已提交）
 
@@ -52,7 +52,6 @@
 **未取：** 玩家侧 A/B（边界淡出是否消除了接缝、bias 是否引入漏光）。
 
 ## 四、探针图集调试视图（已提交）
-
 原先只能通过 `SaveAtlas` 落盘或 `ReadProbe` 同步回读来看图集，没有屏幕视图。新增两个 debug 模式：
 
 - `ProbeIrradianceAtlas = 17`（rgb）、`ProbeDistanceAtlas = 18`（rg = 距离一阶/二阶矩）。
@@ -61,6 +60,12 @@
 - 探针回退未运行或尚未发布时 `TryGetDebugSource` 返回 false，调试 pass 不画任何东西，相机颜色保持正常画面。
 
 **未取：** 屏幕截图证据。本轮只验证了 shader 导入与 C# 编译，没有在编辑器里实际打开过这两个视图。
+
+## 五、batch 上限开放（已提交）
+
+`probeBatchSize` 的 `[Range(1, 1024)]` 改成 `[Min(1)]`，Inspector 里可以直接键入数字。原因：生产者自己的上限是探针总数（`RayTracingProbeUpdate.cs` 里 `Mathf.Clamp(budget, 1, count)`），而 `16 × 8 × 16 = 2048` 的网格用 1024 永远是"半个体积先更新"，屏幕上就是一个滚动的 slab。等于探针总数时每帧全量更新，滚动波消失（`m_Rotation` 在 `budget == count` 时自动回到原值）。
+
+**未取：** `budget = count` 时的帧时间。`2048 × 512` 是每帧 1,048,576 条射线、射线/结果缓冲约 72 MiB；建议配 `probeRaysPerProbe = 128`（`2048 × 128` = 262k 射线/帧，滞回 0.75 的 4 帧窗口内每探针仍累积约 512 条有效射线），但这组数字没有实测。
 
 ## 已知影响
 
