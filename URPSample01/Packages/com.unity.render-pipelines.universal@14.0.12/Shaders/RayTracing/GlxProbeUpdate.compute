@@ -193,6 +193,16 @@ void ProbePrepare(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
     if (rayIndex == 0) InterlockedAdd(_GlxProbeCounters[active ? 5u : 6u], 1);
 }
 
+// One thread group owns one probe, and every interior texel of the tile convolves over the same
+// ray set. Staging the rays in groupshared memory in chunks keeps the result and ray buffers read
+// once per group instead of once per texel, while the accumulation order stays ray-ascending.
+#define GLX_IRR_RAY_CHUNK 128
+#define GLX_DIST_RAY_CHUNK 256
+groupshared float4 gsIrrRadiance[GLX_IRR_RAY_CHUNK];
+groupshared float4 gsIrrDirection[GLX_IRR_RAY_CHUNK];
+groupshared float4 gsDistPayload[GLX_DIST_RAY_CHUNK];
+groupshared float4 gsDistDirection[GLX_DIST_RAY_CHUNK];
+
 // Cosine-weighted convolution, G1 convention: E = pi * sum(w L) / sum(w).
 // Only rays 32..R-1 contribute; the fixed maintenance prefix is excluded. A sky sample is a
 // radiance sample like a hit (the miss shader already decided the ray escaped all geometry).
@@ -207,51 +217,72 @@ void ProbeIrradiance(uint3 id : SV_DispatchThreadID)
     bool interior = id.x >= 1u && id.x <= IRR_INTERIOR && id.y >= 1u && id.y <= IRR_INTERIOR;
     uint2 tileBase = uint2((probe % PROBES_PER_ROW) * IRR_TILE, (probe / PROBES_PER_ROW) * IRR_TILE);
 
-    if (active && interior)
+    uint base = slot * _GlxProbeRaysPerProbe;
+    uint convolveRays = _GlxProbeRaysPerProbe - 32u;
+    uint lane = id.y * IRR_TILE + id.x;
+    uint groupSize = IRR_TILE * IRR_TILE;
+    float3 normal = GlxOctNormal(IRR_INTERIOR, (int)id.x - 1, (int)id.y - 1);
+    float3 sum = 0;
+    float denominator = 0;
+
+    for (uint chunk = 0u; chunk < convolveRays; chunk += (uint)GLX_IRR_RAY_CHUNK)
     {
-        float3 normal = GlxOctNormal(IRR_INTERIOR, (int)id.x - 1, (int)id.y - 1);
-        float3 sum = 0;
-        float denominator = 0;
-        uint base = slot * _GlxProbeRaysPerProbe;
-        [loop] for (uint i = 32u; i < _GlxProbeRaysPerProbe; ++i)
+        uint chunkCount = min((uint)GLX_IRR_RAY_CHUNK, convolveRays - chunk);
+        for (uint i = lane; i < chunkCount; i += groupSize)
         {
-            GlxProbePayload p = _GlxProbeResults[base + i];
-            if ((p.flags & (GLX_HIT | GLX_SKY)) == 0) continue; // unresolved carries no sample
-            if (!all(isfinite(p.radiance)) || any(p.radiance < 0)) continue;
-            float w = saturate(dot(normal, _GlxProbeRays[base + i].directionTMax.xyz));
-            if (w <= 0) continue;
-            sum += w * p.radiance;
-            denominator += w;
+            GlxProbePayload p = _GlxProbeResults[base + 32u + chunk + i];
+            gsIrrRadiance[i] = float4(p.radiance, asfloat(p.flags));
+            gsIrrDirection[i] = _GlxProbeRays[base + 32u + chunk + i].directionTMax;
         }
-        if (denominator > 0)
+        AllMemoryBarrierWithGroupSync();
+
+        if (active && interior)
         {
-            uint2 texel = tileBase + id.xy;
-            float3 current = PI * sum / denominator;
-            float3 value = current;
-            if (_GlxProbePublished[probe] != 0)
+            [loop] for (uint i = 0u; i < chunkCount; ++i)
             {
-                // Blend in the gamma-5 storage domain like RTXGI, so its absolute thresholds
-                // apply to a perceptual range: linear E exceeds 1 routinely and would keep
-                // tripping the change detector.
-                float3 previous = _GlxProbeIrrPrev[texel].rgb;
-                float3 currentEnc = pow(max(current, 0.0), 0.2);
-                float3 previousEnc = pow(max(previous, 0.0), 0.2);
-                float hysteresis = _GlxProbePreviousWeight;
-                float3 delta = currentEnc - previousEnc;
-                if (GlxMax3(previousEnc - currentEnc) > 0.2) // probeIrradianceThreshold
-                    hysteresis = max(0.0, hysteresis - 0.75);
-                if (GlxLuminance(delta) > 1.0) // probeBrightnessThreshold
-                    delta *= 0.25;
-                float3 lerpDelta = (1.0 - hysteresis) * delta;
-                const float minDelta = 1.0 / 1024.0;
-                if (GlxMax3(currentEnc) < GlxMax3(previousEnc))
-                    lerpDelta = min(max(minDelta, abs(lerpDelta)), abs(delta)) * sign(lerpDelta);
-                value = pow(max(previousEnc + lerpDelta, 0.0), 5.0);
+                float4 packed = gsIrrRadiance[i];
+                if ((asuint(packed.w) & (GLX_HIT | GLX_SKY)) == 0) continue; // unresolved carries no sample
+                float3 radiance = packed.rgb;
+                if (!all(isfinite(radiance)) || any(radiance < 0)) continue;
+                float w = saturate(dot(normal, gsIrrDirection[i].xyz));
+                if (w <= 0) continue;
+                sum += w * radiance;
+                denominator += w;
             }
-            if (!all(isfinite(value))) value = 0;
-            _GlxProbeIrrWrite[texel] = float4(value, 1);
-            InterlockedOr(_GlxProbeUpdated[probe], 1u);
         }
+
+        // The next chunk overwrites the staged rays, so every reader has to be done first.
+        AllMemoryBarrierWithGroupSync();
+    }
+
+    if (active && interior && denominator > 0)
+    {
+        uint2 texel = tileBase + id.xy;
+        float3 current = PI * sum / denominator;
+        float3 value = current;
+        if (_GlxProbePublished[probe] != 0)
+        {
+            // Blend in the gamma-5 storage domain like RTXGI, so its absolute thresholds
+            // apply to a perceptual range: linear E exceeds 1 routinely and would keep
+            // tripping the change detector.
+            float3 previous = _GlxProbeIrrPrev[texel].rgb;
+            float3 currentEnc = pow(max(current, 0.0), 0.2);
+            float3 previousEnc = pow(max(previous, 0.0), 0.2);
+            float hysteresis = _GlxProbePreviousWeight;
+            float3 delta = currentEnc - previousEnc;
+            if (GlxMax3(previousEnc - currentEnc) > 0.2) // probeIrradianceThreshold
+                hysteresis = max(0.0, hysteresis - 0.75);
+            if (GlxLuminance(delta) > 1.0) // probeBrightnessThreshold
+                delta *= 0.25;
+            float3 lerpDelta = (1.0 - hysteresis) * delta;
+            const float minDelta = 1.0 / 1024.0;
+            if (GlxMax3(currentEnc) < GlxMax3(previousEnc))
+                lerpDelta = min(max(minDelta, abs(lerpDelta)), abs(delta)) * sign(lerpDelta);
+            value = pow(max(previousEnc + lerpDelta, 0.0), 5.0);
+        }
+        if (!all(isfinite(value))) value = 0;
+        _GlxProbeIrrWrite[texel] = float4(value, 1);
+        InterlockedOr(_GlxProbeUpdated[probe], 1u);
     }
     AllMemoryBarrierWithGroupSync();
     if (active)
@@ -275,33 +306,53 @@ void ProbeDistance(uint3 id : SV_DispatchThreadID)
     bool interior = id.x >= 1u && id.x <= DIST_INTERIOR && id.y >= 1u && id.y <= DIST_INTERIOR;
     uint2 tileBase = uint2((probe % PROBES_PER_ROW) * DIST_TILE, (probe / PROBES_PER_ROW) * DIST_TILE);
 
-    if (active && interior)
+    uint base = slot * _GlxProbeRaysPerProbe;
+    uint convolveRays = _GlxProbeRaysPerProbe - 32u;
+    uint lane = id.y * DIST_TILE + id.x;
+    uint groupSize = DIST_TILE * DIST_TILE;
+    float3 normal = GlxOctNormal(DIST_INTERIOR, (int)id.x - 1, (int)id.y - 1);
+    float sum = 0, sumSq = 0, denominator = 0;
+
+    for (uint chunk = 0u; chunk < convolveRays; chunk += (uint)GLX_DIST_RAY_CHUNK)
     {
-        float3 normal = GlxOctNormal(DIST_INTERIOR, (int)id.x - 1, (int)id.y - 1);
-        float sum = 0, sumSq = 0, denominator = 0;
-        uint base = slot * _GlxProbeRaysPerProbe;
-        [loop] for (uint i = 32u; i < _GlxProbeRaysPerProbe; ++i)
+        uint chunkCount = min((uint)GLX_DIST_RAY_CHUNK, convolveRays - chunk);
+        for (uint i = lane; i < chunkCount; i += groupSize)
         {
-            GlxProbePayload p = _GlxProbeResults[base + i];
-            if ((p.flags & (GLX_HIT | GLX_SKY)) == 0) continue;
-            // Narrow lobe: a cosine-weighted moment map is too blurred to separate near and
-            // far hits per octahedral texel, which weakens the query-time Chebyshev test.
-            float w = pow(saturate(dot(normal, _GlxProbeRays[base + i].directionTMax.xyz)), 64.0);
-            if (w <= 0) continue;
-            float d = min(max(p.hitT, 0.0), _GlxProbeMomentCap);
-            sum += w * d;
-            sumSq += w * d * d;
-            denominator += w;
+            GlxProbePayload p = _GlxProbeResults[base + 32u + chunk + i];
+            gsDistPayload[i] = float4(p.hitT, asfloat(p.flags), 0, 0);
+            gsDistDirection[i] = _GlxProbeRays[base + 32u + chunk + i].directionTMax;
         }
-        if (denominator > 0)
+        AllMemoryBarrierWithGroupSync();
+
+        if (active && interior)
         {
-            uint2 texel = tileBase + id.xy;
-            float2 current = float2(sum, sumSq) / denominator;
-            bool published = _GlxProbePublished[probe] != 0;
-            float2 value = published ? lerp(current, _GlxProbeDistPrev[texel], _GlxProbePreviousWeight) : current;
-            if (!all(isfinite(value))) value = 0;
-            _GlxProbeDistWrite[texel] = value;
+            [loop] for (uint i = 0u; i < chunkCount; ++i)
+            {
+                float4 packed = gsDistPayload[i];
+                if ((asuint(packed.y) & (GLX_HIT | GLX_SKY)) == 0) continue;
+                // Narrow lobe: a cosine-weighted moment map is too blurred to separate near and
+                // far hits per octahedral texel, which weakens the query-time Chebyshev test.
+                float w = pow(saturate(dot(normal, gsDistDirection[i].xyz)), 64.0);
+                if (w <= 0) continue;
+                float d = min(max(packed.x, 0.0), _GlxProbeMomentCap);
+                sum += w * d;
+                sumSq += w * d * d;
+                denominator += w;
+            }
         }
+
+        // The next chunk overwrites the staged rays, so every reader has to be done first.
+        AllMemoryBarrierWithGroupSync();
+    }
+
+    if (active && interior && denominator > 0)
+    {
+        uint2 texel = tileBase + id.xy;
+        float2 current = float2(sum, sumSq) / denominator;
+        bool published = _GlxProbePublished[probe] != 0;
+        float2 value = published ? lerp(current, _GlxProbeDistPrev[texel], _GlxProbePreviousWeight) : current;
+        if (!all(isfinite(value))) value = 0;
+        _GlxProbeDistWrite[texel] = value;
     }
     AllMemoryBarrierWithGroupSync();
     if (active)

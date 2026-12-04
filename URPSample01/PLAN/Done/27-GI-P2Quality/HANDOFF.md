@@ -12,7 +12,7 @@
 | C# 编辑器 | `dotnet build Unity.RenderPipelines.Universal.Editor.csproj` | 0 error |
 | EditMode + HLSL 导入 | `Unity.exe -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -assemblyNames Unity.RayTracing.Tests.Editor` | 34 passed / 1 failed（`RayTracingT2Tests.ManualSceneKnownVectors`，既有失败）；`Shader error` = 0 |
 
-证据：[Tests-Assembly.xml](validation/G1/Win64-Editor/Tests-Assembly.xml)（SHA-1 `af356cf7…`）。原始 Unity 日志留本地，不入库。
+证据：[G1](validation/G1/Win64-Editor/Tests-Assembly.xml)（SHA-1 `af356cf7…`）、[G2](validation/G2/Win64-Editor/Tests-Assembly.xml)（SHA-1 `dcdbfc1c…`）。原始 Unity 日志留本地，不入库。
 
 ## 一、射线随机化（已提交）
 
@@ -22,7 +22,16 @@
 - 每个批次一个旋转，批次内所有 probe 共用；固定 32 条维护射线仍然不旋转。
 - 删除 `GlxRotateY`（死代码）。
 
-## 二、卷积共享缓存（待做）
+## 二、卷积共享缓存（已提交）
+
+`ProbeIrradiance` / `ProbeDistance` 原来让**每个内区 texel 各自**重读整条射线集：辐照度 36 texel × 96 射线、距离图 196 texel × 96 射线，全部是全局内存读。现在每组（一个 probe）先按 chunk 把射线载荷与方向暂存进 groupshared，再让所有 texel 复用：
+
+- 辐照度 chunk = 128（8×8=64 线程，每线程 2 条），距离图 chunk = 256（16×16=256 线程）。
+- 累积顺序仍是射线升序，**数值逐位不变**；过滤条件（flags / 非有限 / 负值 / `w<=0`）原样保留。
+- 屏障全部放在组一致的位置：chunk 装载后一次、覆盖前一次。不活跃或非内区线程照样参与装载与屏障。
+- groupshared 容量与 `raysPerProbe` 上限（1024）解耦，chunk 化后占用约 4 KB / 8 KB。
+
+**未取：** GPU ms。共享缓存只减少全局读，收益需在实机帧时间上量，本轮没有量。
 
 ## 三、查询 bias 与体积淡出（待做）
 
