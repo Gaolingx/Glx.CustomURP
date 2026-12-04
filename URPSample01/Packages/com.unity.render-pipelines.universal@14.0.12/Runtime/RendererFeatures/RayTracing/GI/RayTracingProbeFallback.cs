@@ -33,6 +33,13 @@ namespace UnityEngine.Rendering.Universal
         internal long producerBytes => m_Producer != null ? m_Producer.residentBytes : 0;
         internal RayTracingProbeConfig config => m_Config;
 
+        // Debug views of the last generation the producer published. Gated on ready rather than on
+        // the current frame's eligibility, so the view shows the atlas a camera would still sample.
+        internal RenderTexture publishedIrradiance =>
+            m_Producer != null && m_Producer.ready ? m_Producer.publishedIrradiance : null;
+        internal RenderTexture publishedDistance =>
+            m_Producer != null && m_Producer.ready ? m_Producer.publishedDistance : null;
+
         // Validation hooks: read the published probe data of the integrated producer (not a fixture
         // copy) so an image check can be tied to the exact state the material sampled.
         internal Vector4[] ReadProbeData() =>

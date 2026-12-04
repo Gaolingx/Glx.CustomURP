@@ -12,7 +12,7 @@
 | C# 编辑器 | `dotnet build Unity.RenderPipelines.Universal.Editor.csproj` | 0 error |
 | EditMode + HLSL 导入 | `Unity.exe -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -assemblyNames Unity.RayTracing.Tests.Editor` | 34 passed / 1 failed（`RayTracingT2Tests.ManualSceneKnownVectors`，既有失败）；`Shader error` = 0 |
 
-证据：[G1](validation/G1/Win64-Editor/Tests-Assembly.xml)（SHA-1 `af356cf7…`）、[G2](validation/G2/Win64-Editor/Tests-Assembly.xml)（SHA-1 `dcdbfc1c…`）、[G3](validation/G3/Win64-Editor/Tests-Assembly.xml)（SHA-1 `30944ef1…`）。原始 Unity 日志留本地，不入库。
+证据：[G1](validation/G1/Win64-Editor/Tests-Assembly.xml)（SHA-1 `af356cf7…`）、[G2](validation/G2/Win64-Editor/Tests-Assembly.xml)（SHA-1 `dcdbfc1c…`）、[G3](validation/G3/Win64-Editor/Tests-Assembly.xml)（SHA-1 `30944ef1…`）、[G4](validation/G4/Win64-Editor/Tests-Assembly.xml)（SHA-1 `80428e10…`）。原始 Unity 日志留本地，不入库。
 
 ## 一、射线随机化（已提交）
 
@@ -50,7 +50,16 @@
 
 **未取：** 玩家侧 A/B（边界淡出是否消除了接缝、bias 是否引入漏光）。
 
-## 四、探针图集调试视图（待做）
+## 四、探针图集调试视图（已提交）
+
+原先只能通过 `SaveAtlas` 落盘或 `ReadProbe` 同步回读来看图集，没有屏幕视图。新增两个 debug 模式：
+
+- `ProbeIrradianceAtlas = 17`（rgb）、`ProbeDistanceAtlas = 18`（rg = 距离一阶/二阶矩）。
+- 新 shader pass `SSLProbeAtlasView`（materialPass 2）用 **point** 采样，避免在每个 probe tile 的 1 texel 边距之间插值；输出模式新增 4 = `rg`。它复用 HLSLINCLUDE 里已有的 `TEXTURE2D_X(_SslDebugTexture)` 声明（探针生产者只在非 XR 相机上跑，这里就是普通 2D）。
+- 生产者暴露 `publishedIrradiance` / `publishedDistance`（读 `m_Publish` 那一侧，不是批次的写目标）；回退层按 `ready`（已分配且至少发布过一代）决定是否给出，调试视图看的是材质真正采样的那一代。
+- 探针回退未运行或尚未发布时 `TryGetDebugSource` 返回 false，调试 pass 不画任何东西，相机颜色保持正常画面。
+
+**未取：** 屏幕截图证据。本轮只验证了 shader 导入与 C# 编译，没有在编辑器里实际打开过这两个视图。
 
 ## 已知影响
 

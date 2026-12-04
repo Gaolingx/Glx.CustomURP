@@ -17,6 +17,7 @@ namespace UnityEngine.Rendering.Universal
         ScreenSpaceLightingSsrPass m_SsrPass;
         ScreenSpaceLightingTransparentDepthNormalsPass m_TransparentDepthNormalsPass;
         ScreenSpaceLightingTransparentSsrPass m_TransparentSsrPass;
+        RayTracingProbeFallback m_ProbeFallback;
         readonly MaterialPropertyBlock m_PropertyBlock = new MaterialPropertyBlock();
 
 #if UNITY_EDITOR
@@ -44,6 +45,9 @@ namespace UnityEngine.Rendering.Universal
             m_TransparentSsrPass = transparentSsrPass;
         }
 
+        internal void SetProbeFallback(RayTracingProbeFallback probeFallback) =>
+            m_ProbeFallback = probeFallback;
+
         public override void Execute(ScriptableRenderContext context, ref RenderingData renderingData)
         {
 #if UNITY_EDITOR
@@ -57,8 +61,9 @@ namespace UnityEngine.Rendering.Universal
             if (material == null || colorTarget == null)
                 return;
 
-            int materialPass = m_Settings.debugMode == ScreenSpaceLightingDebugMode.CameraDepth ? 1 : 0;
-            if (materialPass == 0)
+            int materialPass = m_Settings.debugMode == ScreenSpaceLightingDebugMode.CameraDepth ? 1
+                : IsProbeAtlasMode(m_Settings.debugMode) ? 2 : 0;
+            if (materialPass != 1)
             {
                 if (!TryGetDebugSource(out var texture, out var uvScaleOffset, out var mipLevel, out var outputMode))
                     return;
@@ -80,6 +85,10 @@ namespace UnityEngine.Rendering.Universal
 
             ScreenSpaceLightingXr.RestoreFoveatedRendering(cmd, foveationDisabled);
         }
+
+        static bool IsProbeAtlasMode(ScreenSpaceLightingDebugMode mode) =>
+            mode == ScreenSpaceLightingDebugMode.ProbeIrradianceAtlas ||
+            mode == ScreenSpaceLightingDebugMode.ProbeDistanceAtlas;
 
         bool TryGetDebugSource(out Texture texture, out Vector4 uvScaleOffset, out float mipLevel, out int outputMode)
         {
@@ -211,6 +220,23 @@ namespace UnityEngine.Rendering.Universal
                         return false;
                     outputMode = m_Settings.debugMode == ScreenSpaceLightingDebugMode.SsrTransparentWeight ? 3 : 1;
                     texture = m_TransparentSsrPass.outputTexture.rt;
+                    return true;
+                }
+                case ScreenSpaceLightingDebugMode.ProbeIrradianceAtlas:
+                {
+                    // The published generation, so the view shows the tiles the material sampled.
+                    var atlas = m_ProbeFallback != null ? m_ProbeFallback.publishedIrradiance : null;
+                    if (atlas == null) return false;
+                    outputMode = 1;
+                    texture = atlas;
+                    return true;
+                }
+                case ScreenSpaceLightingDebugMode.ProbeDistanceAtlas:
+                {
+                    var atlas = m_ProbeFallback != null ? m_ProbeFallback.publishedDistance : null;
+                    if (atlas == null) return false;
+                    outputMode = 4;
+                    texture = atlas;
                     return true;
                 }
                 default:

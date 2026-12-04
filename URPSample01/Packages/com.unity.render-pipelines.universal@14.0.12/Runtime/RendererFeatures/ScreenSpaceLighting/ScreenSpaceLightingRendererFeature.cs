@@ -227,6 +227,7 @@ namespace UnityEngine.Rendering.Universal
             m_ColorHistoryCapturePass.Setup(history, m_Settings.resources);
             m_DebugPass.Setup(history, m_Settings, m_SsgiPass, m_SsrPass,
                 m_TransparentDepthNormalsPass, m_TransparentSsrPass);
+            m_DebugPass.SetProbeFallback(m_ProbeFallback);
 
 #if UNITY_EDITOR
             // SSGI and SSR both reproject previous history with camera motion. Scene View and other

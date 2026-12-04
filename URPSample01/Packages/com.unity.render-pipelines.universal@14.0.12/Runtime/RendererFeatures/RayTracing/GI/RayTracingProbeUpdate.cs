@@ -156,6 +156,10 @@ namespace UnityEngine.Rendering.Universal
         internal bool directionsFrozen => m_Config.freezeDirections;
         internal bool ready => m_Allocated && m_BatchVersion > 0;
 
+        // Debug views read the published generation, never the batch write target.
+        internal RenderTexture publishedIrradiance => m_Allocated ? m_Irr[m_Publish] : null;
+        internal RenderTexture publishedDistance => m_Allocated ? m_Dist[m_Publish] : null;
+
         // Query-side biases are settings, not producer config: they move the lookup point and must
         // not trigger a cold restart of the atlas.
         internal void SetQueryBias(float normalBias, float viewBias)

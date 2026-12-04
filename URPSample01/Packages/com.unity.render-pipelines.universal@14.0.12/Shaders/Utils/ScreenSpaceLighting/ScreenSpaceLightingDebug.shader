@@ -87,6 +87,33 @@ Shader "Hidden/Universal Render Pipeline/ScreenSpaceLighting/Debug"
                 }
             ENDHLSL
         }
+
+        // 2 - Published probe atlases. The view must show the stored texels, so this pass point
+        // samples instead of filtering across the per-probe tile gutters. The probe producer only
+        // runs for non-XR cameras, so the shared TEXTURE2D_X declaration is a plain 2D here.
+        Pass
+        {
+            Name "SSLProbeAtlasView"
+            HLSLPROGRAM
+                #pragma vertex Vert
+                #pragma fragment FragProbeAtlas
+
+                float4 FragProbeAtlas(Varyings input) : SV_Target
+                {
+                    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+
+                    float2 uv = input.texcoord * _SslDebugUvScaleOffset.xy + _SslDebugUvScaleOffset.zw;
+                    float4 value = SAMPLE_TEXTURE2D_X_LOD(_SslDebugTexture, sampler_PointClamp, uv, 0);
+
+                    // 4: distance moments (mean, mean square); 1: irradiance rgb; 0: red only.
+                    if (_SslDebugOutput == 4)
+                        return float4(value.rg, 0.0, 1.0);
+                    if (_SslDebugOutput == 1)
+                        return float4(value.rgb, 1.0);
+                    return float4(value.rrr, 1.0);
+                }
+            ENDHLSL
+        }
     }
     Fallback Off
 }

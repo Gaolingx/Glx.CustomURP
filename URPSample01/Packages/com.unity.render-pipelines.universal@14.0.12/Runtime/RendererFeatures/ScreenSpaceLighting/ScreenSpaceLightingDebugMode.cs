@@ -40,5 +40,9 @@ namespace UnityEngine.Rendering.Universal
         SsrTransparentRaw = 15,
         /// <summary>Blend weight of the transparent SSR result. Black means the material keeps the reflection probe.</summary>
         SsrTransparentWeight = 16,
+        /// <summary>Published probe irradiance atlas, one 8x8 octahedral tile per probe.</summary>
+        ProbeIrradianceAtlas = 17,
+        /// <summary>Published probe distance-moment atlas (r = mean, g = mean square), one 16x16 tile per probe.</summary>
+        ProbeDistanceAtlas = 18,
     }
 }
