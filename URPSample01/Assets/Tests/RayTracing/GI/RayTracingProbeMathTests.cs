@@ -193,21 +193,54 @@ namespace UnityEditor.Rendering.Universal.Tests
         [Test]
         public void VolumeWeightFadesOneSpacingOutsideTheGrid()
         {
-            var origin = new Vector3(-3.5f, 0.5f, -3.5f);
+            // 8x4x8 probes at spacing 1 span x/z -3.5..3.5 and y 0.5..3.5, so the centre is (0,2,0).
+            var center = new Vector3(0, 2, 0);
+            var extents = new Vector3(3.5f, 1.5f, 3.5f);
+            var spacing = Vector3.one;
+            Near(VolumeWeight(new Vector3(0, 2, 0), center, extents, spacing, Quaternion.identity), 1);
+            Near(VolumeWeight(new Vector3(3.5f, 2, 3.5f), center, extents, spacing, Quaternion.identity), 1); // outermost probe
+            Near(VolumeWeight(new Vector3(4f, 2, 0), center, extents, spacing, Quaternion.identity), .5); // half a spacing out
+            Near(VolumeWeight(new Vector3(4.5f, 2, 0), center, extents, spacing, Quaternion.identity), 0); // a full spacing out
+            Near(VolumeWeight(new Vector3(4f, 2, 4f), center, extents, spacing, Quaternion.identity), .25); // two axes
+            Near(VolumeWeight(new Vector3(0, 0f, 0), center, extents, spacing, Quaternion.identity), .5); // half a spacing below the grid
+        }
+
+        [Test]
+        public void RotatedVolumeWeightMeasuresInVolumeSpace()
+        {
+            // A quarter turn about Y swaps the box's world X and Z roles: world Z is measured
+            // against the volume's X extent, world X against its Z extent.
+            var center = new Vector3(0, 2, 0);
+            var extents = new Vector3(3.5f, 1.5f, 1.5f);
+            var spacing = Vector3.one;
+            var rotation = Quaternion.Euler(0, 90, 0);
+            Near(VolumeWeight(new Vector3(0, 2, 0), center, extents, spacing, rotation), 1);
+            Near(VolumeWeight(new Vector3(0, 2, 3.5f), center, extents, spacing, rotation), 1); // outermost probe
+            Near(VolumeWeight(new Vector3(0, 2, 4f), center, extents, spacing, rotation), .5); // half a spacing out
+            // Unrotated this point sits on the outermost probe; rotated it is two spacings past the
+            // short axis, so the blend is gone.
+            Near(VolumeWeight(new Vector3(3.5f, 2, 0), center, extents, spacing, rotation), 0);
+            Near(VolumeWeight(new Vector3(3.5f, 2, 0), center, extents, spacing, Quaternion.identity), 1);
+            Near(VolumeWeight(new Vector3(0, 0f, 0), center, extents, spacing, rotation), .5); // below the grid is unchanged
+        }
+
+        [Test]
+        public void ProbeIndexIsYUpWithXMajorSlices()
+        {
             var counts = new Vector3Int(8, 4, 8);
-            const float spacing = 1f;
-            // The box spans x/z -3.5..3.5 and y 0.5..3.5, so its centre is (0,2,0).
-            Near(VolumeWeight(new Vector3(0, 2, 0), origin, counts, spacing), 1);
-            Near(VolumeWeight(new Vector3(3.5f, 2, 3.5f), origin, counts, spacing), 1); // outermost probe
-            Near(VolumeWeight(new Vector3(4f, 2, 0), origin, counts, spacing), .5); // half a spacing out
-            Near(VolumeWeight(new Vector3(4.5f, 2, 0), origin, counts, spacing), 0); // a full spacing out
-            Near(VolumeWeight(new Vector3(4f, 2, 4f), origin, counts, spacing), .25); // two axes
-            Near(VolumeWeight(new Vector3(0, 0f, 0), origin, counts, spacing), .5); // half a spacing below the grid
+            // One Y plane holds countX * countZ probes; a slice boundary falls between y and y + 1.
+            Assert.That(Index(new Vector3Int(0, 0, 0), counts), Is.EqualTo(0));
+            Assert.That(Index(new Vector3Int(7, 0, 7), counts), Is.EqualTo(63));
+            Assert.That(Index(new Vector3Int(0, 1, 0), counts), Is.EqualTo(64));
+            Assert.That(Index(new Vector3Int(2, 1, 3), counts), Is.EqualTo(90));
+            Assert.That(Index(new Vector3Int(3, 3, 7), counts), Is.EqualTo(251));
+            Assert.That(Index(new Vector3Int(7, 3, 7), counts), Is.EqualTo(255));
         }
 
         [Test]
         public void GridEdgeDoesNotWrapIntoNextRow()
         {
+            var counts = new Vector3Int(8, 4, 8);
             var atlas = new ProbeHalfAtlas(6, 4);
             var data = new Data[256];
             foreach (int i in new[] {7, 8})
@@ -215,40 +248,42 @@ namespace UnityEditor.Rendering.Universal.Tests
                 data[i] = new Data { Published = true, Active = true };
                 atlas.Store(i, 3, 3, Vector4.one * Mathf.PI * (i == 7 ? 2 : 50));
             }
-            Assert.That(Query(atlas, data, new Vector3Int(7,0,0), new Vector3(.25f,0,0), 1.1f, out var value), Is.True);
+            Assert.That(Query(atlas, data, counts, new Vector3Int(7,0,0), new Vector3(.25f,0,0), 1.1f, out var value), Is.True);
             Near(value, Vector3.one * 2);
         }
 
         [Test]
         public void EightNeighborValidityAndRelocation()
         {
+            var counts = new Vector3Int(8, 4, 8);
             var atlas = new ProbeHalfAtlas(6, 4);
             var data = new Data[256];
             var cell = new Vector3Int(2, 1, 3);
             var fraction = new Vector3(.25f, .5f, .5f);
-            int[] indices = {106,107,114,115,138,139,146,147};
-            // All eight get data; only 106 (lit), 107 (black), 114 (relocated) survive.
+            // Corner order of Query: x fastest, then y, then z.
+            int[] indices = {90, 91, 154, 155, 98, 99, 162, 163};
+            // All eight get data; only 90 (lit), 91 (black), 154 (relocated) survive.
             for (int k = 0; k < 8; ++k)
             {
                 int i = indices[k];
                 data[i] = new Data { Published = k != 3, Active = k < 4 };
                 atlas.Store(i, 3, 3, Vector4.one * Mathf.PI * (k == 0 ? 2 : k == 1 ? 0 : k == 2 ? 6 : 50));
             }
-            // Radius 1.1 includes every unrelocated corner. Move 114 beyond it.
+            // Radius 1.1 includes every unrelocated corner. Move 154 beyond it.
             void Check(bool expectedValid, float expected)
             {
-                bool valid = Query(atlas, data, cell, fraction, 1.1f, out var value);
-                TestContext.Out.WriteLine($"cell={cell} f={fraction} offset114={data[114].Offset} valid={valid} E/pi={value.ToString("F6")}");
+                bool valid = Query(atlas, data, counts, cell, fraction, 1.1f, out var value);
+                TestContext.Out.WriteLine($"cell={cell} f={fraction} offset154={data[154].Offset} valid={valid} E/pi={value.ToString("F6")}");
                 Assert.That(valid, Is.EqualTo(expectedValid));
                 Near(value, Vector3.one * expected);
             }
             foreach (int i in indices) Readback(atlas, i, 3, 3);
             Check(true, 24f/7); // weights 3:1:3
-            data[114].Offset = new Vector3(0, .45f, 0);
+            data[154].Offset = new Vector3(0, .45f, 0);
             Check(true, 1.5f); // weights 3:1, not lit-only 2
-            data[106].Active = false;
+            data[90].Active = false;
             Check(true, 0);
-            data[107].Published = false;
+            data[91].Published = false;
             Check(false, 0);
         }
     }

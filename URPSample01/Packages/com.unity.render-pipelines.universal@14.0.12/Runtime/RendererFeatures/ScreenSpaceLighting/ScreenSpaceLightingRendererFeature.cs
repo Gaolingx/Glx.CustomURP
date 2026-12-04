@@ -150,7 +150,10 @@ namespace UnityEngine.Rendering.Universal
                 return;
 
             bool anyEffectEnabled = HasAnyEffectEnabled(stack);
-            if (!anyEffectEnabled && !m_Settings.debugEnabled)
+            // DDGIOnly runs without any volume override: the probe volume alone owns the diffuse term.
+            bool probeOnly = m_Settings.rayTracingProbeFallback &&
+                m_Settings.giTracingMode == GiTracingMode.DDGIOnly;
+            if (!anyEffectEnabled && !probeOnly && !m_Settings.debugEnabled)
                 return;
             m_Settings.EnsureResources();
             if (!m_Settings.resources.hasRuntimeResources)
@@ -215,6 +218,7 @@ namespace UnityEngine.Rendering.Universal
                 probeActive ? m_Settings.probeCoverage : 0f);
             m_SetupPass.SetProbeFallback(m_ProbeFallback, probeActive ? m_Settings.probeCoverage : 0f);
 
+            m_SsgiPass.SetDdgiOnly(m_Settings.giTracingMode == GiTracingMode.DDGIOnly);
             m_SsgiPass.Setup(history, m_Settings.resources);
             m_SsrPass.Setup(history, m_Settings.resources, m_Settings);
             m_SsrIndirectSpecularPass.Setup(history, m_Settings.resources, m_Settings, m_SsrPass);

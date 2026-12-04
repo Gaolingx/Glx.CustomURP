@@ -205,6 +205,12 @@ namespace UnityEngine.Rendering.Universal
         RayTracingProbeFallback m_ProbeFallback;
         float m_ProbeCoverage;
 
+        // DDGIOnly: the probe volume owns the diffuse term, so the whole screen-space chain (trace,
+        // reprojection, temporal filter, denoise, upsample) stays idle and the material pre-blend
+        // applies the probes instead.
+        internal void SetDdgiOnly(bool ddgiOnly) => m_DdgiOnly = ddgiOnly;
+        bool m_DdgiOnly;
+
         internal ScreenSpaceLightingSsgiPass()
         {
             renderPassEvent = k_RenderPassEvent;
@@ -226,6 +232,9 @@ namespace UnityEngine.Rendering.Universal
             ddgiBoundThisFrame = false;
             m_FinalTexture = null;
             m_HistoryWritten = false;
+
+            if (m_DdgiOnly)
+                return;
 
             if (m_History == null || m_Resources == null)
                 return;

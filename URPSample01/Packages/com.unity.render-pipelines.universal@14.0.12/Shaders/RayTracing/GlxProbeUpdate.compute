@@ -28,7 +28,6 @@
 #define IRR_TILE 8
 #define DIST_INTERIOR 14
 #define DIST_TILE 16
-#define PROBES_PER_ROW 8
 
 struct GlxProbePayload { float3 radiance; float hitT; uint flags, mode; };
 struct GlxProbeRay { float4 originTMin; float4 directionTMax; uint4 meta; };
@@ -37,7 +36,9 @@ uint _GlxProbeBudget, _GlxProbeRaysPerProbe, _GlxProbeFrame, _GlxProbeRotate;
 uint _GlxProbeCountX, _GlxProbeCountY, _GlxProbeCountZ;
 uint _GlxProbeCount;
 float3 _GlxProbeOrigin;
-float _GlxProbeSpacing, _GlxProbeTMin, _GlxProbeTMax;
+float3 _GlxProbeSpacing;
+float4 _GlxProbeRotation;
+float _GlxProbeTMin, _GlxProbeTMax;
 float _GlxProbePreviousWeight, _GlxProbeRelocationLimit, _GlxProbeMinFront, _GlxProbeInsideBackface, _GlxProbeMomentCap;
 uint _GlxProbeRelocate, _GlxProbeClassify;
 
@@ -51,10 +52,10 @@ RWStructuredBuffer<uint> _GlxProbePublishedNext;
 StructuredBuffer<uint> _GlxProbeBatch;
 RWStructuredBuffer<uint> _GlxProbeCounters;
 
-RWTexture2D<float4> _GlxProbeIrrWrite;
-Texture2D<float4> _GlxProbeIrrPrev;
-RWTexture2D<float2> _GlxProbeDistWrite;
-Texture2D<float2> _GlxProbeDistPrev;
+RWTexture2DArray<float4> _GlxProbeIrrWrite;
+Texture2DArray<float4> _GlxProbeIrrPrev;
+RWTexture2DArray<float2> _GlxProbeDistWrite;
+Texture2DArray<float2> _GlxProbeDistPrev;
 
 RWStructuredBuffer<float4> _GlxProbeReadbackIrr;
 RWStructuredBuffer<float4> _GlxProbeReadbackDist;
@@ -144,11 +145,41 @@ static const uint4 DIST_BORDER_OFFSETS[DIST_BORDER_TEXELS] =
     uint4(7, 14, 8, 15), uint4(6, 14, 9, 15), uint4(5, 14, 10, 15), uint4(4, 14, 11, 15), uint4(3, 14, 12, 15), uint4(2, 14, 13, 15), uint4(1, 14, 14, 15)
 };
 
+float3 GlxRotate(float3 v, float4 q)
+{
+    float3 b = q.xyz;
+    return v + 2.0 * cross(b, cross(b, v) + q.w * v);
+}
+
+float GlxMinSpacing()
+{
+    return min(_GlxProbeSpacing.x, min(_GlxProbeSpacing.y, _GlxProbeSpacing.z));
+}
+
+float3 GlxProbeExtents()
+{
+    return (float3(_GlxProbeCountX, _GlxProbeCountY, _GlxProbeCountZ) - 1.0) * _GlxProbeSpacing * 0.5;
+}
+
+// Y-up linear index: slices are Y planes, probes inside a slice are X-major. The volume rotates
+// about its centre, so the unrotated corner plus the rotated offset is the world position.
 float3 GlxGridPosition(uint probe)
 {
-    uint xy = _GlxProbeCountX * _GlxProbeCountY;
-    return _GlxProbeOrigin + float3(probe % _GlxProbeCountX,
-        (probe / _GlxProbeCountX) % _GlxProbeCountY, probe / xy) * _GlxProbeSpacing;
+    uint perPlane = _GlxProbeCountX * _GlxProbeCountZ;
+    uint slice = probe / perPlane;
+    uint inPlane = probe - slice * perPlane;
+    float3 coord = float3(inPlane % _GlxProbeCountX, slice, inPlane / _GlxProbeCountX);
+    float3 extents = GlxProbeExtents();
+    return _GlxProbeOrigin + extents + GlxRotate(coord * _GlxProbeSpacing - extents, _GlxProbeRotation);
+}
+
+// Texel coordinate of the probe tile corner (border included) plus the slice that owns the probe.
+uint3 GlxAtlasTexel(uint probe, uint tile)
+{
+    uint perPlane = _GlxProbeCountX * _GlxProbeCountZ;
+    uint slice = probe / perPlane;
+    uint inPlane = probe - slice * perPlane;
+    return uint3((inPlane % _GlxProbeCountX) * tile, (inPlane / _GlxProbeCountX) * tile, slice);
 }
 
 // The next generation starts as a copy of the published one: only scheduled tiles change,
@@ -215,7 +246,7 @@ void ProbeIrradiance(uint3 id : SV_DispatchThreadID)
     uint probe = _GlxProbeBatch[slot];
     bool active = _GlxProbeData[probe].w > 0.5; // inactive: keep the previous tile
     bool interior = id.x >= 1u && id.x <= IRR_INTERIOR && id.y >= 1u && id.y <= IRR_INTERIOR;
-    uint2 tileBase = uint2((probe % PROBES_PER_ROW) * IRR_TILE, (probe / PROBES_PER_ROW) * IRR_TILE);
+    uint3 tileBase = GlxAtlasTexel(probe, (uint)IRR_TILE);
 
     uint base = slot * _GlxProbeRaysPerProbe;
     uint convolveRays = _GlxProbeRaysPerProbe - 32u;
@@ -257,7 +288,7 @@ void ProbeIrradiance(uint3 id : SV_DispatchThreadID)
 
     if (active && interior && denominator > 0)
     {
-        uint2 texel = tileBase + id.xy;
+        uint3 texel = uint3(tileBase.xy + id.xy, tileBase.z);
         float3 current = PI * sum / denominator;
         float3 value = current;
         if (_GlxProbePublished[probe] != 0)
@@ -290,7 +321,7 @@ void ProbeIrradiance(uint3 id : SV_DispatchThreadID)
         for (uint index = id.y * IRR_TILE + id.x; index < IRR_BORDER_TEXELS; index += IRR_TILE * IRR_TILE)
         {
             uint4 o = IRR_BORDER_OFFSETS[index];
-            _GlxProbeIrrWrite[tileBase + o.zw] = _GlxProbeIrrWrite[tileBase + o.xy];
+            _GlxProbeIrrWrite[uint3(tileBase.xy + o.zw, tileBase.z)] = _GlxProbeIrrWrite[uint3(tileBase.xy + o.xy, tileBase.z)];
         }
     }
 }
@@ -304,7 +335,7 @@ void ProbeDistance(uint3 id : SV_DispatchThreadID)
     uint probe = _GlxProbeBatch[slot];
     bool active = _GlxProbeData[probe].w > 0.5;
     bool interior = id.x >= 1u && id.x <= DIST_INTERIOR && id.y >= 1u && id.y <= DIST_INTERIOR;
-    uint2 tileBase = uint2((probe % PROBES_PER_ROW) * DIST_TILE, (probe / PROBES_PER_ROW) * DIST_TILE);
+    uint3 tileBase = GlxAtlasTexel(probe, (uint)DIST_TILE);
 
     uint base = slot * _GlxProbeRaysPerProbe;
     uint convolveRays = _GlxProbeRaysPerProbe - 32u;
@@ -347,7 +378,7 @@ void ProbeDistance(uint3 id : SV_DispatchThreadID)
 
     if (active && interior && denominator > 0)
     {
-        uint2 texel = tileBase + id.xy;
+        uint3 texel = uint3(tileBase.xy + id.xy, tileBase.z);
         float2 current = float2(sum, sumSq) / denominator;
         bool published = _GlxProbePublished[probe] != 0;
         float2 value = published ? lerp(current, _GlxProbeDistPrev[texel], _GlxProbePreviousWeight) : current;
@@ -360,7 +391,7 @@ void ProbeDistance(uint3 id : SV_DispatchThreadID)
         for (uint index = id.y * DIST_TILE + id.x; index < DIST_BORDER_TEXELS; index += DIST_TILE * DIST_TILE)
         {
             uint4 o = DIST_BORDER_OFFSETS[index];
-            _GlxProbeDistWrite[tileBase + o.zw] = _GlxProbeDistWrite[tileBase + o.xy];
+            _GlxProbeDistWrite[uint3(tileBase.xy + o.zw, tileBase.z)] = _GlxProbeDistWrite[uint3(tileBase.xy + o.xy, tileBase.z)];
         }
     }
 }
@@ -399,7 +430,7 @@ void ProbeMaintain(uint3 id : SV_DispatchThreadID)
         }
         ++front;
         minFront = min(minFront, p.hitT);
-        if (p.hitT <= _GlxProbeSpacing) frontWithinCell = true;
+        if (p.hitT <= GlxMinSpacing()) frontWithinCell = true;
         normalSum += normal;
         hitSum += origin + direction * p.hitT;
     }
@@ -416,7 +447,7 @@ void ProbeMaintain(uint3 id : SV_DispatchThreadID)
         float3 target = front > 0
             ? (inside ? hitSum / (float)front + normal * 0.05
                       : origin + normal * (_GlxProbeMinFront - minFront + 0.01))
-            : origin + normal * min(_GlxProbeSpacing * 0.25, _GlxProbeRelocationLimit);
+            : origin + normal * min(GlxMinSpacing() * 0.25, _GlxProbeRelocationLimit);
         offset = target - gridPosition;
         float lengthOffset = length(offset);
         if (lengthOffset > _GlxProbeRelocationLimit)
@@ -444,17 +475,15 @@ void ProbePublishMask(uint3 id : SV_DispatchThreadID)
 [numthreads(IRR_TILE, IRR_TILE, 1)]
 void ProbeReadbackIrr(uint3 id : SV_DispatchThreadID)
 {
-    uint2 texel = uint2((_GlxProbeReadbackProbe % PROBES_PER_ROW) * IRR_TILE + id.x,
-                        (_GlxProbeReadbackProbe / PROBES_PER_ROW) * IRR_TILE + id.y);
-    _GlxProbeReadbackIrr[id.y * IRR_TILE + id.x] = float4(_GlxProbeIrrPrev[texel].rgb, 1);
+    uint3 tileBase = GlxAtlasTexel(_GlxProbeReadbackProbe, (uint)IRR_TILE);
+    _GlxProbeReadbackIrr[id.y * IRR_TILE + id.x] = float4(_GlxProbeIrrPrev[uint3(tileBase.xy + id.xy, tileBase.z)].rgb, 1);
 }
 
 [numthreads(DIST_TILE, DIST_TILE, 1)]
 void ProbeReadbackDist(uint3 id : SV_DispatchThreadID)
 {
-    uint2 texel = uint2((_GlxProbeReadbackProbe % PROBES_PER_ROW) * DIST_TILE + id.x,
-                        (_GlxProbeReadbackProbe / PROBES_PER_ROW) * DIST_TILE + id.y);
-    float2 value = _GlxProbeDistPrev[texel];
+    uint3 tileBase = GlxAtlasTexel(_GlxProbeReadbackProbe, (uint)DIST_TILE);
+    float2 value = _GlxProbeDistPrev[uint3(tileBase.xy + id.xy, tileBase.z)];
     _GlxProbeReadbackDist[id.y * DIST_TILE + id.x] = float4(value, 0, 0);
 }
 

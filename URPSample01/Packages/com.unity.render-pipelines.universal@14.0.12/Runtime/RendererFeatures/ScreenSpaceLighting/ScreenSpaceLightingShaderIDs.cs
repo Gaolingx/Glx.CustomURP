@@ -13,6 +13,7 @@ namespace UnityEngine.Rendering.Universal
         internal static readonly int DebugUvScaleOffset = Shader.PropertyToID("_SslDebugUvScaleOffset");
         internal static readonly int DebugMip = Shader.PropertyToID("_SslDebugMip");
         internal static readonly int DebugOutput = Shader.PropertyToID("_SslDebugOutput");
+        internal static readonly int DebugProbeSlice = Shader.PropertyToID("_SslDebugProbeSlice");
 
         // Per-view matrices and eye centres. Only bound for single-pass instanced XR, where the
         // kernels pick the view with the dispatch slice.

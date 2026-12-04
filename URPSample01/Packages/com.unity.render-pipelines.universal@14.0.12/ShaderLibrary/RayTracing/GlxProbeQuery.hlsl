@@ -4,32 +4,86 @@
 // Read-only lookup of the published GI probe generation, shared by the ray-tracing hit shading
 // (feedback / hit low-frequency term) and the material-side diffuse consumer. Never writes probes
 // or triggers an update. Inactive/unpublished neighbours drop out and the weights are renormalised.
-// Layout matches RayTracingProbeUpdate.cs and GlxProbeUpdate.compute.
+// Layout matches RayTracingProbeUpdate.cs and GlxProbeUpdate.compute: a Texture2DArray per atlas,
+// one slice per Y plane, probes packed X-major inside a slice.
 //
 // Requires SM 4.5: the per-probe offset/state and the published mask are structured buffers.
 // Material shaders must only include this from a ≥4.5 variant (see Lit/ComplexLit probe pragma).
 
-#define GLX_PROBE_PER_ROW 8
 #define GLX_PROBE_IRR_TILE 8
 #define GLX_PROBE_IRR_INTERIOR 6
 #define GLX_PROBE_DIST_TILE 16
 #define GLX_PROBE_DIST_INTERIOR 14
 
-TEXTURE2D(_GlxProbeIrrSnapshot);
-TEXTURE2D(_GlxProbeDistSnapshot);
+TEXTURE2D_ARRAY(_GlxProbeIrrSnapshot);
+TEXTURE2D_ARRAY(_GlxProbeDistSnapshot);
 SAMPLER(sampler_GlxProbeIrrSnapshot);
-StructuredBuffer<float4> _GlxProbeStateSnapshot;        // offset.xyz, state.w
+StructuredBuffer<float4> _GlxProbeStateSnapshot;        // offset.xyz (world units), state.w
 StructuredBuffer<uint> _GlxProbePublishedSnapshot;
-float4 _GlxProbeIrrSize;   // xy size, zw inverse size
+float4 _GlxProbeIrrSize;   // xy size of one slice, zw inverse
 float4 _GlxProbeDistSize;
 uint _GlxProbeCountX, _GlxProbeCountY, _GlxProbeCountZ;
-float4 _GlxProbeOrigin;
-float _GlxProbeSpacing;
+float4 _GlxProbeOrigin;     // unrotated corner of probe (0,0,0)
+float4 _GlxProbeSpacing;    // xyz per-axis spacing
+float4 _GlxProbeRotation;   // quaternion, volume space -> world, about the volume centre
 uint _GlxProbeSnapshotValid;
-// Query biases in units of the probe spacing. They only move the lookup point, so they stay
-// globals instead of producer config fields (a config change would rebuild the whole atlas).
+// Query biases in units of the smallest probe spacing. They only move the lookup point, so they
+// stay globals instead of producer config fields (a config change would rebuild the whole atlas).
 float _GlxProbeNormalBias;
 float _GlxProbeViewBias;
+
+float3 GlxRotate(float3 v, float4 q)
+{
+    float3 b = q.xyz;
+    return v + 2.0 * cross(b, cross(b, v) + q.w * v);
+}
+
+float3 GlxRotateInverse(float3 v, float4 q)
+{
+    return GlxRotate(v, float4(-q.xyz, q.w));
+}
+
+float GlxMinSpacing()
+{
+    return min(_GlxProbeSpacing.x, min(_GlxProbeSpacing.y, _GlxProbeSpacing.z));
+}
+
+float3 GlxProbeExtents()
+{
+    return (float3(_GlxProbeCountX, _GlxProbeCountY, _GlxProbeCountZ) - 1.0) * _GlxProbeSpacing.xyz * 0.5;
+}
+
+float3 GlxProbeCenter()
+{
+    return _GlxProbeOrigin.xyz + GlxProbeExtents();
+}
+
+// World -> volume space, expressed in world units with the origin at the unrotated grid corner.
+float3 GlxProbeToVolume(float3 positionWS)
+{
+    return GlxRotateInverse(positionWS - GlxProbeCenter(), _GlxProbeRotation) + GlxProbeExtents();
+}
+
+float3 GlxProbeWorldPosition(int3 coord)
+{
+    return GlxProbeCenter() + GlxRotate(coord * _GlxProbeSpacing.xyz - GlxProbeExtents(), _GlxProbeRotation);
+}
+
+// Y-up linear index: slices are Y planes, probes inside a slice are X-major.
+int GlxProbeIndex(int3 coord)
+{
+    return coord.x + (int)_GlxProbeCountX * (coord.z + (int)_GlxProbeCountZ * coord.y);
+}
+
+// Texel coordinate inside the probe tile (border included) plus the slice that owns the probe.
+float3 GlxProbeAtlasTexel(int probe, int tile, int interior, float2 oct)
+{
+    int perPlane = (int)(_GlxProbeCountX * _GlxProbeCountZ);
+    int slice = probe / perPlane;
+    int inPlane = probe - slice * perPlane;
+    float2 corner = float2(inPlane % (int)_GlxProbeCountX, inPlane / (int)_GlxProbeCountX) * tile;
+    return float3(corner + 1.0 + saturate(oct * 0.5 + 0.5) * interior, slice);
+}
 
 float2 GlxOctEncode(float3 direction)
 {
@@ -42,30 +96,27 @@ float2 GlxOctEncode(float3 direction)
 
 float3 GlxSampleProbeIrradiance(int probe, float2 oct)
 {
-    uint2 tile = uint2((probe % GLX_PROBE_PER_ROW) * GLX_PROBE_IRR_TILE,
-                       (probe / GLX_PROBE_PER_ROW) * GLX_PROBE_IRR_TILE);
-    float2 texel = tile + 1 + saturate(oct * 0.5 + 0.5) * GLX_PROBE_IRR_INTERIOR;
-    return SAMPLE_TEXTURE2D_LOD(_GlxProbeIrrSnapshot, sampler_GlxProbeIrrSnapshot, texel * _GlxProbeIrrSize.zw, 0).rgb;
+    float3 texel = GlxProbeAtlasTexel(probe, GLX_PROBE_IRR_TILE, GLX_PROBE_IRR_INTERIOR, oct);
+    return SAMPLE_TEXTURE2D_ARRAY_LOD(_GlxProbeIrrSnapshot, sampler_GlxProbeIrrSnapshot,
+        texel.xy * _GlxProbeIrrSize.zw, texel.z, 0).rgb;
 }
 
 float2 GlxSampleProbeMoments(int probe, float2 oct)
 {
-    uint2 tile = uint2((probe % GLX_PROBE_PER_ROW) * GLX_PROBE_DIST_TILE,
-                       (probe / GLX_PROBE_PER_ROW) * GLX_PROBE_DIST_TILE);
-    float2 texel = tile + 1 + saturate(oct * 0.5 + 0.5) * GLX_PROBE_DIST_INTERIOR;
-    return SAMPLE_TEXTURE2D_LOD(_GlxProbeDistSnapshot, sampler_GlxProbeIrrSnapshot, texel * _GlxProbeDistSize.zw, 0).rg;
+    float3 texel = GlxProbeAtlasTexel(probe, GLX_PROBE_DIST_TILE, GLX_PROBE_DIST_INTERIOR, oct);
+    return SAMPLE_TEXTURE2D_ARRAY_LOD(_GlxProbeDistSnapshot, sampler_GlxProbeIrrSnapshot,
+        texel.xy * _GlxProbeDistSize.zw, texel.z, 0).rg;
 }
 
 // RTXGI's volume blend: 1 inside the grid spanned by the outermost probes, fading to 0 one spacing
-// past it. Without it the query keeps extrapolating from the last in-range corners and the
-// receiver pops when it crosses the grid boundary.
+// past it. Without it the query keeps extrapolating from the last in-range corners and the receiver
+// pops when it crosses the grid boundary.
 float GlxProbeVolumeWeight(float3 position)
 {
-    float3 counts = float3(_GlxProbeCountX, _GlxProbeCountY, _GlxProbeCountZ);
-    float3 extents = (counts - 1.0) * _GlxProbeSpacing * 0.5;
-    float3 delta = abs(position - (_GlxProbeOrigin.xyz + extents)) - extents;
+    float3 local = abs(GlxRotateInverse(position - GlxProbeCenter(), _GlxProbeRotation));
+    float3 delta = local - GlxProbeExtents();
     if (all(delta < 0.0)) return 1.0;
-    float3 fade = 1.0 - saturate(delta / _GlxProbeSpacing);
+    float3 fade = 1.0 - saturate(delta / _GlxProbeSpacing.xyz);
     return fade.x * fade.y * fade.z;
 }
 
@@ -83,11 +134,11 @@ bool GlxProbeQuery(float3 position, float3 normal, float3 viewDirection, out flo
     // RTXGI bias: push the lookup off the surface, along the normal and toward the eye, so the
     // trilinear cell does not flicker while the receiver slides across a cell boundary. Both terms
     // move the point into free space; pushing it into the surface would sample probes behind it.
-    float3 biased = position + (normal * _GlxProbeNormalBias + viewDirection * _GlxProbeViewBias) * _GlxProbeSpacing;
+    float3 biased = position + (normal * _GlxProbeNormalBias + viewDirection * _GlxProbeViewBias) * GlxMinSpacing();
     volumeWeight = GlxProbeVolumeWeight(biased);
     if (volumeWeight <= 0) return false;
 
-    float3 grid = (biased - _GlxProbeOrigin.xyz) / _GlxProbeSpacing;
+    float3 grid = GlxProbeToVolume(biased) / _GlxProbeSpacing.xyz;
     int3 cell = (int3)floor(grid);
     float3 fraction = grid - cell;
     float3 sum = 0;
@@ -99,10 +150,10 @@ bool GlxProbeQuery(float3 position, float3 normal, float3 viewDirection, out flo
         int3 coord = cell + step;
         if (any(coord < 0) || coord.x >= (int)_GlxProbeCountX ||
             coord.y >= (int)_GlxProbeCountY || coord.z >= (int)_GlxProbeCountZ) continue;
-        int probe = coord.x + (int)_GlxProbeCountX * (coord.y + (int)_GlxProbeCountY * coord.z);
+        int probe = GlxProbeIndex(coord);
         float4 data = _GlxProbeStateSnapshot[probe];
         if (data.w <= 0.5 || _GlxProbePublishedSnapshot[probe] == 0) continue;
-        float3 probePosition = _GlxProbeOrigin.xyz + coord * _GlxProbeSpacing + data.xyz;
+        float3 probePosition = GlxProbeWorldPosition(coord) + data.xyz;
         // The visibility test reads the biased point and the wrap term the unbiased one, like RTXGI.
         float3 visibilityDelta = probePosition - biased;
         float distance = length(visibilityDelta);

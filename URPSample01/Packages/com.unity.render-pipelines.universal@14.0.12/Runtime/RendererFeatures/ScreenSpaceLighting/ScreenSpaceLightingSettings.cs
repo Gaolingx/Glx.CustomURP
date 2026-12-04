@@ -23,6 +23,15 @@ namespace UnityEngine.Rendering.Universal
         ScreenSpaceFirst = 1
     }
 
+    // How the diffuse global illumination resolves a pixel. ScreenSpaceFirst mirrors HDRP's Mixed
+    // tracing: SSGI marches the screen first and the probe volume fills what it cannot resolve.
+    // DDGIOnly skips the whole screen-space chain and lets the probe volume own the diffuse term.
+    internal enum GiTracingMode
+    {
+        ScreenSpaceFirst = 0,
+        DDGIOnly = 1
+    }
+
     [Serializable]
     internal sealed class ScreenSpaceLightingSettings
     {
@@ -52,15 +61,15 @@ namespace UnityEngine.Rendering.Universal
         [SerializeField, Tooltip("Environment source mixed with SSR in the deferred indirect-specular composite. A1 samples _GlossyEnvironmentCubeMap (default); A2 uses the published GI probe atlas when the probe fallback runs (directional irradiance, no roughness mips; probe coverage blends it over the cubemap); A3 uses the ambient irradiance stand-in.")]
         internal SsrIndirectSource ssrIndirectSource = SsrIndirectSource.A1;
 
-        [SerializeField, Tooltip("Update the scene probe cache from the shared RT scene as the first SSGI miss tier (DDGI, before reflection probes and sky). Requires hardware ray tracing support.")]
+        [SerializeField, Tooltip("Update the scene probe cache from the shared RT scene as the first SSGI miss tier (DDGI, before reflection probes and sky). Requires hardware ray tracing support and a Ray Tracing Probe Volume in the scene.")]
         internal bool rayTracingProbeFallback = false;
 
-        // Manually placed bounded probe volume (v1 has no rolling volumes). The batch, directions and
-        // activation rules stay at the B0-frozen values; only the placement is authored here.
-        [SerializeField] internal Vector3 probeGridOrigin = new Vector3(-3.5f, 0.5f, -3.5f);
-        [SerializeField, Min(0.01f)] internal float probeGridSpacing = 1f;
-        [SerializeField, Tooltip("Probe counts per axis. The producer clamps each axis to 16 (atlas texture size), so a larger authored axis is truncated: 32 x 16 x 32 runs as 16 x 16 x 16.")]
-        internal Vector3Int probeGridCounts = new Vector3Int(8, 4, 8);
+        [SerializeField, Tooltip("ScreenSpaceFirst traces the screen first and uses the probe volume for what SSGI cannot resolve (needs the SSGI override). DDGIOnly skips the screen-space chain entirely, so the probe volume owns the diffuse term on its own.")]
+        internal GiTracingMode giTracingMode = GiTracingMode.ScreenSpaceFirst;
+
+        // The probe grid is authored by a Ray Tracing Probe Volume component: its BoxCollider owns the
+        // bounds and rotation, the component owns the probe counts. The batch, directions and
+        // activation rules stay at the B0-frozen values.
         [SerializeField, Min(1), Tooltip("Probes updated per frame. At the probe count every probe updates every frame and the rolling sweep disappears. Higher values cost frame time.")]
         internal int probeBatchSize = 16;
         [SerializeField, Range(32, 1024), Tooltip("Rays traced per probe visit, including the 32 fixed maintenance rays. Raising it lowers the noise each visit writes into the cache, prioritizing quality over frame time.")]
@@ -90,6 +99,11 @@ namespace UnityEngine.Rendering.Universal
         [Range(0, PackedMipChainInfo.k_MaxMipLevelCount - 1)]
         [Tooltip("Mip level shown by the depth pyramid debug views. Ignored by the other debug modes.")]
         internal int debugMip;
+
+        [SerializeField]
+        [Min(0)]
+        [Tooltip("Y plane shown by the probe atlas debug views. Clamped to the volume's probe count.")]
+        internal int debugProbeSlice;
 
         [SerializeField]
         [Tooltip("Compute shader and shader references used by the Screen Space Lighting passes.")]

@@ -14,13 +14,12 @@ namespace UnityEditor.Rendering.Universal
 
         internal static readonly string[] k_ProbeFields =
         {
-            "probeGridOrigin", "probeGridSpacing", "probeGridCounts",
-            "probeBatchSize", "probeRaysPerProbe", "probeHysteresis",
+            "giTracingMode", "probeBatchSize", "probeRaysPerProbe", "probeHysteresis",
             "probeFeedback", "probeRelocation", "probeClassification", "probeCoverage",
             "probeNormalBias", "probeViewBias"
         };
 
-        internal static readonly string[] k_DebugFields = { "debugMode", "debugMip" };
+        internal static readonly string[] k_DebugFields = { "debugMode", "debugMip", "debugProbeSlice" };
 
         internal static readonly string[] k_ResourceFields =
         {

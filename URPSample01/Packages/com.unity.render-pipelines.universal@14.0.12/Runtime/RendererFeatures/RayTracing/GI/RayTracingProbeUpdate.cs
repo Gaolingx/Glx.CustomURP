@@ -6,8 +6,10 @@ namespace UnityEngine.Rendering.Universal
     // Frozen by B0 (validation/B0/Freeze.json); the volume-facing knobs arrive with G3 wiring.
     internal struct RayTracingProbeConfig
     {
+        // Unrotated corner of probe (0,0,0). The grid rotates about its own centre.
         internal Vector3 origin;
-        internal float spacing;
+        internal Vector3 spacing;
+        internal Quaternion rotation;
         internal int countX, countY, countZ;
         internal int budget;
         internal int raysPerProbe;
@@ -17,11 +19,12 @@ namespace UnityEngine.Rendering.Universal
         internal float tMin, tMax;
 
         internal int count => countX * countY * countZ;
+        internal float minSpacing => Mathf.Min(spacing.x, Mathf.Min(spacing.y, spacing.z));
 
         // The producer captures the config at construction, so a settings change has to replace it.
         internal bool Matches(in RayTracingProbeConfig other)
         {
-            return origin == other.origin && spacing == other.spacing &&
+            return origin == other.origin && spacing == other.spacing && rotation == other.rotation &&
                 countX == other.countX && countY == other.countY && countZ == other.countZ &&
                 budget == other.budget && raysPerProbe == other.raysPerProbe &&
                 feedback == other.feedback && relocation == other.relocation &&
@@ -34,7 +37,7 @@ namespace UnityEngine.Rendering.Universal
 
         internal static RayTracingProbeConfig Default => new RayTracingProbeConfig
         {
-            origin = new Vector3(-3.5f, 0.5f, -3.5f), spacing = 1f,
+            origin = new Vector3(-3.5f, 0.5f, -3.5f), spacing = Vector3.one, rotation = Quaternion.identity,
             countX = 8, countY = 4, countZ = 8,
             budget = 16, raysPerProbe = 128,
             feedback = false, relocation = true, classification = true, freezeDirections = false,
@@ -51,7 +54,9 @@ namespace UnityEngine.Rendering.Universal
     // batch, so a consumer never sees a half-updated atlas.
     internal sealed class RayTracingProbeUpdate : IDisposable
     {
-        const int ProbesPerRow = 8;
+        // Per-axis probe limit. The atlases are Texture2DArrays, so the limit is the slice count and
+        // the per-slice size, not a 2D atlas dimension.
+        internal const int MaxProbesPerAxis = 25;
         const int IrrInterior = 6, IrrTile = 8;
         const int DistInterior = 14, DistTile = 16;
         const int FixedRays = 32;
@@ -94,6 +99,7 @@ namespace UnityEngine.Rendering.Universal
         static readonly int s_CountZ = Shader.PropertyToID("_GlxProbeCountZ");
         static readonly int s_Origin = Shader.PropertyToID("_GlxProbeOrigin");
         static readonly int s_Spacing = Shader.PropertyToID("_GlxProbeSpacing");
+        static readonly int s_Rotation = Shader.PropertyToID("_GlxProbeRotation");
         internal static readonly int s_SnapshotValid = Shader.PropertyToID("_GlxProbeSnapshotValid");
         // Query biases, bound as globals so changing them never rebuilds the atlas.
         internal static readonly int s_NormalBias = Shader.PropertyToID("_GlxProbeNormalBias");
@@ -108,7 +114,7 @@ namespace UnityEngine.Rendering.Universal
         readonly uint[] m_ZeroProbes;
         readonly Vector4[] m_InitialData;
         readonly uint[] m_BatchIndices;
-        readonly int m_ProbeRows;
+        readonly int m_ProbeCount;
 
         RenderTexture[] m_Irr, m_Dist;
         ComputeBuffer[] m_Data, m_Published;
@@ -124,9 +130,9 @@ namespace UnityEngine.Rendering.Universal
         {
             if (trace == null || update == null) throw new ArgumentNullException(trace == null ? nameof(trace) : nameof(update));
             m_Config = config;
-            m_Config.countX = Mathf.Clamp(m_Config.countX, 1, 16);
-            m_Config.countY = Mathf.Clamp(m_Config.countY, 1, 16);
-            m_Config.countZ = Mathf.Clamp(m_Config.countZ, 1, 16);
+            m_Config.countX = Mathf.Clamp(m_Config.countX, 2, MaxProbesPerAxis);
+            m_Config.countY = Mathf.Clamp(m_Config.countY, 2, MaxProbesPerAxis);
+            m_Config.countZ = Mathf.Clamp(m_Config.countZ, 2, MaxProbesPerAxis);
             m_Config.budget = Mathf.Clamp(m_Config.budget, 1, m_Config.count);
             m_Config.raysPerProbe = Mathf.Clamp(m_Config.raysPerProbe, FixedRays, 1024);
             m_Trace = trace;
@@ -135,7 +141,7 @@ namespace UnityEngine.Rendering.Universal
             m_InitialData = new Vector4[m_Config.count];
             for (int i = 0; i < m_InitialData.Length; ++i) m_InitialData[i] = new Vector4(0, 0, 0, 1);
             m_BatchIndices = new uint[m_Config.budget];
-            m_ProbeRows = (m_Config.count + ProbesPerRow - 1) / ProbesPerRow;
+            m_ProbeCount = m_Config.count;
         }
 
         internal int updateCount => m_UpdateCount;
@@ -151,7 +157,8 @@ namespace UnityEngine.Rendering.Universal
         internal static ProfilingSampler traceUpdateSampler => s_TraceUpdateSampler;
         internal static ProfilingSampler maintainSampler => s_MaintainSampler;
         internal long residentBytes { get; private set; }
-        internal int probeCount => m_Config.count;
+        internal int probeCount => m_ProbeCount;
+        internal int sliceCount => m_Config.countY;
         internal uint[] lastBatch => m_BatchIndices;
         internal bool directionsFrozen => m_Config.freezeDirections;
         internal bool ready => m_Allocated && m_BatchVersion > 0;
@@ -325,7 +332,9 @@ namespace UnityEngine.Rendering.Universal
             cmd.SetGlobalInt(s_CountY, m_Config.countY);
             cmd.SetGlobalInt(s_CountZ, m_Config.countZ);
             cmd.SetGlobalVector(s_Origin, m_Config.origin);
-            cmd.SetGlobalFloat(s_Spacing, m_Config.spacing);
+            cmd.SetGlobalVector(s_Spacing, m_Config.spacing);
+            var rotation = m_Config.rotation;
+            cmd.SetGlobalVector(s_Rotation, new Vector4(rotation.x, rotation.y, rotation.z, rotation.w));
             cmd.SetGlobalFloat(s_NormalBias, m_NormalBias);
             cmd.SetGlobalFloat(s_ViewBias, m_ViewBias);
             // "Published" means a whole generation exists; the per-probe mask still gates lookups.
@@ -357,13 +366,13 @@ namespace UnityEngine.Rendering.Universal
             m_Allocated = true;
             m_Irr = new[]
             {
-                NewAtlas(ProbesPerRow * IrrTile, m_ProbeRows * IrrTile, GraphicsFormat.R16G16B16A16_SFloat),
-                NewAtlas(ProbesPerRow * IrrTile, m_ProbeRows * IrrTile, GraphicsFormat.R16G16B16A16_SFloat)
+                NewAtlas(m_Config.countX * IrrTile, m_Config.countZ * IrrTile, m_Config.countY, GraphicsFormat.R16G16B16A16_SFloat),
+                NewAtlas(m_Config.countX * IrrTile, m_Config.countZ * IrrTile, m_Config.countY, GraphicsFormat.R16G16B16A16_SFloat)
             };
             m_Dist = new[]
             {
-                NewAtlas(ProbesPerRow * DistTile, m_ProbeRows * DistTile, GraphicsFormat.R16G16_SFloat),
-                NewAtlas(ProbesPerRow * DistTile, m_ProbeRows * DistTile, GraphicsFormat.R16G16_SFloat)
+                NewAtlas(m_Config.countX * DistTile, m_Config.countZ * DistTile, m_Config.countY, GraphicsFormat.R16G16_SFloat),
+                NewAtlas(m_Config.countX * DistTile, m_Config.countZ * DistTile, m_Config.countY, GraphicsFormat.R16G16_SFloat)
             };
             m_Data = new[] { NewData(), NewData() };
             m_Published = new[] { NewPublished(), NewPublished() };
@@ -375,8 +384,8 @@ namespace UnityEngine.Rendering.Universal
             m_ReadbackIrr = new ComputeBuffer(IrrTile * IrrTile, 16);
             m_ReadbackDist = new ComputeBuffer(DistTile * DistTile, 16);
             m_ReadbackMeta = new ComputeBuffer(1, 8);
-            residentBytes = 2L * ProbesPerRow * IrrTile * m_ProbeRows * IrrTile * 8 +
-                2L * ProbesPerRow * DistTile * m_ProbeRows * DistTile * 4 +
+            residentBytes = 2L * m_Config.countX * IrrTile * m_Config.countZ * IrrTile * m_Config.countY * 8 +
+                2L * m_Config.countX * DistTile * m_Config.countZ * DistTile * m_Config.countY * 4 +
                 (2L * 16 + 2L * 4 + 4) * m_Config.count +
                 (4L + 48 * m_Config.raysPerProbe + 24 * m_Config.raysPerProbe) * m_Config.budget +
                 CounterCount * 4 + IrrTile * IrrTile * 16 + DistTile * DistTile * 16 + 8;
@@ -396,11 +405,11 @@ namespace UnityEngine.Rendering.Universal
             return buffer;
         }
 
-        static RenderTexture NewAtlas(int width, int height, GraphicsFormat format)
+        static RenderTexture NewAtlas(int width, int height, int depth, GraphicsFormat format)
         {
             var descriptor = new RenderTextureDescriptor(width, height, format, 0)
             {
-                dimension = TextureDimension.Tex2D, enableRandomWrite = true, msaaSamples = 1,
+                dimension = TextureDimension.Tex2DArray, volumeDepth = depth, enableRandomWrite = true, msaaSamples = 1,
                 useMipMap = false, sRGB = false
             };
             var texture = new RenderTexture(descriptor)
@@ -428,14 +437,16 @@ namespace UnityEngine.Rendering.Universal
             cs.SetInt("_GlxProbeCountZ", m_Config.countZ);
             cs.SetInt("_GlxProbeCount", m_Config.count);
             cs.SetVector("_GlxProbeOrigin", m_Config.origin);
-            cs.SetFloat("_GlxProbeSpacing", m_Config.spacing);
+            cs.SetVector("_GlxProbeSpacing", m_Config.spacing);
+            var q = m_Config.rotation;
+            cs.SetVector("_GlxProbeRotation", new Vector4(q.x, q.y, q.z, q.w));
             cs.SetFloat("_GlxProbeTMin", m_Config.tMin);
             cs.SetFloat("_GlxProbeTMax", m_Config.tMax);
             cs.SetFloat("_GlxProbePreviousWeight", m_Config.previousWeight);
-            cs.SetFloat("_GlxProbeRelocationLimit", m_Config.spacing * m_Config.relocationLimit);
+            cs.SetFloat("_GlxProbeRelocationLimit", m_Config.minSpacing * m_Config.relocationLimit);
             cs.SetFloat("_GlxProbeMinFront", m_Config.minFrontDistance);
             cs.SetFloat("_GlxProbeInsideBackface", m_Config.insideBackfaceFraction);
-            cs.SetFloat("_GlxProbeMomentCap", m_Config.spacing * m_Config.momentCap);
+            cs.SetFloat("_GlxProbeMomentCap", m_Config.minSpacing * m_Config.momentCap);
             cs.SetInt("_GlxProbeRelocate", m_Config.relocation ? 1 : 0);
             cs.SetInt("_GlxProbeClassify", m_Config.classification ? 1 : 0);
         }
@@ -497,34 +508,48 @@ namespace UnityEngine.Rendering.Universal
             return data;
         }
 
+        // Validation only (not part of the render path). Writes every slice back to back, so the
+        // file holds countY planes of width*height texels in the atlas format.
         internal void SaveAtlas(string irrPath, string distPath)
         {
             if (!m_Allocated) return;
-            var previous = RenderTexture.active;
-            var irr = new Texture2D(m_Irr[m_Publish].width, m_Irr[m_Publish].height, TextureFormat.RGBAHalf, false, true);
-            var dist = new Texture2D(m_Dist[m_Publish].width, m_Dist[m_Publish].height, TextureFormat.RG16, false, true);
+            if (irrPath != null) SaveSlices(m_Irr[m_Publish], irrPath, TextureFormat.RGBAHalf);
+            if (distPath != null) SaveSlices(m_Dist[m_Publish], distPath, TextureFormat.RG16);
+        }
+
+        static void SaveSlices(RenderTexture array, string path, TextureFormat format)
+        {
+            var descriptor = array.descriptor;
+            descriptor.dimension = TextureDimension.Tex2D;
+            descriptor.volumeDepth = 1;
+            descriptor.enableRandomWrite = false;
+            var slice = new RenderTexture(descriptor) { name = "G2 probe atlas slice" };
+            slice.Create();
+            var read = new Texture2D(array.width, array.height, format, false, true);
             try
             {
-                if (irrPath != null)
+                var bytes = new byte[array.width * array.height * array.volumeDepth *
+                    (format == TextureFormat.RG16 ? 4 : 8)];
+                int offset = 0;
+                for (int i = 0; i < array.volumeDepth; ++i)
                 {
-                    RenderTexture.active = m_Irr[m_Publish];
-                    irr.ReadPixels(new Rect(0, 0, irr.width, irr.height), 0, 0);
-                    irr.Apply();
-                    System.IO.File.WriteAllBytes(irrPath, irr.GetRawTextureData());
+                    Graphics.CopyTexture(array, i, 0, slice, 0, 0);
+                    var previous = RenderTexture.active;
+                    RenderTexture.active = slice;
+                    read.ReadPixels(new Rect(0, 0, slice.width, slice.height), 0, 0);
+                    read.Apply();
+                    RenderTexture.active = previous;
+                    var data = read.GetRawTextureData();
+                    System.Buffer.BlockCopy(data, 0, bytes, offset, data.Length);
+                    offset += data.Length;
                 }
-                if (distPath != null)
-                {
-                    RenderTexture.active = m_Dist[m_Publish];
-                    dist.ReadPixels(new Rect(0, 0, dist.width, dist.height), 0, 0);
-                    dist.Apply();
-                    System.IO.File.WriteAllBytes(distPath, dist.GetRawTextureData());
-                }
+                System.IO.File.WriteAllBytes(path, bytes);
             }
             finally
             {
-                RenderTexture.active = previous;
-                CoreUtils.Destroy(irr);
-                CoreUtils.Destroy(dist);
+                CoreUtils.Destroy(read);
+                slice.Release();
+                CoreUtils.Destroy(slice);
             }
         }
 

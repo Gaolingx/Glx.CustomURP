@@ -157,24 +157,26 @@ namespace UnityEditor.Rendering.Universal.Tests
             Vector3.Scale(Vector3.Min(albedo, Vector3.one * .9f), previousE) / Mathf.PI;
 
         // RTXGI's volume blend: 1 inside the box spanned by the outermost probes, fading to 0 one
-        // spacing past it on each axis independently.
-        internal static float VolumeWeight(Vector3 position, Vector3 origin, Vector3Int counts, float spacing)
+        // spacing past it on each axis independently. The box may be rotated, so the receiver is
+        // measured in volume space.
+        internal static float VolumeWeight(Vector3 position, Vector3 center, Vector3 extents,
+            Vector3 spacing, Quaternion rotation)
         {
-            Vector3 extents = new Vector3(counts.x - 1, counts.y - 1, counts.z - 1) * spacing * 0.5f;
-            Vector3 center = origin + extents;
-            Vector3 delta = new Vector3(Mathf.Abs(position.x - center.x) - extents.x,
-                Mathf.Abs(position.y - center.y) - extents.y,
-                Mathf.Abs(position.z - center.z) - extents.z);
+            Vector3 local = Quaternion.Inverse(rotation) * (position - center);
+            Vector3 delta = new Vector3(Mathf.Abs(local.x) - extents.x,
+                Mathf.Abs(local.y) - extents.y,
+                Mathf.Abs(local.z) - extents.z);
             if (delta.x < 0 && delta.y < 0 && delta.z < 0) return 1f;
-            return (1 - Mathf.Clamp01(delta.x / spacing)) * (1 - Mathf.Clamp01(delta.y / spacing)) *
-                (1 - Mathf.Clamp01(delta.z / spacing));
+            return (1 - Mathf.Clamp01(delta.x / spacing.x)) * (1 - Mathf.Clamp01(delta.y / spacing.y)) *
+                (1 - Mathf.Clamp01(delta.z / spacing.z));
         }
 
         internal struct Data { internal Vector3 Offset; internal bool Active, Published; }
-        internal static int Index(Vector3Int p) => p.x + 8 * (p.y + 4 * p.z);
+        // Y-up linear index: slices are Y planes, probes inside a slice are X-major.
+        internal static int Index(Vector3Int p, Vector3Int counts) => p.x + counts.x * (p.z + counts.z * p.y);
 
         // Synthetic binary radial visibility fixture (not a production moment filter).
-        internal static bool Query(ProbeHalfAtlas atlas, Data[] data, Vector3Int cell,
+        internal static bool Query(ProbeHalfAtlas atlas, Data[] data, Vector3Int counts, Vector3Int cell,
             Vector3 fraction, float visibleRadius, out Vector3 color)
         {
             color = Vector3.zero;
@@ -183,8 +185,9 @@ namespace UnityEditor.Rendering.Universal.Tests
             {
                 var step = new Vector3Int(corner & 1, corner >> 1 & 1, corner >> 2);
                 Vector3Int coord = cell + step;
-                if ((uint)coord.x >= 8 || (uint)coord.y >= 4 || (uint)coord.z >= 8) continue;
-                int i = Index(coord);
+                if ((uint)coord.x >= (uint)counts.x || (uint)coord.y >= (uint)counts.y ||
+                    (uint)coord.z >= (uint)counts.z) continue;
+                int i = Index(coord, counts);
                 var p = data[i];
                 if (!p.Active || !p.Published || ((Vector3)step + p.Offset - fraction).magnitude > visibleRadius) continue;
                 float w = (step.x == 0 ? 1 - fraction.x : fraction.x) *

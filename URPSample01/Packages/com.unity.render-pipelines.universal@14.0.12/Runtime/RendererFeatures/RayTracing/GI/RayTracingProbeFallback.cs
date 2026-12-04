@@ -32,6 +32,7 @@ namespace UnityEngine.Rendering.Universal
         internal bool producerAllocated => m_Producer != null && m_Producer.allocated;
         internal long producerBytes => m_Producer != null ? m_Producer.residentBytes : 0;
         internal RayTracingProbeConfig config => m_Config;
+        internal int publishedSliceCount => m_Producer != null ? m_Producer.sliceCount : 0;
 
         // Debug views of the last generation the producer published. Gated on ready rather than on
         // the current frame's eligibility, so the view shows the atlas a camera would still sample.
@@ -56,7 +57,10 @@ namespace UnityEngine.Rendering.Universal
             ScreenSpaceGlobalIllumination ssgi)
         {
             if (settings == null || !settings.rayTracingProbeFallback) return false;
-            if (ssgi == null || !ssgi.enabled.value) return false;
+            // ScreenSpaceFirst resolves the screen before the probes, so the SSGI override gates it.
+            // DDGIOnly owns the diffuse term on its own and must not depend on that override.
+            if (settings.giTracingMode == GiTracingMode.ScreenSpaceFirst &&
+                (ssgi == null || !ssgi.enabled.value)) return false;
             var resources = settings.resources;
             if (resources == null || resources.rayTracingGi == null || resources.giProbeUpdateCompute == null)
                 return false;
@@ -86,6 +90,16 @@ namespace UnityEngine.Rendering.Universal
                 ReleaseProducer();
             }
 
+            // The authored volume owns the grid. Without one there is nothing to trace from, and the
+            // stale atlas must not keep feeding the material blend.
+            if (!RayTracingProbeVolume.TryGetLayout(scene, out var origin, out var spacing, out var rotation,
+                    out var counts))
+            {
+                Request(false);
+                ReleaseProducer();
+                return false;
+            }
+
             var witness = SsrRayTracingGeometry.Collect(scene, m_Members, m_Ids, out int revision);
             if (!witness)
             {
@@ -103,7 +117,7 @@ namespace UnityEngine.Rendering.Universal
 
             // Compare the requested config, not the clamped copy the producer keeps, so an
             // out-of-range setting cannot rebuild the atlas every frame.
-            var requested = BuildConfig();
+            var requested = BuildConfig(origin, spacing, rotation, counts);
             if (m_Producer == null)
                 m_Producer = new RayTracingProbeUpdate(requested, m_Settings.resources.rayTracingGi,
                     m_Settings.resources.giProbeUpdateCompute);
@@ -135,9 +149,10 @@ namespace UnityEngine.Rendering.Universal
             return false;
         }
 
-        // The indirect-specular kernel declares the probe query unconditionally, and an unbound
-        // declaration drops the dispatch on D3D11. A one-element pair plus valid=0 keeps the binding
-        // legal while GlxProbeQuery returns false without reading it.
+        // The indirect-specular kernel and the reflection raygen declare the probe query
+        // unconditionally, and an unbound declaration drops the dispatch on D3D11. A one-element
+        // pair plus valid=0 keeps the binding legal while GlxProbeQuery returns false without
+        // reading it. The atlases are arrays, so the placeholder has to be one too.
         void BindDummyPublishedGlobals(CommandBuffer cmd)
         {
             if (m_DummyState == null)
@@ -146,8 +161,9 @@ namespace UnityEngine.Rendering.Universal
                 m_DummyPublished = new ComputeBuffer(1, 4);
             }
 
-            cmd.SetGlobalTexture(RayTracingProbeUpdate.s_IrrSnapshot, Texture2D.blackTexture);
-            cmd.SetGlobalTexture(RayTracingProbeUpdate.s_DistSnapshot, Texture2D.blackTexture);
+            var placeholder = RayTracingProbePlaceholders.arrayTexture;
+            cmd.SetGlobalTexture(RayTracingProbeUpdate.s_IrrSnapshot, placeholder);
+            cmd.SetGlobalTexture(RayTracingProbeUpdate.s_DistSnapshot, placeholder);
             cmd.SetGlobalBuffer(RayTracingProbeUpdate.s_StateSnapshot, m_DummyState);
             cmd.SetGlobalBuffer(RayTracingProbeUpdate.s_PublishedSnapshot, m_DummyPublished);
             cmd.SetGlobalInt(RayTracingProbeUpdate.s_SnapshotValid, 0);
@@ -181,14 +197,15 @@ namespace UnityEngine.Rendering.Universal
             m_Ids.Clear();
         }
 
-        RayTracingProbeConfig BuildConfig()
+        RayTracingProbeConfig BuildConfig(Vector3 origin, Vector3 spacing, Quaternion rotation, Vector3Int counts)
         {
             var config = RayTracingProbeConfig.Default;
-            config.origin = m_Settings.probeGridOrigin;
-            config.spacing = m_Settings.probeGridSpacing;
-            config.countX = m_Settings.probeGridCounts.x;
-            config.countY = m_Settings.probeGridCounts.y;
-            config.countZ = m_Settings.probeGridCounts.z;
+            config.origin = origin;
+            config.spacing = spacing;
+            config.rotation = rotation;
+            config.countX = counts.x;
+            config.countY = counts.y;
+            config.countZ = counts.z;
             config.budget = m_Settings.probeBatchSize;
             config.raysPerProbe = m_Settings.probeRaysPerProbe;
             config.previousWeight = m_Settings.probeHysteresis;
@@ -206,6 +223,7 @@ namespace UnityEngine.Rendering.Universal
             m_DummyState?.Release();
             m_DummyPublished?.Release();
             m_DummyState = m_DummyPublished = null;
+            RayTracingProbePlaceholders.Release();
         }
     }
 }

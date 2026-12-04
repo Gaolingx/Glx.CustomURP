@@ -72,6 +72,13 @@ namespace UnityEngine.Rendering.Universal
                 m_PropertyBlock.SetVector(ScreenSpaceLightingShaderIDs.DebugUvScaleOffset, uvScaleOffset);
                 m_PropertyBlock.SetFloat(ScreenSpaceLightingShaderIDs.DebugMip, mipLevel);
                 m_PropertyBlock.SetInt(ScreenSpaceLightingShaderIDs.DebugOutput, outputMode);
+                if (materialPass == 2)
+                {
+                    // The atlases are arrays: one slice is one Y plane of probes.
+                    int slices = m_ProbeFallback != null ? m_ProbeFallback.publishedSliceCount : 0;
+                    m_PropertyBlock.SetInt(ScreenSpaceLightingShaderIDs.DebugProbeSlice,
+                        Mathf.Clamp(m_Settings.debugProbeSlice, 0, Mathf.Max(0, slices - 1)));
+                }
             }
 
             var cmd = renderingData.commandBuffer;

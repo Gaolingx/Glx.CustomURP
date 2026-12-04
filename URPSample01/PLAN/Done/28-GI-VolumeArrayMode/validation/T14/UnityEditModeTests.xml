@@ -1,0 +1,658 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="188" result="Passed" total="188" passed="188" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:51:19Z" duration="27.857132">
+  <test-suite type="TestSuite" id="1723" name="URPSample01" fullname="URPSample01" runstate="Runnable" testcasecount="612" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:51:19Z" duration="27.857132" total="188" passed="188" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="2433" name="Unity.RenderPipelines.Universal.Editor.Tests.dll" fullname="E:/GitHub/Glx.CustomURP/URPSample01/Library/ScriptAssemblies/Unity.RenderPipelines.Universal.Editor.Tests.dll" runstate="Runnable" testcasecount="574" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:51:19Z" duration="27.828562" total="188" passed="188" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="10228" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="2435" name="UnityEditor" fullname="UnityEditor" runstate="Runnable" testcasecount="338" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:51:19Z" duration="27.778147" total="188" passed="188" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="2436" name="Rendering" fullname="UnityEditor.Rendering" runstate="Runnable" testcasecount="338" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:51:19Z" duration="27.774366" total="188" passed="188" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="2437" name="Universal" fullname="UnityEditor.Rendering.Universal" runstate="Runnable" testcasecount="338" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:51:19Z" duration="27.770671" total="188" passed="188" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="2438" name="Tests" fullname="UnityEditor.Rendering.Universal.Tests" runstate="Runnable" testcasecount="338" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:51:19Z" duration="27.766809" total="188" passed="188" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="2195" name="AccurateGbufferNormalsTests" fullname="UnityEditor.Rendering.Universal.Tests.AccurateGbufferNormalsTests" classname="UnityEditor.Rendering.Universal.Tests.AccurateGbufferNormalsTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.061569" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2196" name="OpaqueDepthNormalsPassesDeclareTheOctahedronKeyword" fullname="UnityEditor.Rendering.Universal.Tests.AccurateGbufferNormalsTests.OpaqueDepthNormalsPassesDeclareTheOctahedronKeyword" methodname="OpaqueDepthNormalsPassesDeclareTheOctahedronKeyword" classname="UnityEditor.Rendering.Universal.Tests.AccurateGbufferNormalsTests" runstate="Runnable" seed="1127908465" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.040743" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2198" name="RayTracedReflectionRaygenDecodesTheOctahedronNormal" fullname="UnityEditor.Rendering.Universal.Tests.AccurateGbufferNormalsTests.RayTracedReflectionRaygenDecodesTheOctahedronNormal" methodname="RayTracedReflectionRaygenDecodesTheOctahedronNormal" classname="UnityEditor.Rendering.Universal.Tests.AccurateGbufferNormalsTests" runstate="Runnable" seed="221612066" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000835" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2199" name="ReflectionRoughnessDecodersHonorTheDeferredGbufferSmoothness" fullname="UnityEditor.Rendering.Universal.Tests.AccurateGbufferNormalsTests.ReflectionRoughnessDecodersHonorTheDeferredGbufferSmoothness" methodname="ReflectionRoughnessDecodersHonorTheDeferredGbufferSmoothness" classname="UnityEditor.Rendering.Universal.Tests.AccurateGbufferNormalsTests" runstate="Runnable" seed="435871447" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.001342" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2197" name="ScreenSpaceEffectDecodersKeepTheOctahedronBranch" fullname="UnityEditor.Rendering.Universal.Tests.AccurateGbufferNormalsTests.ScreenSpaceEffectDecodersKeepTheOctahedronBranch" methodname="ScreenSpaceEffectDecodersKeepTheOctahedronBranch" classname="UnityEditor.Rendering.Universal.Tests.AccurateGbufferNormalsTests" runstate="Runnable" seed="61201817" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000764" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2120" name="CameraHistoryStoreTests" fullname="UnityEditor.Rendering.Universal.Tests.CameraHistoryStoreTests" classname="UnityEditor.Rendering.Universal.Tests.CameraHistoryStoreTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.018309" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2127" name="DestroyedCameraEntryIsPruned" fullname="UnityEditor.Rendering.Universal.Tests.CameraHistoryStoreTests.DestroyedCameraEntryIsPruned" methodname="DestroyedCameraEntryIsPruned" classname="UnityEditor.Rendering.Universal.Tests.CameraHistoryStoreTests" runstate="Runnable" seed="845438644" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.008942" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2130" name="DisposeReleasesEntriesAndRejectsFurtherUse" fullname="UnityEditor.Rendering.Universal.Tests.CameraHistoryStoreTests.DisposeReleasesEntriesAndRejectsFurtherUse" methodname="DisposeReleasesEntriesAndRejectsFurtherUse" classname="UnityEditor.Rendering.Universal.Tests.CameraHistoryStoreTests" runstate="Runnable" seed="1721424375" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.002282" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2121" name="FirstRequestCreatesAndResetsEntry" fullname="UnityEditor.Rendering.Universal.Tests.CameraHistoryStoreTests.FirstRequestCreatesAndResetsEntry" methodname="FirstRequestCreatesAndResetsEntry" classname="UnityEditor.Rendering.Universal.Tests.CameraHistoryStoreTests" runstate="Runnable" seed="126175198" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000341" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2125" name="NegativeResetTokenHoldsResetEveryFrame" fullname="UnityEditor.Rendering.Universal.Tests.CameraHistoryStoreTests.NegativeResetTokenHoldsResetEveryFrame" methodname="NegativeResetTokenHoldsResetEveryFrame" classname="UnityEditor.Rendering.Universal.Tests.CameraHistoryStoreTests" runstate="Runnable" seed="1435516657" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000254" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2124" name="ResetTokenResetsOnlyWhenItChanges" fullname="UnityEditor.Rendering.Universal.Tests.CameraHistoryStoreTests.ResetTokenResetsOnlyWhenItChanges" methodname="ResetTokenResetsOnlyWhenItChanges" classname="UnityEditor.Rendering.Universal.Tests.CameraHistoryStoreTests" runstate="Runnable" seed="366008204" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000416" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2122" name="SameCameraReusesEntryWithoutReset" fullname="UnityEditor.Rendering.Universal.Tests.CameraHistoryStoreTests.SameCameraReusesEntryWithoutReset" methodname="SameCameraReusesEntryWithoutReset" classname="UnityEditor.Rendering.Universal.Tests.CameraHistoryStoreTests" runstate="Runnable" seed="7575098" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000434" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2123" name="SizeChangeResetsEntry" fullname="UnityEditor.Rendering.Universal.Tests.CameraHistoryStoreTests.SizeChangeResetsEntry" methodname="SizeChangeResetsEntry" classname="UnityEditor.Rendering.Universal.Tests.CameraHistoryStoreTests" runstate="Runnable" seed="701475041" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000287" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2129" name="TrimToCountReleasesLeastRecentlyUsedEntry" fullname="UnityEditor.Rendering.Universal.Tests.CameraHistoryStoreTests.TrimToCountReleasesLeastRecentlyUsedEntry" methodname="TrimToCountReleasesLeastRecentlyUsedEntry" classname="UnityEditor.Rendering.Universal.Tests.CameraHistoryStoreTests" runstate="Runnable" seed="1639573894" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000386" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2128" name="UnusedEntryAgesOutAfterConfiguredFrames" fullname="UnityEditor.Rendering.Universal.Tests.CameraHistoryStoreTests.UnusedEntryAgesOutAfterConfiguredFrames" methodname="UnusedEntryAgesOutAfterConfiguredFrames" classname="UnityEditor.Rendering.Universal.Tests.CameraHistoryStoreTests" runstate="Runnable" seed="93724610" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000354" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2126" name="XrEyesOwnIndependentEntries" fullname="UnityEditor.Rendering.Universal.Tests.CameraHistoryStoreTests.XrEyesOwnIndependentEntries" methodname="XrEyesOwnIndependentEntries" classname="UnityEditor.Rendering.Universal.Tests.CameraHistoryStoreTests" runstate="Runnable" seed="731026304" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.001628" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2079" name="GroundTruthAmbientOcclusionCBufferTests" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionCBufferTests" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionCBufferTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.008183" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2083" name="GeneratedIncludeDeclaresEveryFieldInOrder" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionCBufferTests.GeneratedIncludeDeclaresEveryFieldInOrder" methodname="GeneratedIncludeDeclaresEveryFieldInOrder" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionCBufferTests" runstate="Runnable" seed="687763919" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.001045" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2082" name="NumericFieldsUseHlslFriendlyTypes" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionCBufferTests.NumericFieldsUseHlslFriendlyTypes" methodname="NumericFieldsUseHlslFriendlyTypes" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionCBufferTests" runstate="Runnable" seed="458125560" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000220" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2080" name="StructFieldsMatchTheDeclaredHlslLayout" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionCBufferTests.StructFieldsMatchTheDeclaredHlslLayout" methodname="StructFieldsMatchTheDeclaredHlslLayout" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionCBufferTests" runstate="Runnable" seed="1166754798" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000758" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2081" name="StructSizeIsFifteenVectors" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionCBufferTests.StructSizeIsFifteenVectors" methodname="StructSizeIsFifteenVectors" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionCBufferTests" runstate="Runnable" seed="1486180956" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000197" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2087" name="GroundTruthAmbientOcclusionHistoryTests" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.034070" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2098" name="DisposeReleasesAllocatedResources" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests.DisposeReleasesAllocatedResources" methodname="DisposeReleasesAllocatedResources" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests" runstate="Runnable" seed="493841664" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.004030" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2093" name="EffectFrameCounterSurvivesResets" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests.EffectFrameCounterSurvivesResets" methodname="EffectFrameCounterSurvivesResets" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests" runstate="Runnable" seed="569084738" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000227" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2088" name="FirstFrameHasNoReadableHistoryButStillHasAWriteSlot" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests.FirstFrameHasNoReadableHistoryButStillHasAWriteSlot" methodname="FirstFrameHasNoReadableHistoryButStillHasAWriteSlot" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests" runstate="Runnable" seed="1436976378" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000319" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2096" name="FullResolutionAllocatesTheCameraSize" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests.FullResolutionAllocatesTheCameraSize" methodname="FullResolutionAllocatesTheCameraSize" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests" runstate="Runnable" seed="1035709927" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.002760" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2095" name="HalfResolutionAllocatesCeiledAoBufferAndPrivatePlatformLayout" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests.HalfResolutionAllocatesCeiledAoBufferAndPrivatePlatformLayout" methodname="HalfResolutionAllocatesCeiledAoBufferAndPrivatePlatformLayout" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests" runstate="Runnable" seed="1095850720" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.003232" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2092" name="ResetInvalidatesHistoryAndRestartsThePingPong" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests.ResetInvalidatesHistoryAndRestartsThePingPong" methodname="ResetInvalidatesHistoryAndRestartsThePingPong" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests" runstate="Runnable" seed="1948426634" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000312" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2094" name="SameSizeKeepsResourcesAndSizeChangeReallocates" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests.SameSizeKeepsResourcesAndSizeChangeReallocates" methodname="SameSizeKeepsResourcesAndSizeChangeReallocates" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests" runstate="Runnable" seed="501072387" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.003813" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2091" name="SlotsAlternateEveryFrameAndNeverOverlapInTheSameFrame" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests.SlotsAlternateEveryFrameAndNeverOverlapInTheSameFrame" methodname="SlotsAlternateEveryFrameAndNeverOverlapInTheSameFrame" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests" runstate="Runnable" seed="1097230203" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000415" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2090" name="SwappedHistoryIsReadFromTheSlotWrittenLastFrame" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests.SwappedHistoryIsReadFromTheSlotWrittenLastFrame" methodname="SwappedHistoryIsReadFromTheSlotWrittenLastFrame" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests" runstate="Runnable" seed="1207849997" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000298" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2089" name="TheFirstFrameCopiesIntoTheSlotThatIsNotWritten" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests.TheFirstFrameCopiesIntoTheSlotThatIsNotWritten" methodname="TheFirstFrameCopiesIntoTheSlotThatIsNotWritten" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests" runstate="Runnable" seed="579005350" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000181" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2097" name="TogglingResolutionReallocatesTheAoResources" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests.TogglingResolutionReallocatesTheAoResources" methodname="TogglingResolutionReallocatesTheAoResources" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionHistoryTests" runstate="Runnable" seed="983709981" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.003638" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2105" name="GroundTruthAmbientOcclusionRendererFeatureTests" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.035675" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2114" name="CreateRebuildsPassesAndHistoryStore" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests.CreateRebuildsPassesAndHistoryStore" methodname="CreateRebuildsPassesAndHistoryStore" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests" runstate="Runnable" seed="297152705" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.002200" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2118" name="CreateRebuildsTheEditorMotionPass" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests.CreateRebuildsTheEditorMotionPass" methodname="CreateRebuildsTheEditorMotionPass" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests" runstate="Runnable" seed="361030760" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000461" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2119" name="DebugPassIsOnlyEnqueuedWhileADebugViewIsSelected" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests.DebugPassIsOnlyEnqueuedWhileADebugViewIsSelected" methodname="DebugPassIsOnlyEnqueuedWhileADebugViewIsSelected" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests" runstate="Runnable" seed="1660132030" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.005635" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2113" name="DestroyedCameraHistoryIsPrunedOnNextFrame" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests.DestroyedCameraHistoryIsPrunedOnNextFrame" methodname="DestroyedCameraHistoryIsPrunedOnNextFrame" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests" runstate="Runnable" seed="1622294444" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.001661" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2117" name="EditorMotionPassCanBeSuppressedForBaselineRuns" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests.EditorMotionPassCanBeSuppressedForBaselineRuns" methodname="EditorMotionPassCanBeSuppressedForBaselineRuns" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests" runstate="Runnable" seed="924222830" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000521" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2115" name="EditorMotionPassIsEnqueuedForCamerasWithoutAdditionalCameraData" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests.EditorMotionPassIsEnqueuedForCamerasWithoutAdditionalCameraData" methodname="EditorMotionPassIsEnqueuedForCamerasWithoutAdditionalCameraData" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests" runstate="Runnable" seed="660133095" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.001641" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2116" name="EditorMotionPassSkipsCamerasThatUrpAlreadyHandles" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests.EditorMotionPassSkipsCamerasThatUrpAlreadyHandles" methodname="EditorMotionPassSkipsCamerasThatUrpAlreadyHandles" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests" runstate="Runnable" seed="754170786" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.001704" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2108" name="GameCameraEnqueuesBothPassesAndCreatesHistory" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests.GameCameraEnqueuesBothPassesAndCreatesHistory" methodname="GameCameraEnqueuesBothPassesAndCreatesHistory" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests" runstate="Runnable" seed="2093459840" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000552" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2107" name="PassesDeclareTheirDepthNormalAndMotionInputs" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests.PassesDeclareTheirDepthNormalAndMotionInputs" methodname="PassesDeclareTheirDepthNormalAndMotionInputs" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests" runstate="Runnable" seed="1616067110" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000525" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2106" name="PassesUseTheReservedDispatchEvents" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests.PassesUseTheReservedDispatchEvents" methodname="PassesUseTheReservedDispatchEvents" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests" runstate="Runnable" seed="1498215555" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000515" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2109" name="SameCameraFrameEnqueuesTheSharedPyramidOnce" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests.SameCameraFrameEnqueuesTheSharedPyramidOnce" methodname="SameCameraFrameEnqueuesTheSharedPyramidOnce" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests" runstate="Runnable" seed="1435783497" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000852" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2110" name="SameCameraKeepsOneHistoryEntry" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests.SameCameraKeepsOneHistoryEntry" methodname="SameCameraKeepsOneHistoryEntry" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests" runstate="Runnable" seed="1004201178" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000513" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2111" name="UnsupportedCamerasDoNotEnqueueOrAllocateHistory" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests.UnsupportedCamerasDoNotEnqueueOrAllocateHistory" methodname="UnsupportedCamerasDoNotEnqueueOrAllocateHistory" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests" runstate="Runnable" seed="522859589" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000618" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2112" name="ZeroIntensityDoesNotEnqueue" fullname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests.ZeroIntensityDoesNotEnqueue" methodname="ZeroIntensityDoesNotEnqueue" classname="UnityEditor.Rendering.Universal.Tests.GroundTruthAmbientOcclusionRendererFeatureTests" runstate="Runnable" seed="1941775223" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.000473" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2131" name="PackedMipChainInfoTests" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" testcasecount="29" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:51:18Z" duration="26.962846" total="29" passed="29" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2158" name="LastLevelIsOneByOne" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.LastLevelIsOneByOne" methodname="LastLevelIsOneByOne" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="1418191209" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.001677" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2159" name="MipUvScaleAndOffsetMapTheExactPackedRegion" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.MipUvScaleAndOffsetMapTheExactPackedRegion" methodname="MipUvScaleAndOffsetMapTheExactPackedRegion" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="1275302400" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.001254" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2161" name="OffsetBufferReceivesThePackedOffsets" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.OffsetBufferReceivesThePackedOffsets" methodname="OffsetBufferReceivesThePackedOffsets" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="297087274" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.002239" asserts="0">
+                  <properties />
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2157" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" testcasecount="25" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:51:18Z" duration="26.947541" total="25" passed="25" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2132" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(320,180)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(320,180)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="1841238739" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.122016" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2133" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(320,360)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(320,360)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="539280040" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:51Z" duration="0.157249" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2134" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(320,719)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(320,719)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="499423632" result="Passed" start-time="2026-12-04 10:50:51Z" end-time="2026-12-04 10:50:52Z" duration="0.372690" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2135" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(320,720)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(320,720)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="272459734" result="Passed" start-time="2026-12-04 10:50:52Z" end-time="2026-12-04 10:50:52Z" duration="0.377925" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2136" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(320,1080)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(320,1080)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="879608570" result="Passed" start-time="2026-12-04 10:50:52Z" end-time="2026-12-04 10:50:53Z" duration="0.532329" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2137" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(640,180)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(640,180)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="2081749050" result="Passed" start-time="2026-12-04 10:50:53Z" end-time="2026-12-04 10:50:53Z" duration="0.188147" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2138" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(640,360)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(640,360)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="918100975" result="Passed" start-time="2026-12-04 10:50:53Z" end-time="2026-12-04 10:50:53Z" duration="0.342858" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2139" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(640,719)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(640,719)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="468152376" result="Passed" start-time="2026-12-04 10:50:53Z" end-time="2026-12-04 10:50:54Z" duration="0.719098" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2140" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(640,720)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(640,720)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="1516195263" result="Passed" start-time="2026-12-04 10:50:54Z" end-time="2026-12-04 10:50:55Z" duration="0.940933" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2141" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(640,1080)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(640,1080)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="388767723" result="Passed" start-time="2026-12-04 10:50:55Z" end-time="2026-12-04 10:50:56Z" duration="1.065131" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2142" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1279,180)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1279,180)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="84121422" result="Passed" start-time="2026-12-04 10:50:56Z" end-time="2026-12-04 10:50:56Z" duration="0.368489" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2143" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1279,360)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1279,360)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="1883588031" result="Passed" start-time="2026-12-04 10:50:56Z" end-time="2026-12-04 10:50:57Z" duration="0.702552" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2144" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1279,719)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1279,719)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="1913311865" result="Passed" start-time="2026-12-04 10:50:57Z" end-time="2026-12-04 10:50:58Z" duration="1.403493" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2145" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1279,720)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1279,720)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="1944759693" result="Passed" start-time="2026-12-04 10:50:58Z" end-time="2026-12-04 10:51:00Z" duration="1.634317" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2146" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1279,1080)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1279,1080)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="88093923" result="Passed" start-time="2026-12-04 10:51:00Z" end-time="2026-12-04 10:51:02Z" duration="2.140411" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2147" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1280,180)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1280,180)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="68292253" result="Passed" start-time="2026-12-04 10:51:02Z" end-time="2026-12-04 10:51:03Z" duration="0.368173" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2148" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1280,360)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1280,360)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="658647662" result="Passed" start-time="2026-12-04 10:51:03Z" end-time="2026-12-04 10:51:03Z" duration="0.703116" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2149" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1280,719)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1280,719)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="1828152776" result="Passed" start-time="2026-12-04 10:51:03Z" end-time="2026-12-04 10:51:05Z" duration="1.627613" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2150" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1280,720)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1280,720)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="1358561558" result="Passed" start-time="2026-12-04 10:51:05Z" end-time="2026-12-04 10:51:06Z" duration="1.400053" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2151" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1280,1080)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1280,1080)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="629671575" result="Passed" start-time="2026-12-04 10:51:06Z" end-time="2026-12-04 10:51:08Z" duration="2.153562" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2152" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1920,180)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1920,180)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="1386124728" result="Passed" start-time="2026-12-04 10:51:08Z" end-time="2026-12-04 10:51:09Z" duration="0.747165" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2153" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1920,360)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1920,360)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="492656835" result="Passed" start-time="2026-12-04 10:51:09Z" end-time="2026-12-04 10:51:10Z" duration="1.070162" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2154" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1920,719)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1920,719)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="278552853" result="Passed" start-time="2026-12-04 10:51:10Z" end-time="2026-12-04 10:51:12Z" duration="2.152658" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2155" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1920,720)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1920,720)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="1241141781" result="Passed" start-time="2026-12-04 10:51:12Z" end-time="2026-12-04 10:51:15Z" duration="2.342300" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2156" name="PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1920,1080)" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.PackedLevelsStayInsideTheAtlasAndDoNotOverlap(1920,1080)" methodname="PackedLevelsStayInsideTheAtlasAndDoNotOverlap" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="1101493931" result="Passed" start-time="2026-12-04 10:51:15Z" end-time="2026-12-04 10:51:18Z" duration="3.301309" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+                <test-case id="2160" name="SameSizeDoesNotRepackButDifferentSizeDoes" fullname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests.SameSizeDoesNotRepackButDifferentSizeDoes" methodname="SameSizeDoesNotRepackButDifferentSizeDoes" classname="UnityEditor.Rendering.Universal.Tests.PackedMipChainInfoTests" runstate="Runnable" seed="1289234694" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000903" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2162" name="PluginIsolationTests" fullname="UnityEditor.Rendering.Universal.Tests.PluginIsolationTests" classname="UnityEditor.Rendering.Universal.Tests.PluginIsolationTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.178466" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2163" name="CoreRuntimeSourcesDoNotReferencePluginTypes" fullname="UnityEditor.Rendering.Universal.Tests.PluginIsolationTests.CoreRuntimeSourcesDoNotReferencePluginTypes" methodname="CoreRuntimeSourcesDoNotReferencePluginTypes" classname="UnityEditor.Rendering.Universal.Tests.PluginIsolationTests" runstate="Runnable" seed="843326551" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.175175" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2164" name="ScreenSpaceCapabilityTests" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceCapabilityTests" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceCapabilityTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.013190" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2170" name="EmptyTargetSizeIsRejected" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceCapabilityTests.EmptyTargetSizeIsRejected" methodname="EmptyTargetSizeIsRejected" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceCapabilityTests" runstate="Runnable" seed="1732455425" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000570" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2165" name="GameCameraIsSupported" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceCapabilityTests.GameCameraIsSupported" methodname="GameCameraIsSupported" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceCapabilityTests" runstate="Runnable" seed="466953123" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000308" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2169" name="MissingCameraIsRejected" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceCapabilityTests.MissingCameraIsRejected" methodname="MissingCameraIsRejected" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceCapabilityTests" runstate="Runnable" seed="1712909368" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000234" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2168" name="OverlayCameraIsRejected" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceCapabilityTests.OverlayCameraIsRejected" methodname="OverlayCameraIsRejected" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceCapabilityTests" runstate="Runnable" seed="1513814055" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000224" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2166" name="PreviewCameraIsRejected" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceCapabilityTests.PreviewCameraIsRejected" methodname="PreviewCameraIsRejected" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceCapabilityTests" runstate="Runnable" seed="1615732478" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000284" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2167" name="ReflectionCameraIsRejected" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceCapabilityTests.ReflectionCameraIsRejected" methodname="ReflectionCameraIsRejected" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceCapabilityTests" runstate="Runnable" seed="1196276095" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000233" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2171" name="ScreenSpaceDepthPyramidSharingTests" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceDepthPyramidSharingTests" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceDepthPyramidSharingTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.028006" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2175" name="BothFeaturesBindTheSameAttachment" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceDepthPyramidSharingTests.BothFeaturesBindTheSameAttachment" methodname="BothFeaturesBindTheSameAttachment" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceDepthPyramidSharingTests" runstate="Runnable" seed="2103321554" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.006693" asserts="0">
+                  <properties />
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="2174" name="BothFeaturesEnqueueThePyramidOnce" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceDepthPyramidSharingTests.BothFeaturesEnqueueThePyramidOnce" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceDepthPyramidSharingTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.006572" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="2172" name="BothFeaturesEnqueueThePyramidOnce(True)" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceDepthPyramidSharingTests.BothFeaturesEnqueueThePyramidOnce(True)" methodname="BothFeaturesEnqueueThePyramidOnce" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceDepthPyramidSharingTests" runstate="Runnable" seed="1046494495" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001815" asserts="0">
+                    <properties />
+                  </test-case>
+                  <test-case id="2173" name="BothFeaturesEnqueueThePyramidOnce(False)" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceDepthPyramidSharingTests.BothFeaturesEnqueueThePyramidOnce(False)" methodname="BothFeaturesEnqueueThePyramidOnce" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceDepthPyramidSharingTests" runstate="Runnable" seed="1015319450" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001183" asserts="0">
+                    <properties />
+                  </test-case>
+                </test-suite>
+                <test-case id="2177" name="BuildTokenCombinesFrameAndViewProjection" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceDepthPyramidSharingTests.BuildTokenCombinesFrameAndViewProjection" methodname="BuildTokenCombinesFrameAndViewProjection" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceDepthPyramidSharingTests" runstate="Runnable" seed="1163955557" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001533" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2176" name="CameraPoseChangeRebuildsTheSharedPyramidInTheSameFrame" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceDepthPyramidSharingTests.CameraPoseChangeRebuildsTheSharedPyramidInTheSameFrame" methodname="CameraPoseChangeRebuildsTheSharedPyramidInTheSameFrame" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceDepthPyramidSharingTests" runstate="Runnable" seed="2017982720" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001481" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2178" name="IdleSslDoesNotAffectTheGtaoPyramid" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceDepthPyramidSharingTests.IdleSslDoesNotAffectTheGtaoPyramid" methodname="IdleSslDoesNotAffectTheGtaoPyramid" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceDepthPyramidSharingTests" runstate="Runnable" seed="1247945306" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001232" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2179" name="SslStillBuildsThePyramidWithoutGtao" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceDepthPyramidSharingTests.SslStillBuildsThePyramidWithoutGtao" methodname="SslStillBuildsThePyramidWithoutGtao" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceDepthPyramidSharingTests" runstate="Runnable" seed="820031319" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001238" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2180" name="ScreenSpaceEditorCameraMotionPassTests" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceEditorCameraMotionPassTests" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceEditorCameraMotionPassTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.010058" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2183" name="CamerasKeepIndependentEditorMotionPoses" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceEditorCameraMotionPassTests.CamerasKeepIndependentEditorMotionPoses" methodname="CamerasKeepIndependentEditorMotionPoses" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceEditorCameraMotionPassTests" runstate="Runnable" seed="117865957" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.002221" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2182" name="HistoryResetClearsTheRecordedPose" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceEditorCameraMotionPassTests.HistoryResetClearsTheRecordedPose" methodname="HistoryResetClearsTheRecordedPose" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceEditorCameraMotionPassTests" runstate="Runnable" seed="914716293" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000584" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2181" name="PassRunsAfterUrpClearsMotionAndBeforeScreenSpaceConsumers" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceEditorCameraMotionPassTests.PassRunsAfterUrpClearsMotionAndBeforeScreenSpaceConsumers" methodname="PassRunsAfterUrpClearsMotionAndBeforeScreenSpaceConsumers" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceEditorCameraMotionPassTests" runstate="Runnable" seed="1455763842" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000340" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2184" name="ResetTokenInvalidatesThePose" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceEditorCameraMotionPassTests.ResetTokenInvalidatesThePose" methodname="ResetTokenInvalidatesThePose" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceEditorCameraMotionPassTests" runstate="Runnable" seed="155280759" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000437" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2200" name="ScreenSpaceLightingHistoryTests" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingHistoryTests" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingHistoryTests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.028457" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2206" name="AllocatedResourcesMatchTheRequestedLayout" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingHistoryTests.AllocatedResourcesMatchTheRequestedLayout" methodname="AllocatedResourcesMatchTheRequestedLayout" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingHistoryTests" runstate="Runnable" seed="236156544" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.005795" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2209" name="ColorPyramidMipCountStopsBelowTheGaussianBlock" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingHistoryTests.ColorPyramidMipCountStopsBelowTheGaussianBlock" methodname="ColorPyramidMipCountStopsBelowTheGaussianBlock" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingHistoryTests" runstate="Runnable" seed="1477470915" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000242" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2208" name="ColorPyramidTargetsTheHistoryWriteSlot" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingHistoryTests.ColorPyramidTargetsTheHistoryWriteSlot" methodname="ColorPyramidTargetsTheHistoryWriteSlot" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingHistoryTests" runstate="Runnable" seed="1143971348" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.003274" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2207" name="DisposeReleasesAllocatedResources" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingHistoryTests.DisposeReleasesAllocatedResources" methodname="DisposeReleasesAllocatedResources" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingHistoryTests" runstate="Runnable" seed="644697420" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.003528" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2201" name="FirstFrameHasNoReadableHistoryButStillHasAWriteSlot" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingHistoryTests.FirstFrameHasNoReadableHistoryButStillHasAWriteSlot" methodname="FirstFrameHasNoReadableHistoryButStillHasAWriteSlot" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingHistoryTests" runstate="Runnable" seed="282500908" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000315" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2204" name="ResetInvalidatesHistoryAndRestartsThePingPong" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingHistoryTests.ResetInvalidatesHistoryAndRestartsThePingPong" methodname="ResetInvalidatesHistoryAndRestartsThePingPong" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingHistoryTests" runstate="Runnable" seed="429041114" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000251" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2205" name="SameSizeKeepsResourcesAndSizeChangeReallocates" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingHistoryTests.SameSizeKeepsResourcesAndSizeChangeReallocates" methodname="SameSizeKeepsResourcesAndSizeChangeReallocates" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingHistoryTests" runstate="Runnable" seed="277645003" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.008106" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2203" name="SlotsAlternateEveryFrameAndNeverOverlapInTheSameFrame" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingHistoryTests.SlotsAlternateEveryFrameAndNeverOverlapInTheSameFrame" methodname="SlotsAlternateEveryFrameAndNeverOverlapInTheSameFrame" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingHistoryTests" runstate="Runnable" seed="1968836458" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000372" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2202" name="SwappedHistoryIsReadFromTheSlotWrittenLastFrame" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingHistoryTests.SwappedHistoryIsReadFromTheSlotWrittenLastFrame" methodname="SwappedHistoryIsReadFromTheSlotWrittenLastFrame" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingHistoryTests" runstate="Runnable" seed="47058597" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000230" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2210" name="ScreenSpaceLightingMaterialTests" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingMaterialTests" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingMaterialTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.027709" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2213" name="ClearCoatBlendUsesIndependentMaskAndRoughness" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingMaterialTests.ClearCoatBlendUsesIndependentMaskAndRoughness" methodname="ClearCoatBlendUsesIndependentMaskAndRoughness" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingMaterialTests" runstate="Runnable" seed="1429640296" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.002654" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2216" name="CoatHierarchyKeepsAMissOnTheProbes" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingMaterialTests.CoatHierarchyKeepsAMissOnTheProbes" methodname="CoatHierarchyKeepsAMissOnTheProbes" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingMaterialTests" runstate="Runnable" seed="1371078633" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000533" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2212" name="ComplexLitDepthNormalsTraceTheCoatRoughness" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingMaterialTests.ComplexLitDepthNormalsTraceTheCoatRoughness" methodname="ComplexLitDepthNormalsTraceTheCoatRoughness" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingMaterialTests" runstate="Runnable" seed="1407852298" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001011" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2218" name="LitDeclaresRefractionContractWithSafeDefaults" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingMaterialTests.LitDeclaresRefractionContractWithSafeDefaults" methodname="LitDeclaresRefractionContractWithSafeDefaults" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingMaterialTests" runstate="Runnable" seed="996852873" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001161" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2211" name="LitDeclaresScreenSpaceLightingKeywordsForForwardAndGbuffer" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingMaterialTests.LitDeclaresScreenSpaceLightingKeywordsForForwardAndGbuffer" methodname="LitDeclaresScreenSpaceLightingKeywordsForForwardAndGbuffer" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingMaterialTests" runstate="Runnable" seed="633828904" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000602" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2219" name="RefractionMaterialPathFallsBackWithoutInputs" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingMaterialTests.RefractionMaterialPathFallsBackWithoutInputs" methodname="RefractionMaterialPathFallsBackWithoutInputs" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingMaterialTests" runstate="Runnable" seed="1360124015" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001141" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2220" name="ShaderGraphLitWiresRefractionAndTransparentPrepass" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingMaterialTests.ShaderGraphLitWiresRefractionAndTransparentPrepass" methodname="ShaderGraphLitWiresRefractionAndTransparentPrepass" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingMaterialTests" runstate="Runnable" seed="698125106" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001988" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2214" name="ShaderGraphLitWiresScreenSpaceLighting" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingMaterialTests.ShaderGraphLitWiresScreenSpaceLighting" methodname="ShaderGraphLitWiresScreenSpaceLighting" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingMaterialTests" runstate="Runnable" seed="1357119459" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.002104" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2217" name="TransparentSsrIsOptInAndUsesItsOwnResult" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingMaterialTests.TransparentSsrIsOptInAndUsesItsOwnResult" methodname="TransparentSsrIsOptInAndUsesItsOwnResult" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingMaterialTests" runstate="Runnable" seed="1414378145" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.002515" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2215" name="UnsupportedMaterialsKeepZeroSmoothnessEncoding" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingMaterialTests.UnsupportedMaterialsKeepZeroSmoothnessEncoding" methodname="UnsupportedMaterialsKeepZeroSmoothnessEncoding" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingMaterialTests" runstate="Runnable" seed="1406526945" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001505" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2240" name="ScreenSpaceLightingRefractionTests" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRefractionTests" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRefractionTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.014713" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2244" name="FeatureOwnsTheRefractionPass" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRefractionTests.FeatureOwnsTheRefractionPass" methodname="FeatureOwnsTheRefractionPass" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRefractionTests" runstate="Runnable" seed="344079767" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001007" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2243" name="KeywordStringsStayStable" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRefractionTests.KeywordStringsStayStable" methodname="KeywordStringsStayStable" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRefractionTests" runstate="Runnable" seed="1218828088" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000201" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2245" name="PerCameraClearResetsTheRefractionMaterialBinding" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRefractionTests.PerCameraClearResetsTheRefractionMaterialBinding" methodname="PerCameraClearResetsTheRefractionMaterialBinding" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRefractionTests" runstate="Runnable" seed="815802418" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001940" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2242" name="RefractionBindingsRunAfterTheChainAndBeforeTheMainTransparentDraw" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRefractionTests.RefractionBindingsRunAfterTheChainAndBeforeTheMainTransparentDraw" methodname="RefractionBindingsRunAfterTheChainAndBeforeTheMainTransparentDraw" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRefractionTests" runstate="Runnable" seed="1278942528" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000276" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2241" name="VolumeDefaultsMatchHDRPAndAreOptOut" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRefractionTests.VolumeDefaultsMatchHDRPAndAreOptOut" methodname="VolumeDefaultsMatchHDRPAndAreOptOut" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRefractionTests" runstate="Runnable" seed="779375720" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000319" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2246" name="ScreenSpaceLightingRendererFeatureTests" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests" runstate="Runnable" testcasecount="13" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.026770" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2257" name="CreateRebuildsPassAndHistoryStore" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests.CreateRebuildsPassAndHistoryStore" methodname="CreateRebuildsPassAndHistoryStore" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests" runstate="Runnable" seed="256453786" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001956" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2255" name="CreateRebuildsTheEditorMotionPass" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests.CreateRebuildsTheEditorMotionPass" methodname="CreateRebuildsTheEditorMotionPass" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests" runstate="Runnable" seed="868963609" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001251" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2258" name="DisposeReleasesHistoryStore" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests.DisposeReleasesHistoryStore" methodname="DisposeReleasesHistoryStore" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests" runstate="Runnable" seed="835329033" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001354" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2254" name="EditorMotionPassCanBeSuppressedForBaselineRuns" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests.EditorMotionPassCanBeSuppressedForBaselineRuns" methodname="EditorMotionPassCanBeSuppressedForBaselineRuns" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests" runstate="Runnable" seed="1716790275" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001227" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2251" name="EditorMotionPassIsEnqueuedWhenSsgiOrSsrNeedsIt" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests.EditorMotionPassIsEnqueuedWhenSsgiOrSsrNeedsIt" methodname="EditorMotionPassIsEnqueuedWhenSsgiOrSsrNeedsIt" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests" runstate="Runnable" seed="1142337727" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001279" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2252" name="EditorMotionPassIsNotEnqueuedForRefractionOnly" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests.EditorMotionPassIsNotEnqueuedForRefractionOnly" methodname="EditorMotionPassIsNotEnqueuedForRefractionOnly" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests" runstate="Runnable" seed="671351000" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001163" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2253" name="EditorMotionPassSkipsCamerasThatUrpAlreadyHandles" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests.EditorMotionPassSkipsCamerasThatUrpAlreadyHandles" methodname="EditorMotionPassSkipsCamerasThatUrpAlreadyHandles" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests" runstate="Runnable" seed="1634531849" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001232" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2249" name="EnabledVolumeComponentEnqueuesPassAndCreatesHistory" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests.EnabledVolumeComponentEnqueuesPassAndCreatesHistory" methodname="EnabledVolumeComponentEnqueuesPassAndCreatesHistory" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests" runstate="Runnable" seed="961350663" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001203" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2248" name="PassIsNotEnqueuedWhileEveryVolumeComponentIsDisabled" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests.PassIsNotEnqueuedWhileEveryVolumeComponentIsDisabled" methodname="PassIsNotEnqueuedWhileEveryVolumeComponentIsDisabled" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests" runstate="Runnable" seed="205576607" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001145" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2259" name="PerCameraClearResetsTheMaterialBindings" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests.PerCameraClearResetsTheMaterialBindings" methodname="PerCameraClearResetsTheMaterialBindings" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests" runstate="Runnable" seed="804667393" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.003473" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2256" name="PreviewAndOverlayCamerasDoNotEnqueue" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests.PreviewAndOverlayCamerasDoNotEnqueue" methodname="PreviewAndOverlayCamerasDoNotEnqueue" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests" runstate="Runnable" seed="1357118814" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001290" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2250" name="SameCameraKeepsOneHistoryEntry" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests.SameCameraKeepsOneHistoryEntry" methodname="SameCameraKeepsOneHistoryEntry" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests" runstate="Runnable" seed="1011091290" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001175" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2247" name="SetupPassUsesReservedMaterialBindingEvent" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests.SetupPassUsesReservedMaterialBindingEvent" methodname="SetupPassUsesReservedMaterialBindingEvent" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingRendererFeatureTests" runstate="Runnable" seed="2058860402" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001137" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2260" name="ScreenSpaceLightingSsgiTests" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsgiTests" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsgiTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.025789" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2268" name="FeatureEnqueuesSsgiPassForEveryVolumeToggle" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsgiTests.FeatureEnqueuesSsgiPassForEveryVolumeToggle" methodname="FeatureEnqueuesSsgiPassForEveryVolumeToggle" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsgiTests" runstate="Runnable" seed="1163827395" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.001669" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2263" name="FirstSsgiFrameHasNoReadableHistoryButStillHasAWriteSlot" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsgiTests.FirstSsgiFrameHasNoReadableHistoryButStillHasAWriteSlot" methodname="FirstSsgiFrameHasNoReadableHistoryButStillHasAWriteSlot" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsgiTests" runstate="Runnable" seed="1980613509" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000341" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2265" name="ResetInvalidatesSsgiHistory" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsgiTests.ResetInvalidatesSsgiHistory" methodname="ResetInvalidatesSsgiHistory" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsgiTests" runstate="Runnable" seed="361332695" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000262" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2267" name="SsgiConstantBufferLayoutMatchesTheGeneratedInclude" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsgiTests.SsgiConstantBufferLayoutMatchesTheGeneratedInclude" methodname="SsgiConstantBufferLayoutMatchesTheGeneratedInclude" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsgiTests" runstate="Runnable" seed="896208544" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000675" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2261" name="SsgiPassOrderIsTraceThenBindThenCleanup" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsgiTests.SsgiPassOrderIsTraceThenBindThenCleanup" methodname="SsgiPassOrderIsTraceThenBindThenCleanup" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsgiTests" runstate="Runnable" seed="596181858" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000220" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2266" name="SsgiResourcesFollowTheTraceResolution" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsgiTests.SsgiResourcesFollowTheTraceResolution" methodname="SsgiResourcesFollowTheTraceResolution" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsgiTests" runstate="Runnable" seed="1901665673" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.014348" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2264" name="SsgiSlotsAlternateAndNeverOverlapInTheSameFrame" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsgiTests.SsgiSlotsAlternateAndNeverOverlapInTheSameFrame" methodname="SsgiSlotsAlternateAndNeverOverlapInTheSameFrame" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsgiTests" runstate="Runnable" seed="1509675609" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000581" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2262" name="VolumeComponentExposesSsgiQualityControls" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsgiTests.VolumeComponentExposesSsgiQualityControls" methodname="VolumeComponentExposesSsgiQualityControls" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsgiTests" runstate="Runnable" seed="1748999946" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000569" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2280" name="ScreenSpaceLightingSsrPbrTests" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrPbrTests" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrPbrTests" runstate="Runnable" testcasecount="10" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.055883" total="10" passed="10" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2286" name="AlgorithmSwitchResetsTheAccumulationHistory" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrPbrTests.AlgorithmSwitchResetsTheAccumulationHistory" methodname="AlgorithmSwitchResetsTheAccumulationHistory" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrPbrTests" runstate="Runnable" seed="1425385328" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.005240" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2290" name="CameraResetInvalidatesThePbrAccumulation" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrPbrTests.CameraResetInvalidatesThePbrAccumulation" methodname="CameraResetInvalidatesThePbrAccumulation" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrPbrTests" runstate="Runnable" seed="36492623" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.002992" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2284" name="EachHistorySlotOwnsItsSampleCountSlot" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrPbrTests.EachHistorySlotOwnsItsSampleCountSlot" methodname="EachHistorySlotOwnsItsSampleCountSlot" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrPbrTests" runstate="Runnable" seed="1787997394" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.003664" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2289" name="HalfResolutionPbrResourcesFollowTheTraceSize" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrPbrTests.HalfResolutionPbrResourcesFollowTheTraceSize" methodname="HalfResolutionPbrResourcesFollowTheTraceSize" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrPbrTests" runstate="Runnable" seed="467866692" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.006423" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2283" name="PbrResourcesCarryTheDenoiseIntermediatesAndSampleCounts" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrPbrTests.PbrResourcesCarryTheDenoiseIntermediatesAndSampleCounts" methodname="PbrResourcesCarryTheDenoiseIntermediatesAndSampleCounts" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrPbrTests" runstate="Runnable" seed="262537862" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.003535" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2288" name="PbrResourcesFollowTheCameraResolution" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrPbrTests.PbrResourcesFollowTheCameraResolution" methodname="PbrResourcesFollowTheCameraResolution" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrPbrTests" runstate="Runnable" seed="995348562" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.006185" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2285" name="PbrSampleCountsSurviveAHistorySwap" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrPbrTests.PbrSampleCountsSurviveAHistorySwap" methodname="PbrSampleCountsSurviveAHistorySwap" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrPbrTests" runstate="Runnable" seed="130087910" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.002856" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2287" name="PbrSlotsAlternateAndNeverOverlapInTheSameFrame" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrPbrTests.PbrSlotsAlternateAndNeverOverlapInTheSameFrame" methodname="PbrSlotsAlternateAndNeverOverlapInTheSameFrame" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrPbrTests" runstate="Runnable" seed="1987368208" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.003725" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2282" name="ReflectionFilterMappingIsPackagedWithTheHdrpImportSettings" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrPbrTests.ReflectionFilterMappingIsPackagedWithTheHdrpImportSettings" methodname="ReflectionFilterMappingIsPackagedWithTheHdrpImportSettings" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrPbrTests" runstate="Runnable" seed="1177456656" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.010545" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2281" name="VolumeExposesReflectionDenoiserControls" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrPbrTests.VolumeExposesReflectionDenoiserControls" methodname="VolumeExposesReflectionDenoiserControls" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrPbrTests" runstate="Runnable" seed="809051718" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000448" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2291" name="ScreenSpaceLightingSsrTests" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrTests" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrTests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.033746" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2300" name="FeatureEnqueuesSsrPassWhenOnlyTheReflectionVolumeIsEnabled" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrTests.FeatureEnqueuesSsrPassWhenOnlyTheReflectionVolumeIsEnabled" methodname="FeatureEnqueuesSsrPassWhenOnlyTheReflectionVolumeIsEnabled" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrTests" runstate="Runnable" seed="1373298702" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.002450" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2297" name="FirstFrameHasNoPreviousColorButStillAllocatesTheOutput" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrTests.FirstFrameHasNoPreviousColorButStillAllocatesTheOutput" methodname="FirstFrameHasNoPreviousColorButStillAllocatesTheOutput" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrTests" runstate="Runnable" seed="1884895273" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.002639" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2299" name="SsrConstantBufferLayoutMatchesTheGeneratedInclude" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrTests.SsrConstantBufferLayoutMatchesTheGeneratedInclude" methodname="SsrConstantBufferLayoutMatchesTheGeneratedInclude" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrTests" runstate="Runnable" seed="974368085" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000902" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2292" name="SsrDepthPyramidMaxMipTracksTheBuiltChain" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrTests.SsrDepthPyramidMaxMipTracksTheBuiltChain" methodname="SsrDepthPyramidMaxMipTracksTheBuiltChain" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrTests" runstate="Runnable" seed="1583733952" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000306" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2294" name="SsrPassRunsAfterSsgiAndBeforeMaterialBinding" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrTests.SsrPassRunsAfterSsgiAndBeforeMaterialBinding" methodname="SsrPassRunsAfterSsgiAndBeforeMaterialBinding" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrTests" runstate="Runnable" seed="449102834" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000201" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2298" name="SsrResourcesFollowTheCameraResolution" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrTests.SsrResourcesFollowTheCameraResolution" methodname="SsrResourcesFollowTheCameraResolution" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrTests" runstate="Runnable" seed="960999741" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.003101" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2293" name="SsrTraceUsesTheUploadedDepthPyramidMaxMip" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrTests.SsrTraceUsesTheUploadedDepthPyramidMaxMip" methodname="SsrTraceUsesTheUploadedDepthPyramidMaxMip" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrTests" runstate="Runnable" seed="1682873635" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000737" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2296" name="SsrTracingModeDefaultsToRayTracedOnly" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrTests.SsrTracingModeDefaultsToRayTracedOnly" methodname="SsrTracingModeDefaultsToRayTracedOnly" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrTests" runstate="Runnable" seed="1899909640" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000244" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2295" name="VolumeComponentExposesApproximationControls" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrTests.VolumeComponentExposesApproximationControls" methodname="VolumeComponentExposesApproximationControls" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingSsrTests" runstate="Runnable" seed="467533853" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000454" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2301" name="ScreenSpaceLightingT12SchedulingTests" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingT12SchedulingTests" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingT12SchedulingTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.006711" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2305" name="ClearcoatAndRefractionKeywordsAreIndependentPerCamera" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingT12SchedulingTests.ClearcoatAndRefractionKeywordsAreIndependentPerCamera" methodname="ClearcoatAndRefractionKeywordsAreIndependentPerCamera" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingT12SchedulingTests" runstate="Runnable" seed="865320345" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000194" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2303" name="ConsumersInsideTheFallbackWindowAreRejectedByTheCriterion" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingT12SchedulingTests.ConsumersInsideTheFallbackWindowAreRejectedByTheCriterion" methodname="ConsumersInsideTheFallbackWindowAreRejectedByTheCriterion" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingT12SchedulingTests" runstate="Runnable" seed="633790098" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000165" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2302" name="ScreenSpaceConsumersDoNotTriggerTheAfterGbufferFallback" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingT12SchedulingTests.ScreenSpaceConsumersDoNotTriggerTheAfterGbufferFallback" methodname="ScreenSpaceConsumersDoNotTriggerTheAfterGbufferFallback" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingT12SchedulingTests" runstate="Runnable" seed="1283000676" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000752" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2304" name="ScreenSpacePassEventsStayBeforeMainRendering" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingT12SchedulingTests.ScreenSpacePassEventsStayBeforeMainRendering" methodname="ScreenSpacePassEventsStayBeforeMainRendering" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingT12SchedulingTests" runstate="Runnable" seed="1618853596" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:18Z" duration="0.000173" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2306" name="ScreenSpaceLightingTransparentSsrTests" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-04 10:51:18Z" end-time="2026-12-04 10:51:19Z" duration="0.037834" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2314" name="DepthSeedAppliesTheCopyDepthYFlipRule" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests.DepthSeedAppliesTheCopyDepthYFlipRule" methodname="DepthSeedAppliesTheCopyDepthYFlipRule" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests" runstate="Runnable" seed="1077622081" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.001029" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2318" name="FeatureQueuesTransparentPrepassBeforeTransparentTrace" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests.FeatureQueuesTransparentPrepassBeforeTransparentTrace" methodname="FeatureQueuesTransparentPrepassBeforeTransparentTrace" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests" runstate="Runnable" seed="1805537236" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.002008" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2317" name="KeywordConstantsMatchTheShaderContract" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests.KeywordConstantsMatchTheShaderContract" methodname="KeywordConstantsMatchTheShaderContract" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests" runstate="Runnable" seed="2117357362" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.000909" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2311" name="TransparentOutputIsClearedEveryFrame" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests.TransparentOutputIsClearedEveryFrame" methodname="TransparentOutputIsClearedEveryFrame" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests" runstate="Runnable" seed="1482621831" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.002458" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2307" name="TransparentPassesRunBeforeTheColorPyramidAndTransparents" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests.TransparentPassesRunBeforeTheColorPyramidAndTransparents" methodname="TransparentPassesRunBeforeTheColorPyramidAndTransparents" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests" runstate="Runnable" seed="643100512" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.000267" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2316" name="TransparentPassUsesAnIsolatedComputeInstance" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests.TransparentPassUsesAnIsolatedComputeInstance" methodname="TransparentPassUsesAnIsolatedComputeInstance" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests" runstate="Runnable" seed="28480258" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.010291" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2313" name="TransparentPrepassAndTraceShareTheRenderSerial" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests.TransparentPrepassAndTraceShareTheRenderSerial" methodname="TransparentPrepassAndTraceShareTheRenderSerial" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests" runstate="Runnable" seed="1188443723" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.000335" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2309" name="TransparentResourcesAllocateIndependentlyFromTheOpaqueOutput" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests.TransparentResourcesAllocateIndependentlyFromTheOpaqueOutput" methodname="TransparentResourcesAllocateIndependentlyFromTheOpaqueOutput" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests" runstate="Runnable" seed="1973516340" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.003162" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2310" name="TransparentResourcesFollowTheCameraResolution" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests.TransparentResourcesFollowTheCameraResolution" methodname="TransparentResourcesFollowTheCameraResolution" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests" runstate="Runnable" seed="533017762" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.002976" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2312" name="TransparentResultIsNotExposedBeforeThePassProducesOne" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests.TransparentResultIsNotExposedBeforeThePassProducesOne" methodname="TransparentResultIsNotExposedBeforeThePassProducesOne" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests" runstate="Runnable" seed="1122155302" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.000303" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2315" name="TransparentTraceOwnsEverySharedKeyword" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests.TransparentTraceOwnsEverySharedKeyword" methodname="TransparentTraceOwnsEverySharedKeyword" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests" runstate="Runnable" seed="477937246" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.000555" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2308" name="VolumeExposesTransparentOptIn" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests.VolumeExposesTransparentOptIn" methodname="VolumeExposesTransparentOptIn" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingTransparentSsrTests" runstate="Runnable" seed="823320524" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.000376" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2319" name="ScreenSpaceLightingVolumeTests" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingVolumeTests" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingVolumeTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.008309" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2324" name="EachVolumeComponentCanEnableTheFeature" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingVolumeTests.EachVolumeComponentCanEnableTheFeature" methodname="EachVolumeComponentCanEnableTheFeature" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingVolumeTests" runstate="Runnable" seed="1498082760" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.001263" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2323" name="FeatureIsDisabledWhenNoVolumeComponentIsEnabled" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingVolumeTests.FeatureIsDisabledWhenNoVolumeComponentIsEnabled" methodname="FeatureIsDisabledWhenNoVolumeComponentIsEnabled" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingVolumeTests" runstate="Runnable" seed="462631506" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.000739" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2322" name="VolumeComponentsAreNotPostProcessComponents" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingVolumeTests.VolumeComponentsAreNotPostProcessComponents" methodname="VolumeComponentsAreNotPostProcessComponents" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingVolumeTests" runstate="Runnable" seed="1317832283" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.000725" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2321" name="VolumeComponentsDefaultToDisabled" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingVolumeTests.VolumeComponentsDefaultToDisabled" methodname="VolumeComponentsDefaultToDisabled" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingVolumeTests" runstate="Runnable" seed="474191890" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.000885" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2320" name="VolumeComponentsUseLightingMenu" fullname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingVolumeTests.VolumeComponentsUseLightingMenu" methodname="VolumeComponentsUseLightingMenu" classname="UnityEditor.Rendering.Universal.Tests.ScreenSpaceLightingVolumeTests" runstate="Runnable" seed="1458918584" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.001238" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="2352" name="UniversalRendererPassInputTests" fullname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests" classname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests" runstate="Runnable" testcasecount="13" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.007534" total="13" passed="13" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="2361" name="DepthConsumerAfterMainRenderingOnlyCopiesDepth" fullname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests.DepthConsumerAfterMainRenderingOnlyCopiesDepth" methodname="DepthConsumerAfterMainRenderingOnlyCopiesDepth" classname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests" runstate="Runnable" seed="933350396" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.000355" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2365" name="DepthConsumerAfterMotionKeepsItsOwnEarliestEvent" fullname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests.DepthConsumerAfterMotionKeepsItsOwnEarliestEvent" methodname="DepthConsumerAfterMotionKeepsItsOwnEarliestEvent" classname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests" runstate="Runnable" seed="190671805" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.000256" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2360" name="DepthConsumerBeforeMainRenderingRequestsPrepass" fullname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests.DepthConsumerBeforeMainRenderingRequestsPrepass" methodname="DepthConsumerBeforeMainRenderingRequestsPrepass" classname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests" runstate="Runnable" seed="785546911" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.000206" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2358" name="EarliestMotionConsumerWins" fullname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests.EarliestMotionConsumerWins" methodname="EarliestMotionConsumerWins" classname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests" runstate="Runnable" seed="676639455" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.000164" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2353" name="EarlyMotionEventFitsBetweenDepthCopyAndGbuffer" fullname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests.EarlyMotionEventFitsBetweenDepthCopyAndGbuffer" methodname="EarlyMotionEventFitsBetweenDepthCopyAndGbuffer" classname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests" runstate="Runnable" seed="1759781887" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.000341" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2363" name="LaterNormalConsumerKeepsDefaultDepthNormalEvent" fullname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests.LaterNormalConsumerKeepsDefaultDepthNormalEvent" methodname="LaterNormalConsumerKeepsDefaultDepthNormalEvent" classname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests" runstate="Runnable" seed="1944390533" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.000165" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2357" name="MotionConsumerAfterDefaultKeepsDefaultSchedule" fullname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests.MotionConsumerAfterDefaultKeepsDefaultSchedule" methodname="MotionConsumerAfterDefaultKeepsDefaultSchedule" classname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests" runstate="Runnable" seed="1113535306" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.000193" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2356" name="MotionConsumerAtDefaultEventKeepsDefaultSchedule" fullname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests.MotionConsumerAtDefaultEventKeepsDefaultSchedule" methodname="MotionConsumerAtDefaultEventKeepsDefaultSchedule" classname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests" runstate="Runnable" seed="1697360802" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.000191" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2355" name="MotionConsumerBeforeDefaultMovesMotionEarlier" fullname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests.MotionConsumerBeforeDefaultMovesMotionEarlier" methodname="MotionConsumerBeforeDefaultMovesMotionEarlier" classname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests" runstate="Runnable" seed="580678326" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.000189" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2364" name="MotionDependenciesPullDepthBeforeTheMotionPass" fullname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests.MotionDependenciesPullDepthBeforeTheMotionPass" methodname="MotionDependenciesPullDepthBeforeTheMotionPass" classname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests" runstate="Runnable" seed="422421154" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.000234" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2354" name="NoInputKeepsDefaultMotionSchedule" fullname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests.NoInputKeepsDefaultMotionSchedule" methodname="NoInputKeepsDefaultMotionSchedule" classname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests" runstate="Runnable" seed="69559957" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.000186" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2362" name="NormalConsumerAlwaysRequestsDepthNormalPrepass" fullname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests.NormalConsumerAlwaysRequestsDepthNormalPrepass" methodname="NormalConsumerAlwaysRequestsDepthNormalPrepass" classname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests" runstate="Runnable" seed="1408810878" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.000164" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="2359" name="TemporalAaAloneDoesNotRequestEarlyMotion" fullname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests.TemporalAaAloneDoesNotRequestEarlyMotion" methodname="TemporalAaAloneDoesNotRequestEarlyMotion" classname="UnityEditor.Rendering.Universal.Tests.UniversalRendererPassInputTests" runstate="Runnable" seed="754688236" result="Passed" start-time="2026-12-04 10:51:19Z" end-time="2026-12-04 10:51:19Z" duration="0.000157" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

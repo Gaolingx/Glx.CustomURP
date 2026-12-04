@@ -10,7 +10,6 @@ Shader "Hidden/Universal Render Pipeline/ScreenSpaceLighting/Debug"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/GlobalSamplers.hlsl"
 
-        TEXTURE2D_X(_SslDebugTexture);
         uniform float4 _SslDebugUvScaleOffset; // {xy: scale, zw: offset}
         uniform float _SslDebugMip;
         uniform int _SslDebugOutput; // 0: raw red channel, 1: rgb, 2: sampled atlas uv
@@ -51,6 +50,8 @@ Shader "Hidden/Universal Render Pipeline/ScreenSpaceLighting/Debug"
                 #pragma vertex Vert
                 #pragma fragment FragDebug
 
+                TEXTURE2D_X(_SslDebugTexture);
+
                 float4 FragDebug(Varyings input) : SV_Target
                 {
                     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
@@ -88,9 +89,9 @@ Shader "Hidden/Universal Render Pipeline/ScreenSpaceLighting/Debug"
             ENDHLSL
         }
 
-        // 2 - Published probe atlases. The view must show the stored texels, so this pass point
-        // samples instead of filtering across the per-probe tile gutters. The probe producer only
-        // runs for non-XR cameras, so the shared TEXTURE2D_X declaration is a plain 2D here.
+        // 2 - Published probe atlases. They are Texture2DArrays with one slice per Y plane, and the
+        // view must show the stored texels, so this pass point samples instead of filtering across
+        // the per-probe tile gutters. The probe producer only runs for non-XR cameras.
         Pass
         {
             Name "SSLProbeAtlasView"
@@ -98,12 +99,16 @@ Shader "Hidden/Universal Render Pipeline/ScreenSpaceLighting/Debug"
                 #pragma vertex Vert
                 #pragma fragment FragProbeAtlas
 
+                TEXTURE2D_ARRAY(_SslDebugTexture);
+                uniform int _SslDebugProbeSlice;
+
                 float4 FragProbeAtlas(Varyings input) : SV_Target
                 {
                     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
 
                     float2 uv = input.texcoord * _SslDebugUvScaleOffset.xy + _SslDebugUvScaleOffset.zw;
-                    float4 value = SAMPLE_TEXTURE2D_X_LOD(_SslDebugTexture, sampler_PointClamp, uv, 0);
+                    float4 value = SAMPLE_TEXTURE2D_ARRAY_LOD(_SslDebugTexture, sampler_PointClamp, uv,
+                        _SslDebugProbeSlice, 0);
 
                     // 4: distance moments (mean, mean square); 1: irradiance rgb; 0: red only.
                     if (_SslDebugOutput == 4)

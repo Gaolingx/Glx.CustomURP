@@ -823,8 +823,9 @@ namespace UnityEngine.Rendering.Universal
             // (_GlxHitLowFrequencySource is 0 and the ambient comes from _GlxHitAmbientIrradiance).
             if (m_Settings == null || !m_Settings.rayTracingProbeFallback)
             {
-                cmd.SetRayTracingTextureParam(shader, s_GlxProbeIrrSnapshot, Texture2D.blackTexture);
-                cmd.SetRayTracingTextureParam(shader, s_GlxProbeDistSnapshot, Texture2D.blackTexture);
+                var placeholderArray = RayTracingProbePlaceholders.arrayTexture;
+                cmd.SetRayTracingTextureParam(shader, s_GlxProbeIrrSnapshot, placeholderArray);
+                cmd.SetRayTracingTextureParam(shader, s_GlxProbeDistSnapshot, placeholderArray);
                 var placeholder = m_Scene.lightCounters;
                 if (placeholder != null)
                 {

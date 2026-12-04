@@ -47,6 +47,7 @@
 | 24-GI-P0Correctness | ✅*（Editor 级；Player A/B 待取） | `ac1defc`；[HANDOFF](Done/24-GI-P0Correctness/HANDOFF.md)；G1 14/14 [XML](Done/24-GI-P0Correctness/validation/G1/Win64-Editor/Tests.xml)、D3D11 导入 0 error | 天空 miss、距离矩采样方向、八面体 seam 边界；缺 D3D11/D3D12 Player 生产者 A/B 与 GPU ms |
 | 25-GI-P1Quality | ✅*（Editor 级；Player A/B 待取） | `c69b394`；[HANDOFF](Done/25-GI-P1Quality/HANDOFF.md)；GI 14/14、RT 程序集 26/27 | 唯一失败 `T2.ManualSceneKnownVectors` 经暂存隔离判为既有问题（[证据](Done/25-GI-P1Quality/validation/Isolation/T2-preexisting.xml)）；P1-4/5/7 的 Player A/B、GPU ms 未取 |
 | 26-PP-Improve | ✅* | P0b/P1/P3/P3b/P4/P5 D3D11 编辑器/Player；EditMode 602/602、PlayMode 78/1、T12 34/34/35、三 API 0 shader error；G1 +0.412 ms PASS | [已知差异](Done/26-PP-Improve/KnownDifferences.md)：MSAA/正交无 Bokeh DoF、gamma/RGBM 跳过 Bloom/DoF；Android/GLES3/XR/HDR、观感、父版像素与 GPU 计数器 PENDING |
+| 28-GI-VolumeArrayMode | ✅*（Editor 级；设备 A/B 待取） | [HANDOFF](Done/28-GI-VolumeArrayMode/HANDOFF.md)；RT 程序集 30/30（探针数学 17/17）、T14 EditMode 188/188、PlayMode 6/6、T12 34/34/35；0 shader error | DDGIOnly/旋转体积/Texture2DArray 采样无 Player A/B 与 GPU ms；手填 `probeGrid*` 已删除（必须挂 `RayTracingProbeVolume`）；归档 G/R/I 夹具需改造后才能重跑 |
 
 ## 2. 01-ScreenSpaceLighting
 
@@ -700,4 +701,27 @@ HDRP Bloom、Uber 数学与 physically based DoF 迁入 URP；P2（TAA）暂缓�
 - 第 4 点的两个调试视图没有在编辑器里实际打开过，无截图证据。
 - 第 1 点改变了射线方向集，P0/P1 轮记录的距离图/辐照图字节值不能与新抓帧逐位比较。
 - T2 命中门禁（§25）仍未闭合，任何 probe 侧 A/B 结论都要带此标注。
+
+## 29. 28-GI-VolumeArrayMode（2026-12-04，四项对齐一次提交；**未签收**）
+
+[轮次 HANDOFF](Done/28-GI-VolumeArrayMode/HANDOFF.md)。对照 `E:/GitHub/RTXGI-DDGI-URP` 的四项对齐，一次提交完成：feature 级 `giTracingMode`（`ScreenSpaceFirst` / `DDGIOnly`，DDGIOnly 跳过整条 SSGI 链且不要求 SSGI Volume）、探针图集改 `Texture2DArray`（每切片一个 Y 平面、切片内 X-major，探针索引改 Y-up）、新增 `RayTracingProbeVolume` 组件（BoxCollider 决定 origin/spacing/旋转，feature 手填 `probeGridOrigin/Spacing/Counts` 删除）、四元数体积旋转并把每轴探针上限提到 25（下限 2）。
+
+门禁：C# 三个 csproj 0 error；Unity 2022.3.62f1 EditMode（`Unity.RayTracing.Tests.Editor`，D3D11）30/30 passed（`RayTracingProbeMathTests` 15 → 17，新增旋转体积权重与 Y-up 索引两例），日志 0 `Shader error`、0 `error CS`；既有回归 T14 EditMode 188/188、PlayMode 6/6、T12 图形矩阵 Forward 34/34 + ForwardPlus 34/34 + Deferred 35/35（D3D12，`completed=true passed=true`），三项 `ProjectSettings` 均逐字节恢复。证据：[G1](Done/28-GI-VolumeArrayMode/validation/G1/Win64-Editor/Tests-Assembly.xml) · [T14](Done/28-GI-VolumeArrayMode/validation/T14/README.md)。原始 Unity 日志与 T12 PNG 抓图留本地。
+
+**口径**：T12 用例不打开 `rayTracingProbeFallback`（默认关闭），因此本轮回归只证明既有屏幕空间路径未被破坏，**不**证明 DDGIOnly、旋转体积或数组采样的画面正确性。
+
+**破坏性变更**：
+
+- 探针回退现在必须由场景里的 `RayTracingProbeVolume` + BoxCollider 驱动；没有组件时回退不工作并释放图集（当前 Sponza 场景尚未添加）。
+- 归档夹具 `PLAN/Done/20-Ray_tracing/validation`（G3/G3c/I1/I2 引用已删除字段，R3/R5/G5 绑定 2D 快照纹理与旧索引）本轮未重跑，重跑前需改造。
+- `Assets/Settings/URP-HighFidelity-Renderer.asset` 中序列化的 `probeGrid*` 本轮未被改动，但下次在编辑器保存该资产时会被 Unity 丢弃。
+- `SaveAtlas` 字节布局改为按切片拼接；探针索引改 Y-up 后，P0/P1/P2 轮记录的图集字节不可逐位比较。
+
+**未决（全部 OPEN，不阻塞本地提交但不得当作已验收）**：
+
+- DDGIOnly 画面、旋转体积的漏光/偏移、数组采样接缝都没有 Player 或设备 A/B；GPU ms 未量。
+- 非均匀缩放 + 旋转的 BoxCollider 会产生切变，当前按 `lossyScale` 近似。
+- 多体积只取第一个并告警一次；体积组件没有 gizmo，摆放仍需靠图集调试视图确认。
+- §25/§27/§28 的 probe 侧 OPEN 项（Player A/B、GPU ms、调试视图截图）不因本轮改变。
+
 
