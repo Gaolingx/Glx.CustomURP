@@ -14,7 +14,8 @@ float _GlxProbeFeedbackAlbedoCap;
 // G1 Feedback(): min(albedo, cap) * Eprev / pi added to the hit radiance once. The convolution
 // then contributes min(albedo, cap) * Eprev to the probe's irradiance. Reflection hits never call
 // this: their low-frequency term is GlxHitLowFrequencyIrradiance above.
-// viewDirection is the traced ray direction, so the lookup is biased away from the ray origin.
+// viewDirection points from the hit back toward the ray origin, so the lookup is biased out of the
+// surface and toward the ray.
 float3 GlxProbeFeedbackRadiance(float3 position, float3 normal, float3 viewDirection, float3 albedo)
 {
     if (_GlxProbeFeedbackEnabled == 0) return 0;

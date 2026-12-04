@@ -123,7 +123,7 @@ half3 SsrIndirectEnvironment(float3 positionWS, float3 reflectVector, float3 vie
     {
         half3 irradiance;
         float volumeWeight;
-        if (GlxProbeQuery(positionWS, reflectVector, -viewDirWS, irradiance, volumeWeight))
+        if (GlxProbeQuery(positionWS, reflectVector, viewDirWS, irradiance, volumeWeight))
         {
             half3 probeRadiance = max(irradiance, 0.0h) * INV_PI;
             return lerp(sky, probeRadiance, saturate(_SsrIndirectParams.y * volumeWeight));

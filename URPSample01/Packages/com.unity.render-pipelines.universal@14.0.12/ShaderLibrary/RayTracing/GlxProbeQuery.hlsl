@@ -70,17 +70,19 @@ float GlxProbeVolumeWeight(float3 position)
 }
 
 // Trilinear x normal wrap x Chebyshev, in the G1 query convention (E stored, Pgi = E/pi).
-// viewDirection points from the eye (or the ray origin) to the shading point. volumeWeight is 1
-// inside the grid and 0 a full spacing outside it, so the caller fades its own blend instead of
-// popping at the boundary.
+// viewDirection points from the shading point toward the eye (or the ray origin), so the view bias
+// pushes the lookup out of the surface like the normal bias does. volumeWeight is 1 inside the grid
+// and 0 a full spacing outside it, so the caller fades its own blend instead of popping at the
+// boundary.
 bool GlxProbeQuery(float3 position, float3 normal, float3 viewDirection, out float3 irradiance, out float volumeWeight)
 {
     irradiance = 0;
     volumeWeight = 0;
     if (_GlxProbeSnapshotValid == 0) return false;
 
-    // RTXGI bias: push the lookup off the surface and away from the eye so the trilinear cell does
-    // not flicker while the receiver slides across a cell boundary.
+    // RTXGI bias: push the lookup off the surface, along the normal and toward the eye, so the
+    // trilinear cell does not flicker while the receiver slides across a cell boundary. Both terms
+    // move the point into free space; pushing it into the surface would sample probes behind it.
     float3 biased = position + (normal * _GlxProbeNormalBias + viewDirection * _GlxProbeViewBias) * _GlxProbeSpacing;
     volumeWeight = GlxProbeVolumeWeight(biased);
     if (volumeWeight <= 0) return false;

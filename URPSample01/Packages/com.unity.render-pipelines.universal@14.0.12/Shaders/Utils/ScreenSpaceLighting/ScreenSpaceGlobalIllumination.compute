@@ -202,7 +202,7 @@ void ReprojectGlobalIllumination(uint3 dispatchThreadId : SV_DispatchThreadID)
                 float volumeWeight;
                 // A published-but-fully-black generation is treated as no data so the tail still
                 // gets a chance instead of the DDGI tier owning a black pixel.
-                if (GlxProbeQuery(positionWS, normalWS, -viewWS, irradiance, volumeWeight) && any(irradiance > 0.0))
+                if (GlxProbeQuery(positionWS, normalWS, viewWS, irradiance, volumeWeight) && any(irradiance > 0.0))
                 {
                     float coverage = ddgiCoverage * volumeWeight;
                     if (coverage > 0.0)

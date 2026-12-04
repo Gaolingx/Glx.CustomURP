@@ -35,7 +35,7 @@ half3 ScreenSpaceLightingApplyProbeDiffuse(half3 bakedGI, float3 positionWS, hal
     // All-zero irradiance means the published generation has no usable data yet (the same test the
     // SSGI miss tier applies); blending toward it would black out the receiver, so keep baked GI.
     // The volume weight folds into c so a receiver leaving the grid fades back to baked GI.
-    if (!GlxProbeQuery(positionWS, normalWS, -viewDirectionWS, irradiance, volumeWeight) || !any(irradiance > 0.0))
+    if (!GlxProbeQuery(positionWS, normalWS, viewDirectionWS, irradiance, volumeWeight) || !any(irradiance > 0.0))
         return bakedGI;
 
     half3 probeRadiance = max(irradiance, 0.0) * 0.31830988618;

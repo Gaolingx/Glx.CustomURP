@@ -12,7 +12,7 @@
 | C# 编辑器 | `dotnet build Unity.RenderPipelines.Universal.Editor.csproj` | 0 error |
 | EditMode + HLSL 导入 | `Unity.exe -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -assemblyNames Unity.RayTracing.Tests.Editor` | 34 passed / 1 failed（`RayTracingT2Tests.ManualSceneKnownVectors`，既有失败）；`Shader error` = 0 |
 
-证据：[G1](validation/G1/Win64-Editor/Tests-Assembly.xml)（SHA-1 `af356cf7…`）、[G2](validation/G2/Win64-Editor/Tests-Assembly.xml)（SHA-1 `dcdbfc1c…`）、[G3](validation/G3/Win64-Editor/Tests-Assembly.xml)（SHA-1 `30944ef1…`）、[G4](validation/G4/Win64-Editor/Tests-Assembly.xml)（SHA-1 `80428e10…`）。原始 Unity 日志留本地，不入库。
+证据：[G1](validation/G1/Win64-Editor/Tests-Assembly.xml)（SHA-1 `af356cf7…`）、[G2](validation/G2/Win64-Editor/Tests-Assembly.xml)（SHA-1 `dcdbfc1c…`）、[G3](validation/G3/Win64-Editor/Tests-Assembly.xml)（SHA-1 `30944ef1…`）、[G4](validation/G4/Win64-Editor/Tests-Assembly.xml)（SHA-1 `80428e10…`）、[G5](validation/G5/Win64-Editor/Tests-Assembly.xml)（SHA-1 `7d544fa4…`，bias 符号修正）。原始 Unity 日志留本地，不入库。
 
 ## 一、射线随机化（已提交）
 
@@ -38,6 +38,7 @@
 `GlxProbeQuery` 原来直接用着色点查网格，接收点滑过 cell 边界时三线性权重会跳；网格之外则继续用最后几个在界内的角点外推，跨边界时整块突变。现在按 RTXGI 补两项：
 
 - **bias**：`(normal * probeNormalBias + viewDirection * probeViewBias) * spacing`，默认 0.2 / 0.8（RTXGI 默认值）。按 spacing 缩放而不是世界单位，间距改小时不会跨 3 个 cell。可见性测试用偏移后的点，wrap 项仍用未偏移点（RTXGI 同样两者都保留）。
+  - **符号修正（后续提交）**：`viewDirection` 必须是**着色点→相机**。参考实现链为 `SampleDDGIIrradiance(P, N, -viewDirectionWS)` → `ComputeBias(direction, -Wo)` → `normal*nb + viewDirection*vb`，抵消两次负号后 `viewDirection = viewDirectionWS`（URP 里是着色点→相机），两项都把查询点推向自由空间。初版四个调用点全传反了，等于把查询点推进表面内部（spacing 2.25 时 1.8 单位），选到墙体背后的探针 → 画面偏暗 + 漏光。
 - **体积淡出**：`GlxProbeVolumeWeight` 与 `DDGIGetVolumeBlendWeight` 同式：网格内为 1，越界后每个轴各自在一个 spacing 内线性降到 0；<= 0 直接返回 false。
 - 权重由调用方自己折进混合系数，而不是乘在辐照度上（乘在辐照度上会在边界把接收点压黑）：
   - 材质侧 `lerp(bakedGI, E/pi, c * volumeWeight)`；
