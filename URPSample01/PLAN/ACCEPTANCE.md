@@ -686,3 +686,18 @@ P0 契约冻结、P1 虚拟命中表面与命中核、P2 未启动；P3（SSR 22
 HDRP Bloom、Uber 数学与 physically based DoF 迁入 URP；P2（TAA）暂缓，保留 URP TAA。P5 删除 `Bloom.shader` 的 URP 金字塔、`BokehDepthOfField.shader` 与 `useHDRPEffects` 开关，UberPost 只保留 HDRP 分支。删除前 EditMode 615/615、PlayMode 78/1、T12 34/34/35、D3D11/D3D12/Vulkan 导入 0 shader error；删除后 EditMode 602/602（移除 13 个相关用例）、PlayMode 78/1、T12 34/34/35 且 85/85 图像像素一致、三 API 导入 0；D3D11 Player `Report.json` passed，Default/Stack/UI 与 P4 逐字节一致，MSAA/Ortho 仅因 Bokeh 回退删除而变化（mean 1.99/4.60，max 52/87）。G1 帧时间为 HDRP 0.890 ms vs URP 0.478 ms（+0.412 ms，PASS，`3dfde63`）。
 
 **PASS\* 边界**：Android/GLES3、XR、HDR 显示端、观感签收、父版 1e-6/T0/V1、GPU 硬件计数器与 G2 父版显存基线未取（PENDING），见 KnownDifferences。MSAA/正交无 Bokeh DoF、gamma/RGBM 跳过 Bloom/DoF 是 owner 认可的 P5 删除后果；不再以 URP 回退为默认。
+
+## 28. 27-GI-P2Quality（2026-12-04，四点各一次提交；**未签收**）
+
+[轮次 HANDOFF](Done/27-GI-P2Quality/HANDOFF.md)。对照 RTXGI 参考实现的四项借鉴，每点一个可独立评审的提交：`23f4a99`（射线随机轴 + 随机角）、`f1dc0b7`（卷积 groupshared 缓存）、`1eda2ed`（查询 bias + 体积边界淡出）、`c2d776f`（探针图集调试视图）。
+
+每点均通过同一门禁：Runtime csproj 0 error；Unity 2022.3.62f1 EditMode（`Unity.RayTracing.Tests.Editor`）34 passed / 1 failed，唯一失败为既有的 `RayTracingT2Tests.ManualSceneKnownVectors`（见 §25 的 OPEN 记录）；`RayTracingProbeMathTests` 14/14 → 15/15（第 3 点新增体积权重用例）；`Shader error` = 0。证据：[G1](Done/27-GI-P2Quality/validation/G1/Win64-Editor/Tests-Assembly.xml) · [G2](Done/27-GI-P2Quality/validation/G2/Win64-Editor/Tests-Assembly.xml) · [G3](Done/27-GI-P2Quality/validation/G3/Win64-Editor/Tests-Assembly.xml) · [G4](Done/27-GI-P2Quality/validation/G4/Win64-Editor/Tests-Assembly.xml)。
+
+**未决（全部 OPEN，不阻塞本地提交但不得当作已验收）**：
+
+- 第 2 点的 GPU ms 未量：共享缓存只减少全局读，收益没有实测。
+- 第 3 点的玩家侧 A/B 未取：边界接缝是否消除、bias 是否引入漏光都没有图像证据。
+- 第 4 点的两个调试视图没有在编辑器里实际打开过，无截图证据。
+- 第 1 点改变了射线方向集，P0/P1 轮记录的距离图/辐照图字节值不能与新抓帧逐位比较。
+- T2 命中门禁（§25）仍未闭合，任何 probe 侧 A/B 结论都要带此标注。
+
