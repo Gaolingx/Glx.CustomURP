@@ -7,6 +7,7 @@ namespace UnityEngine.Rendering.Universal
     /// <summary>
     /// Authored bounds of the GI probe volume. The probe grid spans the BoxCollider exactly: the
     /// component owns the probe counts, the box size and orientation own the spacing and rotation.
+    /// The centre offset only nudges the grid; it never changes the derived spacing or counts.
     /// </summary>
     [ExecuteAlways, DisallowMultipleComponent, RequireComponent(typeof(BoxCollider))]
     [AddComponentMenu("Rendering/Ray Tracing Probe Volume")]
@@ -24,9 +25,21 @@ namespace UnityEngine.Rendering.Universal
         [Tooltip("Probes along the box's local Z axis. The spacing follows from the box size.")]
         int m_CountZ = 8;
 
+        [SerializeField]
+        [Tooltip("Moves the grid centre in the transform's local space, to correct a box that cannot be moved itself. " +
+                 "Spacing and probe counts still follow from the box size.")]
+        Vector3 m_GridCenterOffset;
+
         static readonly List<RayTracingProbeVolume> s_Active = new List<RayTracingProbeVolume>();
         static bool s_ReportedMultiple;
         BoxCollider m_Collider;
+
+        /// <summary>Grid centre shift in the transform's local space. The box size keeps owning the spacing.</summary>
+        public Vector3 gridCenterOffset
+        {
+            get => m_GridCenterOffset;
+            set => m_GridCenterOffset = value;
+        }
 
         /// <summary>Probes per local axis. Two is the minimum: a single-probe axis has no extent to span.</summary>
         public Vector3Int probeCounts
@@ -96,7 +109,7 @@ namespace UnityEngine.Rendering.Universal
             if (spacing.x <= 0f || spacing.y <= 0f || spacing.z <= 0f) return false;
 
             rotation = t.rotation;
-            origin = t.TransformPoint(m_Collider.center) - size * 0.5f;
+            origin = t.TransformPoint(m_Collider.center + m_GridCenterOffset) - size * 0.5f;
             return true;
         }
     }

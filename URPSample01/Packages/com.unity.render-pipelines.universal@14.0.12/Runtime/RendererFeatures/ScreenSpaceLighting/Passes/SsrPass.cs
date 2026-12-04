@@ -119,8 +119,8 @@ namespace UnityEngine.Rendering.Universal
         bool m_LoggedMissingResources;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         // ScreenSpaceFirst silently degrades to ray traced only on a frame without the previous
-        // color pyramid, so publish the resolved mode once per change instead of leaving a switch
-        // that appears to do nothing.
+        // color pyramid, so report the switch into the hybrid path once per change instead of
+        // leaving a switch that appears to do nothing.
         int m_LoggedTracingMode = -1;
 #endif
         readonly ScreenSpaceLightingXrViewConstants[] m_XrViews = new ScreenSpaceLightingXrViewConstants[ScreenSpaceLightingXr.k_MaxViews];
@@ -1155,9 +1155,10 @@ namespace UnityEngine.Rendering.Universal
                 return;
 
             m_LoggedTracingMode = mode;
-            Debug.Log(screenSpaceFirst
-                ? "[SSL][SSR] tracing mode: screen-space first (the march resolves, hardware rays fill the misses)"
-                : "[SSL][SSR] tracing mode: ray traced only (the march is disabled or unavailable this frame)");
+            // Ray traced only is the default behaviour, so only the switch into the hybrid path is
+            // worth reporting.
+            if (screenSpaceFirst)
+                Debug.Log("[SSL][SSR] tracing mode: screen-space first (the march resolves, hardware rays fill the misses)");
         }
 #endif
 
