@@ -361,7 +361,7 @@ half3 GlobalIllumination(BRDFData brdfData, BRDFData brdfDataClearCoat, float cl
 
     // Screen Space Lighting (when enabled) replaces the baked diffuse term where a ray hit; a miss
     // keeps bakedGI so lightmaps, SH and APV are preserved.
-    half3 indirectDiffuse = ScreenSpaceLightingApplyIndirectDiffuse(bakedGI, positionWS, normalWS, normalizedScreenSpaceUV);
+    half3 indirectDiffuse = ScreenSpaceLightingApplyIndirectDiffuse(bakedGI, positionWS, normalWS, viewDirectionWS, normalizedScreenSpaceUV);
     half3 indirectSpecular;
     half3 coatIndirectSpecular;
 
@@ -419,7 +419,7 @@ half3 GlobalIllumination(BRDFData brdfData, BRDFData brdfDataClearCoat, float cl
 half3 GlobalIlluminationDeferredDiffuse(BRDFData brdfData, half3 bakedGI, half occlusion,
     float3 positionWS, half3 normalWS, half3 viewDirectionWS, float2 normalizedScreenSpaceUV)
 {
-    half3 indirectDiffuse = ScreenSpaceLightingApplyIndirectDiffuse(bakedGI, positionWS, normalWS, normalizedScreenSpaceUV);
+    half3 indirectDiffuse = ScreenSpaceLightingApplyIndirectDiffuse(bakedGI, positionWS, normalWS, viewDirectionWS, normalizedScreenSpaceUV);
     half NoV = saturate(dot(normalWS, viewDirectionWS));
     half fresnelTerm = Pow4(1.0 - NoV);
     half3 color = EnvironmentBRDF(brdfData, indirectDiffuse, half3(0.0, 0.0, 0.0), fresnelTerm);

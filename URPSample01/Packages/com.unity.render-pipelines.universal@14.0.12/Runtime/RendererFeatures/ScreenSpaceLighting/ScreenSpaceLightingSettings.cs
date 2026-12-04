@@ -74,6 +74,14 @@ namespace UnityEngine.Rendering.Universal
         [SerializeField, Range(0f, 1f), Tooltip("Probe-volume coverage c, applied by exactly one owner: the SSGI DDGI miss tier when SSGI output is bound, otherwise the material lerp(bakedGI, E/pi, c). Test hook for the G3 weight sweep.")]
         internal float probeCoverage = 1f;
 
+        // Query-side biases, in units of the probe spacing. They only move the lookup point, so
+        // they are bound as globals and never rebuild the atlas.
+        [SerializeField, Range(0f, 1f), Tooltip("Offset applied to the probe lookup along the surface normal, in probe spacings. Stops a receiver sitting on a cell boundary from flickering between two trilinear cells.")]
+        internal float probeNormalBias = 0.2f;
+
+        [SerializeField, Range(0f, 1f), Tooltip("Offset applied to the probe lookup away from the camera, in probe spacings. Together with the normal bias it removes the view-dependent cell flicker.")]
+        internal float probeViewBias = 0.8f;
+
         [SerializeField]
         [Tooltip("Intermediate resource view. Off leaves the final image unchanged.")]
         internal ScreenSpaceLightingDebugMode debugMode = ScreenSpaceLightingDebugMode.Off;

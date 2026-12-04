@@ -191,6 +191,21 @@ namespace UnityEditor.Rendering.Universal.Tests
         }
 
         [Test]
+        public void VolumeWeightFadesOneSpacingOutsideTheGrid()
+        {
+            var origin = new Vector3(-3.5f, 0.5f, -3.5f);
+            var counts = new Vector3Int(8, 4, 8);
+            const float spacing = 1f;
+            // The box spans x/z -3.5..3.5 and y 0.5..3.5, so its centre is (0,2,0).
+            Near(VolumeWeight(new Vector3(0, 2, 0), origin, counts, spacing), 1);
+            Near(VolumeWeight(new Vector3(3.5f, 2, 3.5f), origin, counts, spacing), 1); // outermost probe
+            Near(VolumeWeight(new Vector3(4f, 2, 0), origin, counts, spacing), .5); // half a spacing out
+            Near(VolumeWeight(new Vector3(4.5f, 2, 0), origin, counts, spacing), 0); // a full spacing out
+            Near(VolumeWeight(new Vector3(4f, 2, 4f), origin, counts, spacing), .25); // two axes
+            Near(VolumeWeight(new Vector3(0, 0f, 0), origin, counts, spacing), .5); // half a spacing below the grid
+        }
+
+        [Test]
         public void GridEdgeDoesNotWrapIntoNextRow()
         {
             var atlas = new ProbeHalfAtlas(6, 4);

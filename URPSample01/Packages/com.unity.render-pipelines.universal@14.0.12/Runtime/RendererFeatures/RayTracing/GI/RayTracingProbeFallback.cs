@@ -110,6 +110,9 @@ namespace UnityEngine.Rendering.Universal
                     m_Settings.resources.giProbeUpdateCompute);
             }
             m_Config = requested;
+            // Biases are query-side only: applying them here keeps the hit-shader feedback lookup and
+            // the published material lookup on the same values without rebuilding the atlas.
+            m_Producer.SetQueryBias(m_Settings.probeNormalBias, m_Settings.probeViewBias);
 
             Request(true);
             m_Producer.TryUpdate(Time.frameCount, camera, m_Scene, witness, revision, ~0, m_Members, out _);
@@ -141,6 +144,8 @@ namespace UnityEngine.Rendering.Universal
             cmd.SetGlobalBuffer(RayTracingProbeUpdate.s_StateSnapshot, m_DummyState);
             cmd.SetGlobalBuffer(RayTracingProbeUpdate.s_PublishedSnapshot, m_DummyPublished);
             cmd.SetGlobalInt(RayTracingProbeUpdate.s_SnapshotValid, 0);
+            cmd.SetGlobalFloat(RayTracingProbeUpdate.s_NormalBias, 0f);
+            cmd.SetGlobalFloat(RayTracingProbeUpdate.s_ViewBias, 0f);
         }
 
         void Request(bool wanted)

@@ -95,6 +95,9 @@ namespace UnityEngine.Rendering.Universal
         static readonly int s_Origin = Shader.PropertyToID("_GlxProbeOrigin");
         static readonly int s_Spacing = Shader.PropertyToID("_GlxProbeSpacing");
         internal static readonly int s_SnapshotValid = Shader.PropertyToID("_GlxProbeSnapshotValid");
+        // Query biases, bound as globals so changing them never rebuilds the atlas.
+        internal static readonly int s_NormalBias = Shader.PropertyToID("_GlxProbeNormalBias");
+        internal static readonly int s_ViewBias = Shader.PropertyToID("_GlxProbeViewBias");
         static readonly int s_FeedbackEnabled = Shader.PropertyToID("_GlxProbeFeedbackEnabled");
         static readonly int s_FeedbackCap = Shader.PropertyToID("_GlxProbeFeedbackAlbedoCap");
 
@@ -114,6 +117,7 @@ namespace UnityEngine.Rendering.Universal
         RayTracingSceneResources m_Scene;
         RayTracingAccelerationStructure m_Snapshot;
         int m_Publish, m_Rotation, m_BatchVersion, m_UpdateCount, m_LastFrame = int.MinValue;
+        float m_NormalBias, m_ViewBias;
         bool m_Allocated, m_Disposed;
 
         internal RayTracingProbeUpdate(in RayTracingProbeConfig config, RayTracingShader trace, ComputeShader update)
@@ -151,6 +155,14 @@ namespace UnityEngine.Rendering.Universal
         internal uint[] lastBatch => m_BatchIndices;
         internal bool directionsFrozen => m_Config.freezeDirections;
         internal bool ready => m_Allocated && m_BatchVersion > 0;
+
+        // Query-side biases are settings, not producer config: they move the lookup point and must
+        // not trigger a cold restart of the atlas.
+        internal void SetQueryBias(float normalBias, float viewBias)
+        {
+            m_NormalBias = normalBias;
+            m_ViewBias = viewBias;
+        }
 
         // One batch per scene frame. A second eligible camera in the same frame reuses the
         // published generation and must not dispatch again.
@@ -310,6 +322,8 @@ namespace UnityEngine.Rendering.Universal
             cmd.SetGlobalInt(s_CountZ, m_Config.countZ);
             cmd.SetGlobalVector(s_Origin, m_Config.origin);
             cmd.SetGlobalFloat(s_Spacing, m_Config.spacing);
+            cmd.SetGlobalFloat(s_NormalBias, m_NormalBias);
+            cmd.SetGlobalFloat(s_ViewBias, m_ViewBias);
             // "Published" means a whole generation exists; the per-probe mask still gates lookups.
             cmd.SetGlobalInt(s_SnapshotValid, m_BatchVersion > 0 ? 1 : 0);
             cmd.SetGlobalInt(s_FeedbackEnabled, m_Config.feedback ? 1 : 0);

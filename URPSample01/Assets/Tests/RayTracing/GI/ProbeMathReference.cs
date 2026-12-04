@@ -156,6 +156,20 @@ namespace UnityEditor.Rendering.Universal.Tests
         internal static Vector3 Feedback(Vector3 albedo, Vector3 previousE) =>
             Vector3.Scale(Vector3.Min(albedo, Vector3.one * .9f), previousE) / Mathf.PI;
 
+        // RTXGI's volume blend: 1 inside the box spanned by the outermost probes, fading to 0 one
+        // spacing past it on each axis independently.
+        internal static float VolumeWeight(Vector3 position, Vector3 origin, Vector3Int counts, float spacing)
+        {
+            Vector3 extents = new Vector3(counts.x - 1, counts.y - 1, counts.z - 1) * spacing * 0.5f;
+            Vector3 center = origin + extents;
+            Vector3 delta = new Vector3(Mathf.Abs(position.x - center.x) - extents.x,
+                Mathf.Abs(position.y - center.y) - extents.y,
+                Mathf.Abs(position.z - center.z) - extents.z);
+            if (delta.x < 0 && delta.y < 0 && delta.z < 0) return 1f;
+            return (1 - Mathf.Clamp01(delta.x / spacing)) * (1 - Mathf.Clamp01(delta.y / spacing)) *
+                (1 - Mathf.Clamp01(delta.z / spacing));
+        }
+
         internal struct Data { internal Vector3 Offset; internal bool Active, Published; }
         internal static int Index(Vector3Int p) => p.x + 8 * (p.y + 4 * p.z);
 

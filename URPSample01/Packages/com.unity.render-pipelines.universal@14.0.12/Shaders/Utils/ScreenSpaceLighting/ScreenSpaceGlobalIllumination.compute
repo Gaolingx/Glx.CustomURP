@@ -183,6 +183,7 @@ void ReprojectGlobalIllumination(uint3 dispatchThreadId : SV_DispatchThreadID)
             // tail used where DDGI is unavailable (query miss or producer off). The stored weight
             // is the share of baked GI this radiance replaces; the material keeps the rest.
             float3 positionWS = SsgiReconstructPositionWS((float2)inputCoord, deviceDepth);
+            float3 viewWS = normalize(SSL_SSGI_CAMERA_POSITION_WS - positionWS);
             float weight = 0.0;
             float3 color = float3(0.0, 0.0, 0.0);
             bool ddgiCovers = false;
@@ -191,18 +192,25 @@ void ReprojectGlobalIllumination(uint3 dispatchThreadId : SV_DispatchThreadID)
             // divides by PI, so E/pi is the radiance. The coverage is the same global value the
             // material-side probe blend uses (zero when the producer is off or unpublished).
             // Zero coverage owns nothing: claiming the miss with weight 0 would starve the tail.
+            // The volume weight folds in for the same reason: a receiver outside the grid must
+            // leave the miss to the tail instead of owning it with an extrapolated value.
 #if defined(SSL_DDGI)
             float ddgiCoverage = saturate(_SsgiFallbackParams.y);
             if (ddgiCoverage > 0.0)
             {
                 float3 irradiance;
+                float volumeWeight;
                 // A published-but-fully-black generation is treated as no data so the tail still
                 // gets a chance instead of the DDGI tier owning a black pixel.
-                if (GlxProbeQuery(positionWS, normalWS, irradiance) && any(irradiance > 0.0))
+                if (GlxProbeQuery(positionWS, normalWS, -viewWS, irradiance, volumeWeight) && any(irradiance > 0.0))
                 {
-                    color += max(irradiance, 0.0) * 0.31830988618 * ddgiCoverage;
-                    weight = ddgiCoverage;
-                    ddgiCovers = true;
+                    float coverage = ddgiCoverage * volumeWeight;
+                    if (coverage > 0.0)
+                    {
+                        color += max(irradiance, 0.0) * 0.31830988618 * coverage;
+                        weight = coverage;
+                        ddgiCovers = true;
+                    }
                 }
             }
 #endif

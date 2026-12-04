@@ -122,7 +122,7 @@ void GlxLitClosestHit(inout GlxBasicPayload payload : SV_RayPayload,
         {
             float3 hitPosition = WorldRayOrigin() + RayTCurrent() * WorldRayDirection();
             float3 hitNormal = dot(n, WorldRayDirection()) > 0 ? -n : n;
-            payload.radiance = GlxProbeFeedbackRadiance(hitPosition, hitNormal, base.rgb);
+            payload.radiance = GlxProbeFeedbackRadiance(hitPosition, hitNormal, WorldRayDirection(), base.rgb);
         }
         else
         {
@@ -160,7 +160,7 @@ void GlxLitClosestHit(inout GlxBasicPayload payload : SV_RayPayload,
         // Probe hits add the single 1-hop feedback term from the previous published generation;
         // it is read once here and never traced again, so this stays a cache update, not a path.
         float3 hitPosition = WorldRayOrigin() + RayTCurrent() * WorldRayDirection();
-        payload.radiance += GlxProbeFeedbackRadiance(hitPosition, hitNormal, surface.albedo);
+        payload.radiance += GlxProbeFeedbackRadiance(hitPosition, hitNormal, WorldRayDirection(), surface.albedo);
         return;
     }
     float3 toLight = normalize(float3(f16tof32(payload.flags & 0xffffu), f16tof32(payload.flags >> 16), payload.hitT));

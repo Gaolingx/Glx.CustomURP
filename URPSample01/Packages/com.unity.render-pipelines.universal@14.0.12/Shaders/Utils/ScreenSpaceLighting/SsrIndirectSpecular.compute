@@ -112,7 +112,7 @@ half3 SsrIndirectSampleSky(float3 reflectVector, half perceptualRoughness)
 // Selects the environment reflection for the receiver. The probe atlas carries directional
 // irradiance only (no roughness mips, no box projection), so A2 approximates glossy reflections
 // from the mirror direction and keeps the cubemap as the uncovered remainder.
-half3 SsrIndirectEnvironment(float3 positionWS, float3 reflectVector, half perceptualRoughness)
+half3 SsrIndirectEnvironment(float3 positionWS, float3 reflectVector, float3 viewDirWS, half perceptualRoughness)
 {
     uint source = (uint)(_SsrIndirectParams.z + 0.5h);
     // A3 never samples the cubemap: the uniform ambient is the whole term.
@@ -122,10 +122,11 @@ half3 SsrIndirectEnvironment(float3 positionWS, float3 reflectVector, half perce
     if (source == 1u)
     {
         half3 irradiance;
-        if (GlxProbeQuery(positionWS, reflectVector, irradiance))
+        float volumeWeight;
+        if (GlxProbeQuery(positionWS, reflectVector, -viewDirWS, irradiance, volumeWeight))
         {
             half3 probeRadiance = max(irradiance, 0.0h) * INV_PI;
-            return lerp(sky, probeRadiance, saturate(_SsrIndirectParams.y));
+            return lerp(sky, probeRadiance, saturate(_SsrIndirectParams.y * volumeWeight));
         }
     }
     return sky;
@@ -170,7 +171,7 @@ void SsrIndirectSpecular(uint3 id : SV_DispatchThreadID)
     half occlusion = gbuffer1.a;
     BRDFData brdfData = SsrIndirectBRDFFromGbuffer(gbuffer0.rgb, gbuffer1.rgb, gbuffer2.a, materialFlags);
 
-    half3 environmentSpecular = SsrIndirectEnvironment(positionWS, reflectVector, brdfData.perceptualRoughness);
+    half3 environmentSpecular = SsrIndirectEnvironment(positionWS, reflectVector, viewDirWS, brdfData.perceptualRoughness);
 
     half4 ssr = LOAD_TEXTURE2D(_ScreenSpaceSsrTexture, pixel);
     half weight = saturate(ssr.a * max(_SsrIndirectParams.x, 0.0h));

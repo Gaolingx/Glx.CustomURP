@@ -27,26 +27,28 @@
 #define GLX_PROBE_CONSUMER 1
 #endif
 
-half3 ScreenSpaceLightingApplyProbeDiffuse(half3 bakedGI, float3 positionWS, half3 normalWS)
+half3 ScreenSpaceLightingApplyProbeDiffuse(half3 bakedGI, float3 positionWS, half3 normalWS, float3 viewDirectionWS)
 {
 #if defined(GLX_PROBE_CONSUMER)
     float3 irradiance;
+    float volumeWeight;
     // All-zero irradiance means the published generation has no usable data yet (the same test the
     // SSGI miss tier applies); blending toward it would black out the receiver, so keep baked GI.
-    if (!GlxProbeQuery(positionWS, normalWS, irradiance) || !any(irradiance > 0.0))
+    // The volume weight folds into c so a receiver leaving the grid fades back to baked GI.
+    if (!GlxProbeQuery(positionWS, normalWS, -viewDirectionWS, irradiance, volumeWeight) || !any(irradiance > 0.0))
         return bakedGI;
 
     half3 probeRadiance = max(irradiance, 0.0) * 0.31830988618;
-    return lerp(bakedGI, probeRadiance, saturate(_ScreenSpaceGiProbeParams.x));
+    return lerp(bakedGI, probeRadiance, saturate(_ScreenSpaceGiProbeParams.x * volumeWeight));
 #else
     return bakedGI;
 #endif
 }
 
 half3 ScreenSpaceLightingApplyIndirectDiffuse(half3 bakedGI, float3 positionWS, half3 normalWS,
-    float2 normalizedScreenSpaceUV)
+    float3 viewDirectionWS, float2 normalizedScreenSpaceUV)
 {
-    half3 diffuseBase = ScreenSpaceLightingApplyProbeDiffuse(bakedGI, positionWS, normalWS);
+    half3 diffuseBase = ScreenSpaceLightingApplyProbeDiffuse(bakedGI, positionWS, normalWS, viewDirectionWS);
 #if defined(_SCREEN_SPACE_GI)
     half intensity = max(_ScreenSpaceGiParams.x, 0.0h);
     if (intensity <= 0.0h)

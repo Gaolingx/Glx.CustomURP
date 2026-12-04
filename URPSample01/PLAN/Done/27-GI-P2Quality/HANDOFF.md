@@ -12,7 +12,7 @@
 | C# 编辑器 | `dotnet build Unity.RenderPipelines.Universal.Editor.csproj` | 0 error |
 | EditMode + HLSL 导入 | `Unity.exe -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -assemblyNames Unity.RayTracing.Tests.Editor` | 34 passed / 1 failed（`RayTracingT2Tests.ManualSceneKnownVectors`，既有失败）；`Shader error` = 0 |
 
-证据：[G1](validation/G1/Win64-Editor/Tests-Assembly.xml)（SHA-1 `af356cf7…`）、[G2](validation/G2/Win64-Editor/Tests-Assembly.xml)（SHA-1 `dcdbfc1c…`）。原始 Unity 日志留本地，不入库。
+证据：[G1](validation/G1/Win64-Editor/Tests-Assembly.xml)（SHA-1 `af356cf7…`）、[G2](validation/G2/Win64-Editor/Tests-Assembly.xml)（SHA-1 `dcdbfc1c…`）、[G3](validation/G3/Win64-Editor/Tests-Assembly.xml)（SHA-1 `30944ef1…`）。原始 Unity 日志留本地，不入库。
 
 ## 一、射线随机化（已提交）
 
@@ -33,7 +33,22 @@
 
 **未取：** GPU ms。共享缓存只减少全局读，收益需在实机帧时间上量，本轮没有量。
 
-## 三、查询 bias 与体积淡出（待做）
+## 三、查询 bias 与体积淡出（已提交）
+
+`GlxProbeQuery` 原来直接用着色点查网格，接收点滑过 cell 边界时三线性权重会跳；网格之外则继续用最后几个在界内的角点外推，跨边界时整块突变。现在按 RTXGI 补两项：
+
+- **bias**：`(normal * probeNormalBias + viewDirection * probeViewBias) * spacing`，默认 0.2 / 0.8（RTXGI 默认值）。按 spacing 缩放而不是世界单位，间距改小时不会跨 3 个 cell。可见性测试用偏移后的点，wrap 项仍用未偏移点（RTXGI 同样两者都保留）。
+- **体积淡出**：`GlxProbeVolumeWeight` 与 `DDGIGetVolumeBlendWeight` 同式：网格内为 1，越界后每个轴各自在一个 spacing 内线性降到 0；<= 0 直接返回 false。
+- 权重由调用方自己折进混合系数，而不是乘在辐照度上（乘在辐照度上会在边界把接收点压黑）：
+  - 材质侧 `lerp(bakedGI, E/pi, c * volumeWeight)`；
+  - SSGI miss 层 `coverage = ddgiCoverage * volumeWeight`，且 `coverage <= 0` 时**不**占位，让反射探针/天空尾部接手（否则边界外会用外推值饿死尾部）；
+  - SSR A2 `lerp(sky, probeRadiance, coverage * volumeWeight)`；
+  - 生产者命中侧 feedback 与 `GlxHitLowFrequencyIrradiance` 乘 `volumeWeight`。
+- 两个 bias 是 Feature 设置（`probeNormalBias` / `probeViewBias`），绑为全局量，**不进 `RayTracingProbeConfig`**，改它们不会冷重启图集；`BindDummyPublishedGlobals` 也写 0。
+- 签名变为 `GlxProbeQuery(position, normal, viewDirection, out irradiance, out volumeWeight)`，5 处调用点全部更新（材质 3 处、SSGI compute、SSR A2、生产者命中 2 处）。
+- 新增 CPU 参考 `ProbeMathReference.VolumeWeight` + 用例 `VolumeWeightFadesOneSpacingOutsideTheGrid`。
+
+**未取：** 玩家侧 A/B（边界淡出是否消除了接缝、bias 是否引入漏光）。
 
 ## 四、探针图集调试视图（待做）
 

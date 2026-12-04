@@ -26,6 +26,10 @@ uint _GlxProbeCountX, _GlxProbeCountY, _GlxProbeCountZ;
 float4 _GlxProbeOrigin;
 float _GlxProbeSpacing;
 uint _GlxProbeSnapshotValid;
+// Query biases in units of the probe spacing. They only move the lookup point, so they stay
+// globals instead of producer config fields (a config change would rebuild the whole atlas).
+float _GlxProbeNormalBias;
+float _GlxProbeViewBias;
 
 float2 GlxOctEncode(float3 direction)
 {
@@ -52,12 +56,36 @@ float2 GlxSampleProbeMoments(int probe, float2 oct)
     return SAMPLE_TEXTURE2D_LOD(_GlxProbeDistSnapshot, sampler_GlxProbeIrrSnapshot, texel * _GlxProbeDistSize.zw, 0).rg;
 }
 
+// RTXGI's volume blend: 1 inside the grid spanned by the outermost probes, fading to 0 one spacing
+// past it. Without it the query keeps extrapolating from the last in-range corners and the
+// receiver pops when it crosses the grid boundary.
+float GlxProbeVolumeWeight(float3 position)
+{
+    float3 counts = float3(_GlxProbeCountX, _GlxProbeCountY, _GlxProbeCountZ);
+    float3 extents = (counts - 1.0) * _GlxProbeSpacing * 0.5;
+    float3 delta = abs(position - (_GlxProbeOrigin.xyz + extents)) - extents;
+    if (all(delta < 0.0)) return 1.0;
+    float3 fade = 1.0 - saturate(delta / _GlxProbeSpacing);
+    return fade.x * fade.y * fade.z;
+}
+
 // Trilinear x normal wrap x Chebyshev, in the G1 query convention (E stored, Pgi = E/pi).
-bool GlxProbeQuery(float3 position, float3 normal, out float3 irradiance)
+// viewDirection points from the eye (or the ray origin) to the shading point. volumeWeight is 1
+// inside the grid and 0 a full spacing outside it, so the caller fades its own blend instead of
+// popping at the boundary.
+bool GlxProbeQuery(float3 position, float3 normal, float3 viewDirection, out float3 irradiance, out float volumeWeight)
 {
     irradiance = 0;
+    volumeWeight = 0;
     if (_GlxProbeSnapshotValid == 0) return false;
-    float3 grid = (position - _GlxProbeOrigin.xyz) / _GlxProbeSpacing;
+
+    // RTXGI bias: push the lookup off the surface and away from the eye so the trilinear cell does
+    // not flicker while the receiver slides across a cell boundary.
+    float3 biased = position + (normal * _GlxProbeNormalBias + viewDirection * _GlxProbeViewBias) * _GlxProbeSpacing;
+    volumeWeight = GlxProbeVolumeWeight(biased);
+    if (volumeWeight <= 0) return false;
+
+    float3 grid = (biased - _GlxProbeOrigin.xyz) / _GlxProbeSpacing;
     int3 cell = (int3)floor(grid);
     float3 fraction = grid - cell;
     float3 sum = 0;
@@ -72,11 +100,16 @@ bool GlxProbeQuery(float3 position, float3 normal, out float3 irradiance)
         int probe = coord.x + (int)_GlxProbeCountX * (coord.y + (int)_GlxProbeCountY * coord.z);
         float4 data = _GlxProbeStateSnapshot[probe];
         if (data.w <= 0.5 || _GlxProbePublishedSnapshot[probe] == 0) continue;
-        float3 delta = _GlxProbeOrigin.xyz + coord * _GlxProbeSpacing + data.xyz - position;
-        float distance = length(delta);
-        // Point -> probe: the wrap term needs the probe seen from the receiver. The distance
-        // map is indexed outward from the probe, so the visibility test samples -direction.
-        float3 direction = distance > 1e-4 ? delta / distance : normal;
+        float3 probePosition = _GlxProbeOrigin.xyz + coord * _GlxProbeSpacing + data.xyz;
+        // The visibility test reads the biased point and the wrap term the unbiased one, like RTXGI.
+        float3 visibilityDelta = probePosition - biased;
+        float distance = length(visibilityDelta);
+        // Point -> probe. The distance map is indexed outward from the probe, so the visibility
+        // test samples -direction.
+        float3 direction = distance > 1e-4 ? visibilityDelta / distance : normal;
+        float3 wrapDelta = probePosition - position;
+        float wrapLength = length(wrapDelta);
+        float3 wrapDirection = wrapLength > 1e-4 ? wrapDelta / wrapLength : normal;
         float3 weight = float3(step.x == 0 ? 1.0 - fraction.x : fraction.x,
                                step.y == 0 ? 1.0 - fraction.y : fraction.y,
                                step.z == 0 ? 1.0 - fraction.z : fraction.z);
@@ -89,7 +122,7 @@ bool GlxProbeQuery(float3 position, float3 normal, out float3 irradiance)
         // RTXGI: cube the visibility term and crush small weights, so a weakly lit probe
         // cannot leak through an occluder; the 0.05 floor keeps fully covered directions.
         chebyshev = max(chebyshev * chebyshev * chebyshev, 0.0);
-        float wrap = saturate(dot(normal, direction) * 0.5 + 0.5);
+        float wrap = saturate(dot(normal, wrapDirection) * 0.5 + 0.5);
         float w = max(wrap * max(chebyshev, 0.05), 1e-6);
         if (w < crushThreshold)
             w *= w * w * (1.0 / (crushThreshold * crushThreshold));
