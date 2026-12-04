@@ -33,7 +33,7 @@
 struct GlxProbePayload { float3 radiance; float hitT; uint flags, mode; };
 struct GlxProbeRay { float4 originTMin; float4 directionTMax; uint4 meta; };
 
-uint _GlxProbeBudget, _GlxProbeRaysPerProbe, _GlxProbeFrame;
+uint _GlxProbeBudget, _GlxProbeRaysPerProbe, _GlxProbeFrame, _GlxProbeRotate;
 uint _GlxProbeCountX, _GlxProbeCountY, _GlxProbeCountZ;
 uint _GlxProbeCount;
 float3 _GlxProbeOrigin;
@@ -69,10 +69,33 @@ float3 GlxFibonacci(uint i, uint n)
     return float3(cos(phi) * r, y, sin(phi) * r);
 }
 
-float3 GlxRotateY(float3 d, float angle)
+// Per-batch direction randomisation. A rotation about a random axis covers the whole sphere, so no
+// octahedral texel keeps seeing the same latitude band batch after batch; a fixed axis (Y) leaves
+// the polar texels with an unchanging direction set and converges to a biased mean.
+uint GlxHash(uint x)
+{
+    x ^= x >> 16; x *= 0x7feb352du;
+    x ^= x >> 15; x *= 0x846ca68bu;
+    x ^= x >> 16;
+    return x;
+}
+
+float GlxHash01(uint x) { return (float)(GlxHash(x) >> 8) * (1.0 / 16777216.0); }
+
+float3 GlxRotateAboutAxis(float3 v, float3 axis, float angle)
 {
     float c = cos(angle), s = sin(angle);
-    return float3(c * d.x - s * d.z, d.y, s * d.x + c * d.z);
+    return v * c + cross(axis, v) * s + axis * dot(axis, v) * (1.0 - c);
+}
+
+// One rotation per batch, shared by every probe of the batch, so the fixed maintenance rays stay
+// the only temporally stable directions.
+float3 GlxRandomizeDirection(float3 direction, uint seed)
+{
+    float3 axis = float3(GlxHash01(seed * 4u), GlxHash01(seed * 4u + 1u), GlxHash01(seed * 4u + 2u)) * 2.0 - 1.0;
+    float lengthSq = dot(axis, axis);
+    if (lengthSq < 1e-6) return direction;
+    return normalize(GlxRotateAboutAxis(direction, axis * rsqrt(lengthSq), 6.283185307179586 * GlxHash01(seed * 4u + 3u)));
 }
 
 float GlxLuminance(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
@@ -155,7 +178,9 @@ void ProbePrepare(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
     float3 origin = GlxGridPosition(probe) + data.xyz;
     float3 direction = maintenance
         ? GlxFibonacci(rayIndex, 32u)
-        : GlxRotateY(GlxFibonacci(rayIndex - 32u, _GlxProbeRaysPerProbe - 32u), _GlxProbeFrame * 0.61803398874989485);
+        : GlxFibonacci(rayIndex - 32u, _GlxProbeRaysPerProbe - 32u);
+    if (!maintenance && _GlxProbeRotate != 0u)
+        direction = GlxRandomizeDirection(direction, _GlxProbeFrame);
 
     GlxProbeRay ray;
     ray.originTMin = float4(origin, _GlxProbeTMin);

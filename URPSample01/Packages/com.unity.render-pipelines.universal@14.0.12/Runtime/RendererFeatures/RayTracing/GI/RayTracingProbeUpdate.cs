@@ -401,7 +401,10 @@ namespace UnityEngine.Rendering.Universal
             var cs = m_Update;
             cs.SetInt("_GlxProbeBudget", m_Config.budget);
             cs.SetInt("_GlxProbeRaysPerProbe", m_Config.raysPerProbe);
-            cs.SetInt("_GlxProbeFrame", m_Config.freezeDirections ? 0 : m_BatchVersion);
+            // The frame index only seeds the direction randomisation; freezing removes the rotation
+            // so every batch traces the same directions.
+            cs.SetInt("_GlxProbeFrame", m_BatchVersion);
+            cs.SetInt("_GlxProbeRotate", m_Config.freezeDirections ? 0 : 1);
             cs.SetInt("_GlxProbeCountX", m_Config.countX);
             cs.SetInt("_GlxProbeCountY", m_Config.countY);
             cs.SetInt("_GlxProbeCountZ", m_Config.countZ);
