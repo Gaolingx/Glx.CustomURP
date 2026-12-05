@@ -61,6 +61,7 @@ namespace UnityEngine.Rendering.Universal
         const int DistInterior = 14, DistTile = 16;
         const int FixedRays = 32;
         const int CounterCount = 8;
+        const int MaxDispatchGroups = 65535;
         static readonly ProfilingSampler s_BatchSampler = new ProfilingSampler("G2 Probe Batch");
 
         struct ProbeMeta { public uint published, state; }
@@ -137,7 +138,7 @@ namespace UnityEngine.Rendering.Universal
             m_Config.countY = Mathf.Clamp(m_Config.countY, 2, MaxProbesPerAxis);
             m_Config.countZ = Mathf.Clamp(m_Config.countZ, 2, MaxProbesPerAxis);
             m_Config.budget = Mathf.Clamp(m_Config.budget, 1, m_Config.count);
-            m_Config.raysPerProbe = Mathf.Clamp(m_Config.raysPerProbe, FixedRays, 1024);
+            m_Config.raysPerProbe = Mathf.Max(m_Config.raysPerProbe, FixedRays);
             m_Trace = trace;
             m_Update = update;
             m_ZeroProbes = new uint[m_Config.count];
@@ -235,7 +236,11 @@ namespace UnityEngine.Rendering.Universal
             int prepare = cs.FindKernel("ProbePrepare");
             BindPrepare(cmd, prepare, publish);
             int rayCount = m_Config.budget * m_Config.raysPerProbe;
-            cmd.DispatchCompute(cs, prepare, (rayCount + 63) / 64, 1, 1);
+            int prepareGroups = (rayCount + 63) / 64;
+            int prepareGroupsX = Mathf.Min(prepareGroups, MaxDispatchGroups);
+            int prepareGroupsY = (prepareGroups + prepareGroupsX - 1) / prepareGroupsX;
+            cs.SetInt("_GlxProbePrepareGroupsX", prepareGroupsX);
+            cmd.DispatchCompute(cs, prepare, prepareGroupsX, prepareGroupsY, 1);
 
             cmd.SetRayTracingShaderPass(m_Trace, "GlxDXR");
             cmd.SetRayTracingAccelerationStructure(m_Trace, s_Scene, m_Snapshot);

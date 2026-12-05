@@ -72,7 +72,7 @@ namespace UnityEngine.Rendering.Universal
         // activation rules stay at the B0-frozen values.
         [SerializeField, Min(1), Tooltip("Probes updated per frame. At the probe count every probe updates every frame and the rolling sweep disappears. Higher values cost frame time.")]
         internal int probeBatchSize = 16;
-        [SerializeField, Range(32, 1024), Tooltip("Rays traced per probe visit, including the 32 fixed maintenance rays. Raising it lowers the noise each visit writes into the cache, prioritizing quality over frame time.")]
+        [SerializeField, Range(32, 8192), Tooltip("Rays traced per probe visit, including the 32 fixed maintenance rays. Raising it lowers the noise each visit writes into the cache, prioritizing quality over frame time.")]
         internal int probeRaysPerProbe = 128;
         [SerializeField, Range(0f, 0.95f), Tooltip("Share of the previous irradiance kept on each probe visit, so 0.75 replaces a quarter of it. Raising it smooths the rolling update at the cost of slower convergence. Applied live; changing it does not rebuild the cache.")]
         internal float probeHysteresis = 0.75f;

@@ -33,6 +33,7 @@ struct GlxProbePayload { float3 radiance; float hitT; uint flags, mode; };
 struct GlxProbeRay { float4 originTMin; float4 directionTMax; uint4 meta; };
 
 uint _GlxProbeBudget, _GlxProbeRaysPerProbe, _GlxProbeFrame, _GlxProbeRotate;
+uint _GlxProbePrepareGroupsX;
 uint _GlxProbeCountX, _GlxProbeCountY, _GlxProbeCountZ;
 uint _GlxProbeCount;
 float3 _GlxProbeOrigin;
@@ -191,7 +192,8 @@ void ProbeCopyState(uint3 id : SV_DispatchThreadID)
 [numthreads(64, 1, 1)]
 void ProbePrepare(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
 {
-    uint index = group.x * 64u + lane;
+    uint groupIndex = group.y * _GlxProbePrepareGroupsX + group.x;
+    uint index = groupIndex * 64u + lane;
     if (index >= _GlxProbeBudget * _GlxProbeRaysPerProbe) return;
     uint slot = index / _GlxProbeRaysPerProbe;
     uint rayIndex = index % _GlxProbeRaysPerProbe;
