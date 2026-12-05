@@ -114,6 +114,24 @@ namespace UnityEditor.Rendering.Universal.Tests
             Near(e, Mathf.PI * A + new Vector3(3.6f, 1.5f, 0));
         }
 
+        [Test]
+        public void ChebyshevVisibilityIsOneInFrontOfTheMeanDepth()
+        {
+            // Receivers closer than the directional mean are unoccluded even with a wide distribution.
+            Near(ChebyshevVisibility(4, 17, 2), 1);
+            Near(ChebyshevVisibility(4, 17, 4), 1);
+            Near(ChebyshevVisibility(4, 100, 3), 1);
+        }
+
+        [Test]
+        public void ChebyshevVisibilityUsesTheVarianceBehindTheMeanDepth()
+        {
+            // Mean 4, variance 1: distance 5 gives 1/(1+1) = .5, cubed = .125.
+            Near(ChebyshevVisibility(4, 17, 5), .125);
+            // Zero variance behind the mean is a hard occluder.
+            Near(ChebyshevVisibility(4, 16, 5), 0);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void KnownSky(bool window)

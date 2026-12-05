@@ -156,6 +156,17 @@ namespace UnityEditor.Rendering.Universal.Tests
         internal static Vector3 Feedback(Vector3 albedo, Vector3 previousE) =>
             Vector3.Scale(Vector3.Min(albedo, Vector3.one * .9f), previousE) / Mathf.PI;
 
+        // RTXGI's SampleDDGIIrradiance visibility: the Chebyshev bound only applies behind the
+        // directional mean depth. A receiver in front of the mean is fully visible.
+        internal static float ChebyshevVisibility(float mean, float meanSquare, float distance)
+        {
+            if (distance <= mean) return 1f;
+            float variance = Mathf.Abs(mean * mean - meanSquare);
+            float delta = mean - distance;
+            float chebyshev = variance / (variance + delta * delta);
+            return Mathf.Max(chebyshev * chebyshev * chebyshev, 0f);
+        }
+
         // RTXGI's volume blend: 1 inside the box spanned by the outermost probes, fading to 0 one
         // spacing past it on each axis independently. The box may be rotated, so the receiver is
         // measured in volume space.

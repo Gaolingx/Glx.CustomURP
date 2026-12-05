@@ -120,7 +120,7 @@ float GlxProbeVolumeWeight(float3 position)
     return fade.x * fade.y * fade.z;
 }
 
-// Trilinear x normal wrap x Chebyshev, in the G1 query convention (E stored, Pgi = E/pi).
+// Trilinear x RTXGI backface x Chebyshev, in the G1 query convention (E stored, Pgi = E/pi).
 // viewDirection points from the shading point toward the eye (or the ray origin), so the view bias
 // pushes the lookup out of the surface like the normal bias does. volumeWeight is 1 inside the grid
 // and 0 a full spacing outside it, so the caller fades its own blend instead of popping at the
@@ -169,14 +169,24 @@ bool GlxProbeQuery(float3 position, float3 normal, float3 viewDirection, out flo
         float trilinear = weight.x * weight.y * weight.z;
         if (trilinear <= 0) continue;
         float2 moments = GlxSampleProbeMoments(probe, GlxOctEncode(-direction));
-        float variance = abs(moments.x * moments.x - moments.y);
-        float delta2 = moments.x - distance;
-        float chebyshev = variance / (variance + delta2 * delta2 + 1e-6);
-        // RTXGI: cube the visibility term and crush small weights, so a weakly lit probe
-        // cannot leak through an occluder; the 0.05 floor keeps fully covered directions.
-        chebyshev = max(chebyshev * chebyshev * chebyshev, 0.0);
+        // RTXGI visibility: the Chebyshev bound only applies behind the directional mean depth.
+        // A receiver in front of the mean is unoccluded; evaluating the bound there would darken
+        // every receiver closer than the probes around it.
+        float chebyshev = 1.0;
+        if (distance > moments.x)
+        {
+            float variance = abs(moments.x * moments.x - moments.y);
+            float delta = moments.x - distance;
+            chebyshev = variance / (variance + delta * delta);
+            chebyshev = max(chebyshev * chebyshev * chebyshev, 0.0);
+        }
+        // RTXGI backface weight: remap to [0,1], square it, and keep the 0.2 floor so a probe
+        // behind the receiver still contributes instead of being culled to zero. The 0.05
+        // visibility floor keeps fully covered directions from being renormalised away.
         float wrap = saturate(dot(normal, wrapDirection) * 0.5 + 0.5);
-        float w = max(wrap * max(chebyshev, 0.05), 1e-6);
+        float backface = wrap * wrap + 0.2;
+        float w = max(backface * max(chebyshev, 0.05), 1e-6);
+        // Crush small weights so a weakly lit probe cannot leak through an occluder.
         if (w < crushThreshold)
             w *= w * w * (1.0 / (crushThreshold * crushThreshold));
         w *= trilinear;
