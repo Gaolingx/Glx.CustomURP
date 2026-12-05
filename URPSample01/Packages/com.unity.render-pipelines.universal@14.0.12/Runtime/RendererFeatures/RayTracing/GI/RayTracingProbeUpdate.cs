@@ -481,7 +481,9 @@ namespace UnityEngine.Rendering.Universal
             cs.SetFloat("_GlxProbeTMin", m_Config.tMin);
             cs.SetFloat("_GlxProbeTMax", m_Config.tMax);
             cs.SetFloat("_GlxProbePreviousWeight", m_Config.previousWeight);
-            cs.SetFloat("_GlxProbeRelocationLimit", m_Config.minSpacing * m_Config.relocationLimit);
+            // The kernel normalizes the relocation offset by the per-axis spacing before the bound
+            // test, so the limit is the reference's normalized 0.45, not a world-space distance.
+            cs.SetFloat("_GlxProbeRelocationLimit", m_Config.relocationLimit);
             cs.SetFloat("_GlxProbeMinFront", m_Config.minFrontDistance);
             cs.SetFloat("_GlxProbeInsideBackface", m_Config.insideBackfaceFraction);
             cs.SetFloat("_GlxProbeMomentCap", m_Config.minSpacing * m_Config.momentCap);

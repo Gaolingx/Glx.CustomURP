@@ -151,11 +151,6 @@ float3 GlxRotate(float3 v, float4 q)
     return v + 2.0 * cross(b, cross(b, v) + q.w * v);
 }
 
-float GlxMinSpacing()
-{
-    return min(_GlxProbeSpacing.x, min(_GlxProbeSpacing.y, _GlxProbeSpacing.z));
-}
-
 float3 GlxProbeExtents()
 {
     return (float3(_GlxProbeCountX, _GlxProbeCountY, _GlxProbeCountZ) - 1.0) * _GlxProbeSpacing * 0.5;
@@ -396,6 +391,17 @@ void ProbeDistance(uint3 id : SV_DispatchThreadID)
     }
 }
 
+// Reference occupancy test (RTXGI-DDGI-URP DDGIProbeClassification.compute): distance along the ray
+// to the probe voxel's planes, per axis, using the full spacing. A front hit inside that box means
+// the voxel owns geometry. A single min-spacing radius shrinks the box on the long axes, so
+// free-space probes in an anisotropic grid go inactive and the consumer renormalises onto the
+// wall-adjacent probes, which is the thin-wall leak.
+float GlxProbeCellExitDistance(float3 direction)
+{
+    float3 axial = _GlxProbeSpacing / max(abs(direction), 1e-6);
+    return min(axial.x, min(axial.y, axial.z));
+}
+
 // Reads only the fixed 32 maintenance rays, which return the shading normal in radiance.
 // This batch traced from the published offset/state; the result is consumed by the next batch.
 [numthreads(64, 1, 1)]
@@ -405,13 +411,12 @@ void ProbeMaintain(uint3 id : SV_DispatchThreadID)
     if (slot >= _GlxProbeBudget) return;
     uint probe = _GlxProbeBatch[slot];
     float4 data = _GlxProbeData[probe];
-    float3 gridPosition = GlxGridPosition(probe);
-    float3 origin = gridPosition + data.xyz;
 
-    uint traced = 0, back = 0, front = 0;
-    bool frontWithinCell = false;
-    float minFront = 1e30;
-    float3 normalSum = 0, hitSum = 0, backNormalSum = 0;
+    uint traced = 0u, backfaceCount = 0u;
+    int closestBack = -1, closestFront = -1, farthestFront = -1;
+    float closestBackDistance = 1e30, closestFrontDistance = 1e30, farthestFrontDistance = 0.0;
+    bool occupied = false;
+
     uint base = slot * _GlxProbeRaysPerProbe;
     [loop] for (uint i = 0u; i < 32u; ++i)
     {
@@ -424,42 +429,81 @@ void ProbeMaintain(uint3 id : SV_DispatchThreadID)
         ++traced;
         if (dot(normal, direction) > 0)
         {
-            ++back; // ray leaves the surface: the probe is inside closed geometry
-            backNormalSum += normal;
+            ++backfaceCount; // ray leaves the surface: the probe is inside closed geometry
+            if (p.hitT < closestBackDistance)
+            {
+                closestBackDistance = p.hitT;
+                closestBack = (int)i;
+            }
             continue;
         }
-        ++front;
-        minFront = min(minFront, p.hitT);
-        if (p.hitT <= GlxMinSpacing()) frontWithinCell = true;
-        normalSum += normal;
-        hitSum += origin + direction * p.hitT;
+        
+        // Front hit. Occupancy is evaluated whether or not relocation is enabled: classification
+        // must not inherit the relocation toggle.
+        if (p.hitT <= GlxProbeCellExitDistance(direction))
+            occupied = true;
+        if (p.hitT < closestFrontDistance)
+        {
+            closestFrontDistance = p.hitT;
+            closestFront = (int)i;
+        }
+        if (p.hitT > farthestFrontDistance)
+        {
+            farthestFrontDistance = p.hitT;
+            farthestFront = (int)i;
+        }
     }
 
-    bool inside = _GlxProbeRelocate != 0 && traced > 0 && (float)back / (float)traced > _GlxProbeInsideBackface;
-    bool near = _GlxProbeRelocate != 0 && front > 0 && minFront < _GlxProbeMinFront;
+    bool inside = traced > 0u && (float)backfaceCount / (float)traced > _GlxProbeInsideBackface;
+
+    // Reference relocation: an enclosed probe walks out along its closest backface ray by that hit
+    // distance; a probe within min-front distance steps toward an opposite farthest front face; a
+    // probe clear of geometry relaxes back toward zero. A candidate past the limit keeps the
+    // previous offset instead of being clamped, so a probe settles instead of cycling each batch
+    // between a clamped push and the hard zero reset.
     float3 offset = data.xyz;
-    if (inside || near)
+    if (_GlxProbeRelocate != 0)
     {
-        // Fully enclosed probes have no front hits; the average back-face normal points
-        // towards the nearest exit side and is the only usable push direction.
-        float3 normal = dot(normalSum, normalSum) > 0 ? normalize(normalSum)
-            : dot(backNormalSum, backNormalSum) > 0 ? normalize(backNormalSum) : float3(0, 1, 0);
-        float3 target = front > 0
-            ? (inside ? hitSum / (float)front + normal * 0.05
-                      : origin + normal * (_GlxProbeMinFront - minFront + 0.01))
-            : origin + normal * min(GlxMinSpacing() * 0.25, _GlxProbeRelocationLimit);
-        offset = target - gridPosition;
-        float lengthOffset = length(offset);
-        if (lengthOffset > _GlxProbeRelocationLimit)
-            offset *= _GlxProbeRelocationLimit / lengthOffset;
-    }
-    else
-    {
-        offset = 0;
+        float3 fullOffset = float3(1e9, 1e9, 1e9);
+        if (closestBack >= 0 && inside)
+        {
+            float3 direction = _GlxProbeRays[base + (uint)closestBack].directionTMax.xyz;
+            fullOffset = offset + direction * (closestBackDistance + _GlxProbeMinFront * 0.5);
+        }
+        else if (closestFront >= 0 && closestFrontDistance < _GlxProbeMinFront)
+        {
+            if (farthestFront >= 0)
+            {
+                float3 closestDirection = _GlxProbeRays[base + (uint)closestFront].directionTMax.xyz;
+                float3 farthestDirection = _GlxProbeRays[base + (uint)farthestFront].directionTMax.xyz;
+                // Only move when the farthest face is on the opposite side, or the step would bring
+                // the probe closer to its nearest surface.
+                if (dot(closestDirection, farthestDirection) <= 0)
+                    fullOffset = offset + farthestDirection;
+            }
+        }
+        else if (closestFrontDistance > _GlxProbeMinFront)
+        {
+            float offsetLength = length(offset);
+            if (offsetLength > 1e-6)
+            {
+                float moveBackMargin = min(closestFrontDistance - _GlxProbeMinFront, offsetLength);
+                fullOffset = offset - offset * (moveBackMargin / offsetLength);
+            }
+            else
+            {
+                fullOffset = float3(0.0, 0.0, 0.0);
+            }
+        }
+
+        // The limit is normalized by the per-axis spacing, like the reference's 0.45 * spacing bound.
+        float3 normalized = fullOffset / _GlxProbeSpacing;
+        if (dot(normalized, normalized) < _GlxProbeRelocationLimit * _GlxProbeRelocationLimit)
+            offset = fullOffset;
     }
 
     float state = data.w;
-    if (_GlxProbeClassify != 0) state = (!inside && frontWithinCell) ? 1.0 : 0.0;
+    if (_GlxProbeClassify != 0) state = (!inside && occupied) ? 1.0 : 0.0;
     _GlxProbeDataNext[probe] = float4(offset, state);
 }
 
