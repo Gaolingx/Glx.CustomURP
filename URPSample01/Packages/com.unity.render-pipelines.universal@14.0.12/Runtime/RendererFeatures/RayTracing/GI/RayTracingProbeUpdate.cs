@@ -158,6 +158,13 @@ namespace UnityEngine.Rendering.Universal
         // maintenance pair, each recorded only when the sampler is enabled.
         static readonly ProfilingSampler s_TraceUpdateSampler = new ProfilingSampler("G2 Probe Trace And Update");
         static readonly ProfilingSampler s_MaintainSampler = new ProfilingSampler("G2 Relocate Classify");
+        static readonly ProfilingSampler s_CopyStateSampler = new ProfilingSampler("G2 Probe Copy State");
+        static readonly ProfilingSampler s_PrepareSampler = new ProfilingSampler("G2 Probe Prepare");
+        static readonly ProfilingSampler s_MaintainProbeSampler = new ProfilingSampler("G2 Probe Maintain");
+        static readonly ProfilingSampler s_PublishMaskSampler = new ProfilingSampler("G2 Probe Publish Mask");
+        static readonly ProfilingSampler s_TraceSampler = new ProfilingSampler("G2 Probe Trace");
+        static readonly ProfilingSampler s_IrradianceSampler = new ProfilingSampler("G2 Probe Irradiance");
+        static readonly ProfilingSampler s_DistanceSampler = new ProfilingSampler("G2 Probe Distance");
         internal static ProfilingSampler traceUpdateSampler => s_TraceUpdateSampler;
         internal static ProfilingSampler maintainSampler => s_MaintainSampler;
         internal long residentBytes { get; private set; }
@@ -231,7 +238,8 @@ namespace UnityEngine.Rendering.Universal
             int copy = cs.FindKernel("ProbeCopyState");
             BindCopyState(cmd, copy, publish, write);
             int probeGroups = (m_Config.count + 63) / 64;
-            cmd.DispatchCompute(cs, copy, probeGroups, 1, 1);
+            using (new ProfilingScope(cmd, s_CopyStateSampler))
+                cmd.DispatchCompute(cs, copy, probeGroups, 1, 1);
 
             int prepare = cs.FindKernel("ProbePrepare");
             BindPrepare(cmd, prepare, publish);
@@ -240,7 +248,8 @@ namespace UnityEngine.Rendering.Universal
             int prepareGroupsX = Mathf.Min(prepareGroups, MaxDispatchGroups);
             int prepareGroupsY = (prepareGroups + prepareGroupsX - 1) / prepareGroupsX;
             cs.SetInt("_GlxProbePrepareGroupsX", prepareGroupsX);
-            cmd.DispatchCompute(cs, prepare, prepareGroupsX, prepareGroupsY, 1);
+            using (new ProfilingScope(cmd, s_PrepareSampler))
+                cmd.DispatchCompute(cs, prepare, prepareGroupsX, prepareGroupsY, 1);
 
             cmd.SetRayTracingShaderPass(m_Trace, "GlxDXR");
             cmd.SetRayTracingAccelerationStructure(m_Trace, s_Scene, m_Snapshot);
@@ -274,30 +283,35 @@ namespace UnityEngine.Rendering.Universal
             // read that same generation for one 8-neighbour feedback query (never this batch's
             // write targets). First batch has no published generation.
             BindSnapshotGlobals(cmd, publish);
-            cmd.DispatchRays(m_Trace, "TraceProbeRays", (uint)rayCount, 1, 1, null);
+            using (new ProfilingScope(cmd, s_TraceSampler))
+                cmd.DispatchRays(m_Trace, "TraceProbeRays", (uint)rayCount, 1, 1, null);
 
             int irradiance = cs.FindKernel("ProbeIrradiance");
             BindConvolve(cmd, irradiance, publish);
             cmd.SetComputeTextureParam(cs, irradiance, s_IrrWrite, m_Irr[write]);
             cmd.SetComputeTextureParam(cs, irradiance, s_IrrPrev, m_Irr[publish]);
-            cmd.DispatchCompute(cs, irradiance, 1, 1, m_Config.budget);
+            using (new ProfilingScope(cmd, s_IrradianceSampler))
+                cmd.DispatchCompute(cs, irradiance, 1, 1, m_Config.budget);
 
             int distance = cs.FindKernel("ProbeDistance");
             BindConvolve(cmd, distance, publish);
             cmd.SetComputeTextureParam(cs, distance, s_DistWrite, m_Dist[write]);
             cmd.SetComputeTextureParam(cs, distance, s_DistPrev, m_Dist[publish]);
-            cmd.DispatchCompute(cs, distance, 1, 1, m_Config.budget);
+            using (new ProfilingScope(cmd, s_DistanceSampler))
+                cmd.DispatchCompute(cs, distance, 1, 1, m_Config.budget);
             }
 
             using (new ProfilingScope(cmd, s_MaintainSampler))
             {
             int maintain = cs.FindKernel("ProbeMaintain");
             BindMaintain(cmd, maintain, publish);
-            cmd.DispatchCompute(cs, maintain, (m_Config.budget + 63) / 64, 1, 1);
+            using (new ProfilingScope(cmd, s_MaintainProbeSampler))
+                cmd.DispatchCompute(cs, maintain, (m_Config.budget + 63) / 64, 1, 1);
 
             int masks = cs.FindKernel("ProbePublishMask");
             BindMasks(cmd, masks, publish);
-            cmd.DispatchCompute(cs, masks, (m_Config.budget + 63) / 64, 1, 1);
+            using (new ProfilingScope(cmd, s_PublishMaskSampler))
+                cmd.DispatchCompute(cs, masks, (m_Config.budget + 63) / 64, 1, 1);
             }
 
             m_Publish = write;
