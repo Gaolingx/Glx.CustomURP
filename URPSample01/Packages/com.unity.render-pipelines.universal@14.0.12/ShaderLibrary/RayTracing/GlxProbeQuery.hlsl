@@ -144,12 +144,14 @@ bool GlxProbeQuery(float3 position, float3 normal, float3 viewDirection, out flo
     float3 sum = 0;
     float total = 0;
     const float crushThreshold = 0.2;
+    // RTXGI clamps a corner that leaves the grid onto the boundary probe instead of dropping it.
+    // The duplicate then carries its trilinear weight twice, so an axis that runs past the grid
+    // still totals 1 instead of renormalising over the corners that stayed in range.
+    int3 maxCoord = int3(_GlxProbeCountX, _GlxProbeCountY, _GlxProbeCountZ) - 1;
     [unroll] for (uint corner = 0; corner < 8; ++corner)
     {
         int3 step = int3(corner & 1u, (corner >> 1u) & 1u, (corner >> 2u) & 1u);
-        int3 coord = cell + step;
-        if (any(coord < 0) || coord.x >= (int)_GlxProbeCountX ||
-            coord.y >= (int)_GlxProbeCountY || coord.z >= (int)_GlxProbeCountZ) continue;
+        int3 coord = clamp(cell + step, int3(0, 0, 0), maxCoord);
         int probe = GlxProbeIndex(coord);
         float4 data = _GlxProbeStateSnapshot[probe];
         if (data.w <= 0.5 || _GlxProbePublishedSnapshot[probe] == 0) continue;

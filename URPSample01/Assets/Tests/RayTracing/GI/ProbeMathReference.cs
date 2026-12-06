@@ -195,9 +195,12 @@ namespace UnityEditor.Rendering.Universal.Tests
             for (int corner = 0; corner < 8; ++corner)
             {
                 var step = new Vector3Int(corner & 1, corner >> 1 & 1, corner >> 2);
-                Vector3Int coord = cell + step;
-                if ((uint)coord.x >= (uint)counts.x || (uint)coord.y >= (uint)counts.y ||
-                    (uint)coord.z >= (uint)counts.z) continue;
+                // RTXGI clamps a corner past the grid onto the boundary probe; its trilinear weight
+                // then counts twice, so the axis total stays 1 instead of renormalising.
+                Vector3Int coord = new Vector3Int(
+                    Mathf.Clamp(cell.x + step.x, 0, counts.x - 1),
+                    Mathf.Clamp(cell.y + step.y, 0, counts.y - 1),
+                    Mathf.Clamp(cell.z + step.z, 0, counts.z - 1));
                 int i = Index(coord, counts);
                 var p = data[i];
                 if (!p.Active || !p.Published || ((Vector3)step + p.Offset - fraction).magnitude > visibleRadius) continue;
