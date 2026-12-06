@@ -101,7 +101,12 @@ namespace UnityEditor.Rendering.Universal.Tests
 
     internal static class ProbeMathReference
     {
-        internal enum Kind { Hit, Sky, Blocked, Truncated, Missing, Unserved }
+        // RTXGI: a backface hit adds no irradiance sample, enters the distance moments at 20% of
+        // its distance, and abandons the whole tile once it reaches this share of the random rays.
+        internal const float BackfaceDistanceScale = .2f;
+        internal const float RandomRayBackfaceRatio = .1f;
+
+        internal enum Kind { Hit, Sky, Blocked, Truncated, Missing, Unserved, Backface }
         internal struct Ray
         {
             internal Vector3 Direction, Radiance;
@@ -111,7 +116,7 @@ namespace UnityEditor.Rendering.Universal.Tests
 
         internal sealed class TraceLog
         {
-            internal readonly int[] Counts = new int[6];
+            internal readonly int[] Counts = new int[7];
             internal int SkyReads;
             internal string Mask;
         }
@@ -126,19 +131,30 @@ namespace UnityEditor.Rendering.Universal.Tests
             var n = ProbeHalfAtlas.Normal(atlas.Interior, x, y);
             Vector3 sum = Vector3.zero;
             float denominator = 0;
+            int backfaces = 0;
             for (int i = 0; i < rays.Length; ++i)
             {
                 if (i < 32) { mask[i] = 'P'; continue; }
                 Ray r = rays[i];
                 int k = (int)r.Category;
                 ++log.Counts[k];
-                mask[i] = "HSBTMU"[k];
-                if (k > (int)Kind.Blocked) continue;
+                mask[i] = "HSBTMUK"[k];
+                if (r.Category == Kind.Backface)
+                {
+                    // No radiance and no weight, so the geometry the probe sits in cannot darken
+                    // the lobe by eating its denominator; the moments keep the shortened distance.
+                    ++backfaces;
+                    if (atlas.Channels == 4) continue;
+                }
+                else if (k > (int)Kind.Blocked) continue;
                 float w = Mathf.Max(0, Vector3.Dot(n, r.Direction));
                 if (w == 0) continue;
                 denominator += w;
                 if (atlas.Channels == 2)
-                    sum += w * new Vector3(r.Distance, r.Distance * r.Distance, 0);
+                {
+                    float d = r.Category == Kind.Backface ? r.Distance * BackfaceDistanceScale : r.Distance;
+                    sum += w * new Vector3(d, d * d, 0);
+                }
                 else if (r.Category == Kind.Sky)
                 {
                     ++log.SkyReads;
@@ -147,6 +163,7 @@ namespace UnityEditor.Rendering.Universal.Tests
                 else if (r.Category == Kind.Hit) sum += w * r.Radiance;
             }
             log.Mask = new string(mask);
+            if (backfaces >= (int)((rays.Length - 32) * RandomRayBackfaceRatio)) return false;
             if (denominator == 0) return false;
             sum *= (atlas.Channels == 4 ? Mathf.PI : 1) / denominator;
             atlas.Store(probe, x, y, new Vector4(sum.x, sum.y, sum.z, 1));

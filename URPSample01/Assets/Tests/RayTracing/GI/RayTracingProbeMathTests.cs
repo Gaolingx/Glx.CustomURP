@@ -59,7 +59,7 @@ namespace UnityEditor.Rendering.Universal.Tests
         {
             int t = atlas.Interior / 2, calls = 0;
             bool result = Convolve(atlas, Probe, t, t, rays, r => { ++calls; return sky == null ? A : sky(r); }, out var log);
-            TestContext.Out.WriteLine($"n={atlas.Interior} cos(32..127)=[1,.5,.25,-1]x24; P=maintenance; mask={log.Mask}; HSBTMU={string.Join(",", log.Counts)}; skyReads={calls}; valid={result}");
+            TestContext.Out.WriteLine($"n={atlas.Interior} cos(32..127)=[1,.5,.25,-1]x24; P=maintenance; mask={log.Mask}; HSBTMUK={string.Join(",", log.Counts)}; skyReads={calls}; valid={result}");
             var value = Readback(atlas, Probe, t, t);
             CollectionAssert.AreEqual(counts, log.Counts);
             Assert.That(calls, Is.EqualTo(skyReads));
@@ -75,7 +75,7 @@ namespace UnityEditor.Rendering.Universal.Tests
             var rays = Rays(6, j => Kind.Hit);
             if (!twoColor) for (int i = 32; i < 128; ++i) rays[i].Radiance = A;
             TestContext.Out.WriteLine($"L0={A} L1={(twoColor ? B : A)} prefix L=500");
-            Vector3 e = Run(new ProbeHalfAtlas(6, 4), rays, true, new[] {96,0,0,0,0,0}, 0);
+            Vector3 e = Run(new ProbeHalfAtlas(6, 4), rays, true, new[] {96,0,0,0,0,0,0}, 0);
             Near(e / Mathf.PI, twoColor ? (4 * A + 3 * B) / 7 : A);
         }
 
@@ -86,7 +86,7 @@ namespace UnityEditor.Rendering.Universal.Tests
             var rays = Rays(14, j => Kind.Hit);
             if (varied) for (int i = 32; i < 128; i += 4) rays[i].Distance = 1.5f;
             TestContext.Out.WriteLine($"distance=[{(varied ? 1.5 : 3.7)},3.7,3.7,3.7]; prefix d=29");
-            Vector4 m = Run(new ProbeHalfAtlas(14, 2), rays, true, new[] {96,0,0,0,0,0}, 0);
+            Vector4 m = Run(new ProbeHalfAtlas(14, 2), rays, true, new[] {96,0,0,0,0,0,0}, 0);
             Near(m.x, varied ? (4 * 1.5 + 3 * 3.7) / 7 : 3.7);
             Near(m.y, varied ? (4 * 2.25 + 3 * 13.69) / 7 : 13.69);
         }
@@ -98,7 +98,7 @@ namespace UnityEditor.Rendering.Universal.Tests
             var rays = Rays(14, j => j == 1 ? Kind.Sky : Kind.Hit);
             for (int i = 32; i < 128; ++i)
                 if (rays[i].Category == Kind.Sky) rays[i].Distance = 1.5f;
-            Vector4 m = Run(new ProbeHalfAtlas(14, 2), rays, true, new[] {72,24,0,0,0,0}, 0);
+            Vector4 m = Run(new ProbeHalfAtlas(14, 2), rays, true, new[] {72,24,0,0,0,0,0}, 0);
             Near(m.x, (4*3.7f + 2*1.5f + 3.7f) / 7);
             Near(m.y, (4*13.69f + 2*2.25f + 13.69f) / 7);
         }
@@ -110,7 +110,7 @@ namespace UnityEditor.Rendering.Universal.Tests
             var term = Feedback(new Vector3(1, .25f, 0), new Vector3(4, 6, 2));
             for (int i = 32; i < 128; ++i) rays[i].Radiance = A + term;
             TestContext.Out.WriteLine($"direct={A} albedo=(1,.25,0) cap=.9 Eprev=(4,6,2)");
-            Vector3 e = Run(new ProbeHalfAtlas(6, 4), rays, true, new[] {96,0,0,0,0,0}, 0);
+            Vector3 e = Run(new ProbeHalfAtlas(6, 4), rays, true, new[] {96,0,0,0,0,0,0}, 0);
             Near(e, Mathf.PI * A + new Vector3(3.6f, 1.5f, 0));
         }
 
@@ -139,7 +139,7 @@ namespace UnityEditor.Rendering.Universal.Tests
             var rays = Rays(6, j => !window || j == 1 ? Kind.Sky : Kind.Blocked);
             TestContext.Out.WriteLine($"sky L={A}; blocked L=0; window={window}");
             Vector3 e = Run(new ProbeHalfAtlas(6, 4), rays, true,
-                window ? new[] {0,24,72,0,0,0} : new[] {0,96,0,0,0,0}, window ? 24 : 72);
+                window ? new[] {0,24,72,0,0,0,0} : new[] {0,96,0,0,0,0,0}, window ? 24 : 72);
             Near(e / Mathf.PI, window ? 2 * A / 7 : A);
         }
 
@@ -149,12 +149,47 @@ namespace UnityEditor.Rendering.Universal.Tests
             var atlas = new ProbeHalfAtlas(6, 4);
             atlas.Store(Probe, 3, 3, new Vector4(5, 4, 3, 1));
             var unknown = Rays(6, j => j == 0 ? Kind.Truncated : j == 1 ? Kind.Missing : Kind.Unserved);
-            Vector4 kept = Run(atlas, unknown, false, new[] {0,0,0,24,24,48}, 0);
+            Vector4 kept = Run(atlas, unknown, false, new[] {0,0,0,24,24,48,0}, 0);
             Assert.That(kept, Is.EqualTo(new Vector4(5, 4, 3, 1)));
             for (int i = 32; i < 128; i += 4) unknown[i].Category = Kind.Sky;
-            Near((Vector3)Run(atlas, unknown, true, new[] {0,24,0,0,24,48}, 24) / Mathf.PI, A);
-            Vector4 black = Run(atlas, Rays(6, j => Kind.Sky), true, new[] {0,96,0,0,0,0}, 72, r => Vector3.zero);
+            Near((Vector3)Run(atlas, unknown, true, new[] {0,24,0,0,24,48,0}, 24) / Mathf.PI, A);
+            Vector4 black = Run(atlas, Rays(6, j => Kind.Sky), true, new[] {0,96,0,0,0,0,0}, 72, r => Vector3.zero);
             Assert.That(black, Is.EqualTo(new Vector4(0, 0, 0, 1)));
+        }
+
+        // RTXGI treats a backface hit as a signal instead of a sample: it adds neither radiance nor
+        // weight to the irradiance lobe and enters the distance moments at 20% of its distance.
+        [Test]
+        public void BackfaceHitsSkipTheIrradianceSampleAndShortenTheMoment()
+        {
+            var rays = Rays(6, j => Kind.Hit);
+            var moments = Rays(14, j => Kind.Hit);
+            // 32..39 is two full class cycles, so the removed weights are 2 * (1 + .5 + .25).
+            foreach (var set in new[] {rays, moments})
+                for (int i = 32; i < 40; ++i)
+                {
+                    set[i].Category = Kind.Backface;
+                    set[i].Radiance = Vector3.one * 900f;
+                    set[i].Distance = 5f;
+                }
+            // 8 of 96 random rays stays below the 10% abandon ratio. The irradiance weight total
+            // drops 42 -> 38.5; the moments keep the backface weight and shorten its distance.
+            Vector3 e = Run(new ProbeHalfAtlas(6, 4), rays, true, new[] {88,0,0,0,0,0,8}, 0);
+            Near(e / Mathf.PI, (22 * A + 16.5f * B) / 38.5f);
+            Vector4 m = Run(new ProbeHalfAtlas(14, 2), moments, true, new[] {88,0,0,0,0,0,8}, 0);
+            Near(m.x, (24 * 1.75f * 3.7f - 2 * 1.75f * 3.7f + 2 * 1.75f * 1.0f) / 42f);
+            Near(m.y, (24 * 1.75f * 13.69f - 2 * 1.75f * 13.69f + 2 * 1.75f * 1.0f) / 42f);
+        }
+
+        [Test]
+        public void TooManyBackfacesLeaveTheTileUntouched()
+        {
+            var atlas = new ProbeHalfAtlas(6, 4);
+            atlas.Store(Probe, 3, 3, new Vector4(5, 4, 3, 1));
+            var rays = Rays(6, j => Kind.Hit);
+            for (int i = 32; i < 44; ++i) rays[i].Category = Kind.Backface; // 12 of 96 random rays
+            Vector4 kept = Run(atlas, rays, false, new[] {84,0,0,0,0,0,12}, 0);
+            Assert.That(kept, Is.EqualTo(new Vector4(5, 4, 3, 1)));
         }
 
         [TestCase(6, 4)]

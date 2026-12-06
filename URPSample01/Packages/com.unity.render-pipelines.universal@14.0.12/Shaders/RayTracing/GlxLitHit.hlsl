@@ -90,12 +90,20 @@ void GlxLitClosestHit(inout GlxBasicPayload payload : SV_RayPayload,
 
     if (payload.mode == GlxProbeGeoMode)
     {
-        uint3 gt = UnityRayTracingFetchTriangleIndices(PrimitiveIndex());
-        float3 gw = GlxWeights(attr.barycentrics);
-        float2 guv = GlxBaseUV(gt, gw);
-        payload.flags = GlxHit;
+        payload.flags = GlxHit | (HitKind() == HIT_KIND_TRIANGLE_BACK_FACE ? GlxBackface : 0u);
         payload.hitT = RayTCurrent();
-        payload.radiance = GlxNormalWS(gt, gw, guv);
+        payload.radiance = 0;
+        return;
+    }
+
+    // A probe radiance ray that leaves the surface through its back side carries no sample: the
+    // probe is inside or behind the geometry, and shading that side would push light through the
+    // occluder into the probe. The consumer skips the sample and keeps only 20% of the distance.
+    if (payload.mode == GlxProbeMode && HitKind() == HIT_KIND_TRIANGLE_BACK_FACE)
+    {
+        payload.flags = GlxHit | GlxBackface;
+        payload.hitT = RayTCurrent();
+        payload.radiance = 0;
         return;
     }
 

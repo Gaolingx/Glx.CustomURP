@@ -60,9 +60,16 @@ Shader "Hidden/Universal Render Pipeline/GlxBasicHit"
                 }
                 if (payload.mode == GlxProbeGeoMode)
                 {
-                    payload.flags = GlxHit;
+                    payload.flags = GlxHit | (HitKind() == HIT_KIND_TRIANGLE_BACK_FACE ? GlxBackface : 0u);
                     payload.hitT = RayTCurrent();
-                    payload.radiance = GlxGeometricNormalWS();
+                    payload.radiance = 0;
+                    return;
+                }
+                if (payload.mode == GlxProbeMode && HitKind() == HIT_KIND_TRIANGLE_BACK_FACE)
+                {
+                    payload.flags = GlxHit | GlxBackface;
+                    payload.hitT = RayTCurrent();
+                    payload.radiance = 0;
                     return;
                 }
                 if (GlxUsesLightTable(payload.mode))

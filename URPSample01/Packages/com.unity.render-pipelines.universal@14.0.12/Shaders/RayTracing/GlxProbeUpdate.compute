@@ -21,8 +21,14 @@
 #define GLX_HIT 2u
 #define GLX_MISS 1u
 #define GLX_SKY 8u
+#define GLX_BACKFACE 16u
 #define GLX_PROBE_MODE 4u
 #define GLX_PROBE_GEO_MODE 5u
+// RTXGI probeRandomRayBackfaceThreshold: the share of random rays hitting backfaces above which a
+// probe counts as embedded in geometry and its tile is left untouched.
+#define GLX_RANDOM_RAY_BACKFACE_RATIO 0.1
+// RTXGI shortens a backface hit by 80% before it enters the distance moments.
+#define GLX_BACKFACE_DISTANCE_SCALE 0.2
 #define PI 3.14159265358979323846
 #define IRR_INTERIOR 6
 #define IRR_TILE 8
@@ -252,6 +258,9 @@ void ProbeIrradiance(uint3 id : SV_DispatchThreadID)
     float3 normal = GlxOctNormal(IRR_INTERIOR, (int)id.x - 1, (int)id.y - 1);
     float3 sum = 0;
     float denominator = 0;
+    // RTXGI counts backfaces over the whole random ray set, so every thread of the group counts
+    // them and the abandon decision below stays group-uniform.
+    uint backfaces = 0;
 
     for (uint chunk = 0u; chunk < convolveRays; chunk += (uint)GLX_IRR_RAY_CHUNK)
     {
@@ -264,13 +273,17 @@ void ProbeIrradiance(uint3 id : SV_DispatchThreadID)
         }
         AllMemoryBarrierWithGroupSync();
 
-        if (active && interior)
+        if (active)
         {
             [loop] for (uint i = 0u; i < chunkCount; ++i)
             {
-                float4 packed = gsIrrRadiance[i];
-                if ((asuint(packed.w) & (GLX_HIT | GLX_SKY)) == 0) continue; // unresolved carries no sample
-                float3 radiance = packed.rgb;
+                uint flags = asuint(gsIrrRadiance[i].w);
+                // A backface hit is a signal, not a sample: it adds neither radiance nor weight, so
+                // the geometry the probe sits in cannot darken the lobe by eating its denominator.
+                if ((flags & GLX_BACKFACE) != 0) { ++backfaces; continue; }
+                if (!interior) continue;
+                if ((flags & (GLX_HIT | GLX_SKY)) == 0) continue; // unresolved carries no sample
+                float3 radiance = gsIrrRadiance[i].rgb;
                 if (!all(isfinite(radiance)) || any(radiance < 0)) continue;
                 float w = saturate(dot(normal, gsIrrDirection[i].xyz));
                 if (w <= 0) continue;
@@ -283,7 +296,11 @@ void ProbeIrradiance(uint3 id : SV_DispatchThreadID)
         AllMemoryBarrierWithGroupSync();
     }
 
-    if (active && interior && denominator > 0)
+    // Too many backfaces mean the probe is inside geometry: keep the previous tile instead of
+    // blending a mostly empty estimate into it.
+    bool abandoned = backfaces >= uint(convolveRays * GLX_RANDOM_RAY_BACKFACE_RATIO);
+
+    if (active && interior && !abandoned && denominator > 0)
     {
         uint3 texel = uint3(tileBase.xy + id.xy, tileBase.z);
         float3 current = PI * sum / denominator;
@@ -313,7 +330,7 @@ void ProbeIrradiance(uint3 id : SV_DispatchThreadID)
         InterlockedOr(_GlxProbeUpdated[probe], 1u);
     }
     AllMemoryBarrierWithGroupSync();
-    if (active)
+    if (active && !abandoned)
     {
         for (uint index = id.y * IRR_TILE + id.x; index < IRR_BORDER_TEXELS; index += IRR_TILE * IRR_TILE)
         {
@@ -357,12 +374,16 @@ void ProbeDistance(uint3 id : SV_DispatchThreadID)
             [loop] for (uint i = 0u; i < chunkCount; ++i)
             {
                 float4 packed = gsDistPayload[i];
-                if ((asuint(packed.y) & (GLX_HIT | GLX_SKY)) == 0) continue;
+                uint flags = asuint(packed.y);
+                if ((flags & (GLX_HIT | GLX_SKY)) == 0) continue;
                 // Narrow lobe: a cosine-weighted moment map is too blurred to separate near and
                 // far hits per octahedral texel, which weakens the query-time Chebyshev test.
                 float w = pow(saturate(dot(normal, gsDistDirection[i].xyz)), 64.0);
                 if (w <= 0) continue;
-                float d = min(max(packed.x, 0.0), _GlxProbeMomentCap);
+                // A backface still occludes, but only at 20% of its distance like RTXGI: the probe
+                // sits behind that surface, so a full-depth moment would read as a hard near wall.
+                float d = packed.x * ((flags & GLX_BACKFACE) != 0 ? GLX_BACKFACE_DISTANCE_SCALE : 1.0);
+                d = min(max(d, 0.0), _GlxProbeMomentCap);
                 sum += w * d;
                 sumSq += w * d * d;
                 denominator += w;
@@ -404,8 +425,9 @@ float GlxProbeCellExitDistance(float3 direction)
     return min(axial.x, min(axial.y, axial.z));
 }
 
-// Reads only the fixed 32 maintenance rays, which return the shading normal in radiance.
-// This batch traced from the published offset/state; the result is consumed by the next batch.
+// Reads only the fixed 32 maintenance rays, which report the hit distance and the facing through
+// the flags. This batch traced from the published offset/state; the result is consumed by the next
+// batch.
 [numthreads(64, 1, 1)]
 void ProbeMaintain(uint3 id : SV_DispatchThreadID)
 {
@@ -425,11 +447,8 @@ void ProbeMaintain(uint3 id : SV_DispatchThreadID)
         GlxProbePayload p = _GlxProbeResults[base + i];
         if ((p.flags & GLX_HIT) == 0) continue;
         float3 direction = _GlxProbeRays[base + i].directionTMax.xyz;
-        float3 normal = p.radiance;
-        if (dot(normal, normal) < 0.25) continue; // geometry shader misses a degenerate normal
-        normal = normalize(normal);
         ++traced;
-        if (dot(normal, direction) > 0)
+        if ((p.flags & GLX_BACKFACE) != 0)
         {
             ++backfaceCount; // ray leaves the surface: the probe is inside closed geometry
             if (p.hitT < closestBackDistance)

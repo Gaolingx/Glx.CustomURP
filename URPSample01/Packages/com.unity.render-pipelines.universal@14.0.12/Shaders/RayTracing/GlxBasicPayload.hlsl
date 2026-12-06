@@ -29,8 +29,8 @@ static const uint GlxPrimaryWithShadow = 2u;
 // Table modes: direct light comes from GlxHitLightTable, not the outbound payload slots.
 static const uint GlxReflectionMode = 3u;
 static const uint GlxProbeMode = 4u;
-// Maintenance mode: the first 32 fixed probe rays return the shading normal instead of
-// radiance so relocation/classification can test front/back faces inside the 24-byte ABI.
+// Maintenance mode: the first 32 fixed probe rays return only the hit distance and which side
+// of the surface the probe sits on, so relocation/classification can count backfaces.
 static const uint GlxProbeGeoMode = 5u;
 static const uint GlxInvalid = 0u;
 static const uint GlxMiss = 1u;
@@ -40,6 +40,11 @@ static const uint GlxShadowed = 4u;
 // directional environment radiance in .radiance and the range in .hitT, so the cosine
 // convolution treats it like a far hit while a finite-range miss stays unresolved.
 static const uint GlxSky = 8u;
+// The ray left the surface through its back side, so the probe sits inside or behind the
+// geometry. RTXGI marks the same hit by negating and shortening the stored distance; a flag
+// keeps the published hitT in world units for relocation while the consumers decide what a
+// backface is worth: no irradiance sample, 20% of the distance in the moments.
+static const uint GlxBackface = 16u;
 
 bool GlxUsesLightTable(uint mode) { return mode == GlxReflectionMode || mode == GlxProbeMode; }
 
