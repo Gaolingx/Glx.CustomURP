@@ -73,9 +73,9 @@ namespace UnityEngine.Rendering.Universal
         [SerializeField, Min(1), Tooltip("Probes updated per frame. At the probe count every probe updates every frame and the rolling sweep disappears. Higher values cost frame time.")]
         internal int probeBatchSize = 16;
         [SerializeField, Range(32, 8192), Tooltip("Rays traced per probe visit, including the 32 fixed maintenance rays. Raising it lowers the noise each visit writes into the cache, prioritizing quality over frame time.")]
-        internal int probeRaysPerProbe = 128;
-        [SerializeField, Range(0f, 0.95f), Tooltip("Share of the previous irradiance kept on each probe visit, so 0.75 replaces a quarter of it. Raising it smooths the rolling update at the cost of slower convergence. Applied live; changing it does not rebuild the cache.")]
-        internal float probeHysteresis = 0.75f;
+        internal int probeRaysPerProbe = 256;
+        [SerializeField, Range(0f, 0.99f), Tooltip("Share of the previous irradiance kept on each probe visit (RTXGI default 0.97), so 0.97 replaces 3% of it. Raising it smooths the rolling update at the cost of slower convergence.")]
+        internal float probeHysteresis = 0.97f;
         [SerializeField] internal bool probeFeedback = true;
         [SerializeField] internal bool probeRelocation = true;
         [SerializeField] internal bool probeClassification = true;
@@ -83,18 +83,18 @@ namespace UnityEngine.Rendering.Universal
         [SerializeField, Range(0f, 1f), Tooltip("Probe-volume coverage c, applied by exactly one owner: the SSGI DDGI miss tier when SSGI output is bound, otherwise the material lerp(bakedGI, E/pi, c). Test hook for the G3 weight sweep.")]
         internal float probeCoverage = 1f;
 
-        // Query-side biases, in units of the probe spacing. They only move the lookup point, so
-        // they are bound as globals and never rebuild the atlas.
-        [SerializeField, Range(0f, 1f), Tooltip("Offset applied to the probe lookup along the surface normal, in probe spacings. Stops a receiver sitting on a cell boundary from flickering between two trilinear cells.")]
-        internal float probeNormalBias = 0.2f;
+        // Query-side biases, in world units (RTXGI defaults 0.1 each). They only move the lookup
+        // point, so they are bound as globals and never rebuild the atlas.
+        [SerializeField, Range(0f, 1f), Tooltip("Offset applied to the probe lookup along the surface normal, in world units. Stops a receiver sitting on a cell boundary from flickering between two trilinear cells.")]
+        internal float probeNormalBias = 0.1f;
 
-        [SerializeField, Range(0f, 1f), Tooltip("Offset applied to the probe lookup away from the camera, in probe spacings. Together with the normal bias it removes the view-dependent cell flicker.")]
-        internal float probeViewBias = 0.8f;
+        [SerializeField, Range(0f, 1f), Tooltip("Offset applied to the probe lookup toward the camera, in world units. Together with the normal bias it removes the view-dependent cell flicker.")]
+        internal float probeViewBias = 0.1f;
 
-        // Producer-side relocation clearance, in the same spacing unit as the query biases. The
-        // producer clamps it to probeViewBias so the biased lookup point can never cross a surface
-        // that relocation keeps probes away from.
-        [SerializeField, Range(0f, 2f), Tooltip("Minimum front-face clearance kept by probe relocation, in probe spacings. Clamped to at least probeViewBias so the biased lookup cannot cross a surface the relocation avoids.")]
+        // Producer-side relocation clearance, in probe spacings. The producer converts it to world
+        // units and keeps it at least as large as probeViewBias so the biased lookup cannot cross a
+        // surface that relocation keeps probes away from.
+        [SerializeField, Range(0f, 2f), Tooltip("Minimum front-face clearance kept by probe relocation, in probe spacings. The producer also keeps it at least as large as probeViewBias.")]
         internal float probeMinFrontDistance = 0.8f;
 
         [SerializeField]

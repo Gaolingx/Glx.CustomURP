@@ -28,6 +28,8 @@
 #define GLX_BACKFACE 16u
 #define GLX_PROBE_MODE 4u
 #define GLX_PROBE_GEO_MODE 5u
+// RTXGI classifies and relocates from this fixed, unrotated prefix.
+#define GLX_PROBE_FIXED_RAYS 32u
 // RTXGI probeRandomRayBackfaceThreshold: the share of random rays hitting backfaces above which a
 // probe counts as embedded in geometry and its tile is left untouched.
 #define GLX_RANDOM_RAY_BACKFACE_RATIO 0.1
@@ -321,9 +323,9 @@ void ProbeIrradiance(uint3 id : SV_DispatchThreadID)
             float3 previousEnc = _GlxProbeIrrPrev[texel].rgb;
             float hysteresis = _GlxProbePreviousWeight;
             float3 delta = currentEnc - previousEnc;
-            if (GlxMax3(previousEnc - currentEnc) > 0.2) // probeIrradianceThreshold
+            if (GlxMax3(previousEnc - currentEnc) > 0.25) // probeIrradianceThreshold
                 hysteresis = max(0.0, hysteresis - 0.75);
-            if (GlxLuminance(delta) > 1.0) // probeBrightnessThreshold
+            if (GlxLuminance(delta) > 0.10) // probeBrightnessThreshold
                 delta *= 0.25;
             float3 lerpDelta = (1.0 - hysteresis) * delta;
             const float minDelta = 1.0 / 1024.0;
@@ -384,7 +386,8 @@ void ProbeDistance(uint3 id : SV_DispatchThreadID)
                 if ((flags & (GLX_HIT | GLX_SKY)) == 0) continue;
                 // Narrow lobe: a cosine-weighted moment map is too blurred to separate near and
                 // far hits per octahedral texel, which weakens the query-time Chebyshev test.
-                float w = pow(saturate(dot(normal, gsDistDirection[i].xyz)), 64.0);
+                // RTXGI's default probeDistanceExponent.
+                float w = pow(saturate(dot(normal, gsDistDirection[i].xyz)), 50.0);
                 if (w <= 0) continue;
                 // A backface still occludes, but only at 20% of its distance like RTXGI: the probe
                 // sits behind that surface, so a full-depth moment would read as a hard near wall.
@@ -442,18 +445,17 @@ void ProbeMaintain(uint3 id : SV_DispatchThreadID)
     uint probe = _GlxProbeBatch[slot];
     float4 data = _GlxProbeData[probe];
 
-    uint traced = 0u, backfaceCount = 0u;
+    uint backfaceCount = 0u;
     int closestBack = -1, closestFront = -1, farthestFront = -1;
     float closestBackDistance = 1e30, closestFrontDistance = 1e30, farthestFrontDistance = 0.0;
     bool occupied = false;
 
     uint base = slot * _GlxProbeRaysPerProbe;
-    [loop] for (uint i = 0u; i < 32u; ++i)
+    [loop] for (uint i = 0u; i < GLX_PROBE_FIXED_RAYS; ++i)
     {
         GlxProbePayload p = _GlxProbeResults[base + i];
         if ((p.flags & GLX_HIT) == 0) continue;
         float3 direction = _GlxProbeRays[base + i].directionTMax.xyz;
-        ++traced;
         if ((p.flags & GLX_BACKFACE) != 0)
         {
             ++backfaceCount; // ray leaves the surface: the probe is inside closed geometry
@@ -481,7 +483,9 @@ void ProbeMaintain(uint3 id : SV_DispatchThreadID)
         }
     }
 
-    bool inside = traced > 0u && (float)backfaceCount / (float)traced > _GlxProbeInsideBackface;
+    // RTXGI divides by the full fixed-ray count, not the number of hits: a sparse probe that
+    // misses most rays must not be declared inside by a single backface.
+    bool inside = (float)backfaceCount / (float)GLX_PROBE_FIXED_RAYS > _GlxProbeInsideBackface;
 
     // Reference relocation: an enclosed probe walks out along its closest backface ray by that hit
     // distance; a probe within min-front distance steps toward an opposite farthest front face; a

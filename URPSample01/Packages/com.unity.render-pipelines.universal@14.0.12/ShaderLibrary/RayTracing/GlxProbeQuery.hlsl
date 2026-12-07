@@ -32,8 +32,8 @@ float4 _GlxProbeOrigin;     // unrotated corner of probe (0,0,0)
 float4 _GlxProbeSpacing;    // xyz per-axis spacing
 float4 _GlxProbeRotation;   // quaternion, volume space -> world, about the volume centre
 uint _GlxProbeSnapshotValid;
-// Query biases in units of the smallest probe spacing. They only move the lookup point, so they
-// stay globals instead of producer config fields (a config change would rebuild the whole atlas).
+// Query biases in world units (RTXGI's defaults are 0.1 each). They only move the lookup point,
+// so they stay globals instead of producer config fields (a config change would rebuild the atlas).
 float _GlxProbeNormalBias;
 float _GlxProbeViewBias;
 
@@ -46,11 +46,6 @@ float3 GlxRotate(float3 v, float4 q)
 float3 GlxRotateInverse(float3 v, float4 q)
 {
     return GlxRotate(v, float4(-q.xyz, q.w));
-}
-
-float GlxMinSpacing()
-{
-    return min(_GlxProbeSpacing.x, min(_GlxProbeSpacing.y, _GlxProbeSpacing.z));
 }
 
 float3 GlxProbeExtents()
@@ -138,10 +133,11 @@ bool GlxProbeQuery(float3 position, float3 normal, float3 viewDirection, out flo
     volumeWeight = 0;
     if (_GlxProbeSnapshotValid == 0) return false;
 
-    // RTXGI bias: push the lookup off the surface, along the normal and toward the eye, so the
-    // trilinear cell does not flicker while the receiver slides across a cell boundary. Both terms
-    // move the point into free space; pushing it into the surface would sample probes behind it.
-    float3 biased = position + (normal * _GlxProbeNormalBias + viewDirection * _GlxProbeViewBias) * GlxMinSpacing();
+    // RTXGI bias (world units): push the lookup off the surface, along the normal and toward the
+    // eye, so the trilinear cell does not flicker while the receiver slides across a cell boundary.
+    // Both terms move the point into free space; pushing it into the surface would sample probes
+    // behind it.
+    float3 biased = position + normal * _GlxProbeNormalBias + viewDirection * _GlxProbeViewBias;
     volumeWeight = GlxProbeVolumeWeight(biased);
     if (volumeWeight <= 0) return false;
 
@@ -172,11 +168,12 @@ bool GlxProbeQuery(float3 position, float3 normal, float3 viewDirection, out flo
         float3 wrapDelta = probePosition - position;
         float wrapLength = length(wrapDelta);
         float3 wrapDirection = wrapLength > 1e-4 ? wrapDelta / wrapLength : normal;
-        float3 weight = float3(step.x == 0 ? 1.0 - fraction.x : fraction.x,
-                               step.y == 0 ? 1.0 - fraction.y : fraction.y,
-                               step.z == 0 ? 1.0 - fraction.z : fraction.z);
+        // RTXGI floors each axis at 0.001 so a corner landing exactly on a cell plane still
+        // contributes; dropping it would renormalise over the corners that stayed off the plane.
+        float3 weight = float3(max(0.001, step.x == 0 ? 1.0 - fraction.x : fraction.x),
+                               max(0.001, step.y == 0 ? 1.0 - fraction.y : fraction.y),
+                               max(0.001, step.z == 0 ? 1.0 - fraction.z : fraction.z));
         float trilinear = weight.x * weight.y * weight.z;
-        if (trilinear <= 0) continue;
         float2 moments = GlxSampleProbeMoments(probe, GlxOctEncode(-direction));
         // RTXGI visibility: the Chebyshev bound only applies behind the directional mean depth.
         // A receiver in front of the mean is unoccluded; evaluating the bound there would darken

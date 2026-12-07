@@ -14,8 +14,9 @@ namespace UnityEngine.Rendering.Universal
         internal int budget;
         internal int raysPerProbe;
         internal bool feedback, relocation, classification, freezeDirections;
-        // minFrontDistance is expressed in probe spacings, like the query biases. The producer
-        // converts it to world units per batch and clamps it to at least probeViewBias.
+        // minFrontDistance is expressed in probe spacings. The producer converts it to world units
+        // per batch and keeps it at least as large as probeViewBias (world units). momentCap is a
+        // multiple of |spacing|, matching RTXGI's length(probeSpacing) * 1.5.
         internal float previousWeight, relocationLimit, minFrontDistance, insideBackfaceFraction, momentCap;
         internal float feedbackAlbedoCap;
         internal float tMin, tMax;
@@ -41,9 +42,9 @@ namespace UnityEngine.Rendering.Universal
         {
             origin = new Vector3(-3.5f, 0.5f, -3.5f), spacing = Vector3.one, rotation = Quaternion.identity,
             countX = 8, countY = 4, countZ = 8,
-            budget = 16, raysPerProbe = 128,
+            budget = 16, raysPerProbe = 256,
             feedback = false, relocation = true, classification = true, freezeDirections = false,
-            previousWeight = 0.75f, relocationLimit = 0.45f, minFrontDistance = 0.8f,
+            previousWeight = 0.97f, relocationLimit = 0.45f, minFrontDistance = 0.8f,
             insideBackfaceFraction = 0.25f, momentCap = 1.5f, feedbackAlbedoCap = 0.9f,
             tMin = 0.002f, tMax = 30f
         };
@@ -505,15 +506,14 @@ namespace UnityEngine.Rendering.Universal
             // The kernel normalizes the relocation offset by the per-axis spacing before the bound
             // test, so the limit is the reference's normalized 0.45, not a world-space distance.
             cs.SetFloat("_GlxProbeRelocationLimit", m_Config.relocationLimit);
-            // Relocation clearance and the query bias share the spacing unit. Keep the clearance at
-            // least as large as the view bias so the biased lookup cannot cross a surface that
-            // relocation keeps probes away from. probeViewBias stays live; only a change to
+            // minFrontDistance stays in probe spacings; the query bias is world units, so convert
+            // the clearance and keep it at least as large as the view bias for the lookup to stay
+            // outside the surface relocation avoids. probeViewBias stays live; only a change to
             // probeMinFrontDistance (producer config identity) rebuilds the atlas.
-            float minFront = Mathf.Max(0f, Mathf.Max(m_Config.minFrontDistance, m_ViewBias)) *
-                m_Config.minSpacing;
-            cs.SetFloat("_GlxProbeMinFront", minFront);
+            float minFront = Mathf.Max(0f, m_Config.minFrontDistance) * m_Config.minSpacing;
+            cs.SetFloat("_GlxProbeMinFront", Mathf.Max(minFront, m_ViewBias));
             cs.SetFloat("_GlxProbeInsideBackface", m_Config.insideBackfaceFraction);
-            cs.SetFloat("_GlxProbeMomentCap", m_Config.minSpacing * m_Config.momentCap);
+            cs.SetFloat("_GlxProbeMomentCap", m_Config.spacing.magnitude * m_Config.momentCap);
             cs.SetInt("_GlxProbeRelocate", m_Config.relocation ? 1 : 0);
             cs.SetInt("_GlxProbeClassify", m_Config.classification ? 1 : 0);
         }
