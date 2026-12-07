@@ -322,6 +322,9 @@ void ProbeIrradiance(uint3 id : SV_DispatchThreadID)
             // brightness thresholds compare the same domain that is stored.
             float3 previousEnc = _GlxProbeIrrPrev[texel].rgb;
             float hysteresis = _GlxProbePreviousWeight;
+            // RTXGI resets the history weight when the previous tile is black: a probe without a
+            // converged estimate must take the new sample instead of crawling up from zero.
+            if (dot(previousEnc, previousEnc) == 0.0) hysteresis = 0.0;
             float3 delta = currentEnc - previousEnc;
             if (GlxMax3(previousEnc - currentEnc) > 0.25) // probeIrradianceThreshold
                 hysteresis = max(0.0, hysteresis - 0.75);
@@ -408,7 +411,14 @@ void ProbeDistance(uint3 id : SV_DispatchThreadID)
         uint3 texel = uint3(tileBase.xy + id.xy, tileBase.z);
         float2 current = float2(sum, sumSq) / denominator;
         bool published = _GlxProbePublished[probe] != 0;
-        float2 value = published ? lerp(current, _GlxProbeDistPrev[texel], _GlxProbePreviousWeight) : current;
+        float2 value = current;
+        if (published)
+        {
+            float2 previous = _GlxProbeDistPrev[texel];
+            // RTXGI applies the same black-history reset to the distance moments.
+            float hysteresis = dot(previous, previous) == 0.0 ? 0.0 : _GlxProbePreviousWeight;
+            value = lerp(current, previous, hysteresis);
+        }
         if (!all(isfinite(value))) value = 0;
         _GlxProbeDistWrite[texel] = value;
     }
@@ -508,9 +518,10 @@ void ProbeMaintain(uint3 id : SV_DispatchThreadID)
                 float3 closestDirection = _GlxProbeRays[base + (uint)closestFront].directionTMax.xyz;
                 float3 farthestDirection = _GlxProbeRays[base + (uint)farthestFront].directionTMax.xyz;
                 // Only move when the farthest face is on the opposite side, or the step would bring
-                // the probe closer to its nearest surface.
+                // the probe closer to its nearest surface. RTXGI scales the step to the far face
+                // (capped at one unit) so a near far-face is not crossed.
                 if (dot(closestDirection, farthestDirection) <= 0)
-                    fullOffset = offset + farthestDirection;
+                    fullOffset = offset + farthestDirection * min(farthestFrontDistance, 1.0);
             }
         }
         else if (closestFrontDistance > _GlxProbeMinFront)
