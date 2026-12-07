@@ -114,7 +114,12 @@ Shader "Hidden/Universal Render Pipeline/ScreenSpaceLighting/Debug"
                     if (_SslDebugOutput == 4)
                         return float4(value.rg, 0.0, 1.0);
                     if (_SslDebugOutput == 1)
-                        return float4(value.rgb, 1.0);
+                    {
+                        // Irradiance tiles store pow(E_est, 1/5). Decode the same way the material
+                        // query does so the view keeps the irradiance scale, not the encoded one.
+                        float3 root = pow(max(value.rgb, 0.0), 2.5);
+                        return float4(root * root * 6.283185307179586, 1.0);
+                    }
                     return float4(value.rrr, 1.0);
                 }
             ENDHLSL

@@ -2,6 +2,10 @@
 // distance-moment convolution with hysteresis, relocation/classification from the 32 fixed
 // maintenance rays, and a readback kernel used by the validation player.
 //
+// Irradiance tiles store pow(E_est, 1/5), RTXGI style, where E_est is the half cosine mean
+// sum(w L) / (2 sum w). GlxProbeQuery decodes to sqrt(E_est), averages in that space, squares
+// and multiplies 2*PI, so consumers still receive irradiance E. Distance tiles stay linear.
+//
 // Kept free of raytracing headers: a compute shader cannot declare the acceleration
 // structure, so the 24-byte published result and the mode/flag words are mirrored here.
 // Keep in sync with Shaders/RayTracing/GlxPublishedHit.hlsl.
@@ -29,7 +33,8 @@
 #define GLX_RANDOM_RAY_BACKFACE_RATIO 0.1
 // RTXGI shortens a backface hit by 80% before it enters the distance moments.
 #define GLX_BACKFACE_DISTANCE_SCALE 0.2
-#define PI 3.14159265358979323846
+// Stored irradiance is pow(E_est, 1/5); the query decodes with 5 * 0.5 = 2.5.
+#define GLX_IRRADIANCE_ENCODING_GAMMA 5.0
 #define IRR_INTERIOR 6
 #define IRR_TILE 8
 #define DIST_INTERIOR 14
@@ -303,16 +308,17 @@ void ProbeIrradiance(uint3 id : SV_DispatchThreadID)
     if (active && interior && !abandoned && denominator > 0)
     {
         uint3 texel = uint3(tileBase.xy + id.xy, tileBase.z);
-        float3 current = PI * sum / denominator;
-        float3 value = current;
+        // RTXGI estimator: half the cosine-weighted mean radiance. The stored value is
+        // pow(estimator, 1/5); the query decodes to sqrt(estimator), averages, squares and
+        // multiplies 2*PI to reconstruct E.
+        float3 estimator = sum / max(2.0 * denominator, 1e-9);
+        float3 currentEnc = pow(max(estimator, 0.0), 1.0 / GLX_IRRADIANCE_ENCODING_GAMMA);
+        float3 value = currentEnc;
         if (_GlxProbePublished[probe] != 0)
         {
-            // Blend in the gamma-5 storage domain like RTXGI, so its absolute thresholds
-            // apply to a perceptual range: linear E exceeds 1 routinely and would keep
-            // tripping the change detector.
-            float3 previous = _GlxProbeIrrPrev[texel].rgb;
-            float3 currentEnc = pow(max(current, 0.0), 0.2);
-            float3 previousEnc = pow(max(previous, 0.0), 0.2);
+            // Previous texels are already gamma-5 encoded, so the RTXGI change detector and
+            // brightness thresholds compare the same domain that is stored.
+            float3 previousEnc = _GlxProbeIrrPrev[texel].rgb;
             float hysteresis = _GlxProbePreviousWeight;
             float3 delta = currentEnc - previousEnc;
             if (GlxMax3(previousEnc - currentEnc) > 0.2) // probeIrradianceThreshold
@@ -323,7 +329,7 @@ void ProbeIrradiance(uint3 id : SV_DispatchThreadID)
             const float minDelta = 1.0 / 1024.0;
             if (GlxMax3(currentEnc) < GlxMax3(previousEnc))
                 lerpDelta = min(max(minDelta, abs(lerpDelta)), abs(delta)) * sign(lerpDelta);
-            value = pow(max(previousEnc + lerpDelta, 0.0), 5.0);
+            value = max(previousEnc + lerpDelta, 0.0);
         }
         if (!all(isfinite(value))) value = 0;
         _GlxProbeIrrWrite[texel] = float4(value, 1);
@@ -537,6 +543,7 @@ void ProbePublishMask(uint3 id : SV_DispatchThreadID)
     _GlxProbePublishedNext[probe] = _GlxProbePublished[probe] | _GlxProbeUpdated[probe];
 }
 
+// Raw stored tile (gamma-5 encoded); validation decodes it with the same exponent as GlxProbeQuery.
 [numthreads(IRR_TILE, IRR_TILE, 1)]
 void ProbeReadbackIrr(uint3 id : SV_DispatchThreadID)
 {

@@ -91,6 +91,12 @@ namespace UnityEngine.Rendering.Universal
         [SerializeField, Range(0f, 1f), Tooltip("Offset applied to the probe lookup away from the camera, in probe spacings. Together with the normal bias it removes the view-dependent cell flicker.")]
         internal float probeViewBias = 0.8f;
 
+        // Producer-side relocation clearance, in the same spacing unit as the query biases. The
+        // producer clamps it to probeViewBias so the biased lookup point can never cross a surface
+        // that relocation keeps probes away from.
+        [SerializeField, Range(0f, 2f), Tooltip("Minimum front-face clearance kept by probe relocation, in probe spacings. Clamped to at least probeViewBias so the biased lookup cannot cross a surface the relocation avoids.")]
+        internal float probeMinFrontDistance = 0.8f;
+
         [SerializeField]
         [Tooltip("Intermediate resource view. Off leaves the final image unchanged.")]
         internal ScreenSpaceLightingDebugMode debugMode = ScreenSpaceLightingDebugMode.Off;

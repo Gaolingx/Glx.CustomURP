@@ -105,6 +105,33 @@ namespace UnityEditor.Rendering.Universal.Tests
         // its distance, and abandons the whole tile once it reaches this share of the random rays.
         internal const float BackfaceDistanceScale = .2f;
         internal const float RandomRayBackfaceRatio = .1f;
+        // Irradiance tiles store pow(E_est, 1/5); the query averages sqrt(E_est), squares and
+        // multiplies 2*pi to recover E. E_est is the half cosine mean sum(w L) / (2 sum w).
+        internal const float IrradianceEncodingGamma = 5f;
+
+        static float EncodeComponent(float estimator) =>
+            Mathf.Pow(Mathf.Max(estimator, 0f), 1f / IrradianceEncodingGamma);
+
+        static float DecodeComponent(float stored) =>
+            Mathf.Pow(Mathf.Max(stored, 0f), IrradianceEncodingGamma * .5f);
+
+        static Vector3 EncodeEstimator(Vector3 estimator) => new Vector3(
+            EncodeComponent(estimator.x), EncodeComponent(estimator.y), EncodeComponent(estimator.z));
+
+        // E -> stored tile value, for fixtures that seed a known irradiance.
+        internal static Vector3 EncodeIrradiance(Vector3 irradiance) =>
+            EncodeEstimator(irradiance / (2f * Mathf.PI));
+
+        // Stored tile value -> sqrt(E_est), the domain the weighted average happens in.
+        internal static Vector3 DecodeIrradianceRoot(Vector4 stored) => new Vector3(
+            DecodeComponent(stored.x), DecodeComponent(stored.y), DecodeComponent(stored.z));
+
+        // One texel -> E (irradiance); tests use this for raw readbacks.
+        internal static Vector3 DecodeIrradiance(Vector4 stored)
+        {
+            Vector3 root = DecodeIrradianceRoot(stored);
+            return Vector3.Scale(root, root) * (2f * Mathf.PI);
+        }
 
         internal enum Kind { Hit, Sky, Blocked, Truncated, Missing, Unserved, Backface }
         internal struct Ray
@@ -165,8 +192,17 @@ namespace UnityEditor.Rendering.Universal.Tests
             log.Mask = new string(mask);
             if (backfaces >= (int)((rays.Length - 32) * RandomRayBackfaceRatio)) return false;
             if (denominator == 0) return false;
-            sum *= (atlas.Channels == 4 ? Mathf.PI : 1) / denominator;
-            atlas.Store(probe, x, y, new Vector4(sum.x, sum.y, sum.z, 1));
+            if (atlas.Channels == 4)
+            {
+                Vector3 estimator = sum / (2f * denominator);
+                Vector3 encoded = EncodeEstimator(estimator);
+                atlas.Store(probe, x, y, new Vector4(encoded.x, encoded.y, encoded.z, 1));
+            }
+            else
+            {
+                sum /= denominator;
+                atlas.Store(probe, x, y, new Vector4(sum.x, sum.y, sum.z, 1));
+            }
             return true;
         }
 
@@ -223,11 +259,13 @@ namespace UnityEditor.Rendering.Universal.Tests
                 if (!p.Active || !p.Published || ((Vector3)step + p.Offset - fraction).magnitude > visibleRadius) continue;
                 float w = (step.x == 0 ? 1 - fraction.x : fraction.x) *
                     (step.y == 0 ? 1 - fraction.y : fraction.y) * (step.z == 0 ? 1 - fraction.z : fraction.z);
-                color += w * (Vector3)atlas.Read(i, 3, 3);
+                color += w * DecodeIrradianceRoot(atlas.Read(i, 3, 3));
                 total += w;
             }
             if (total == 0) return false;
-            color /= total * Mathf.PI;
+            color /= total; // average sqrt(E_est)
+            color = Vector3.Scale(color, color) * (2f * Mathf.PI); // E
+            color /= Mathf.PI; // Pgi, the radiance the material blends
             return true;
         }
     }

@@ -51,7 +51,7 @@ namespace UnityEditor.Rendering.Universal.Tests
             string[] words = new string[atlas.Channels];
             for (int c = 0; c < words.Length; ++c) words[c] = atlas.Words[address + c].ToString("X4");
             Vector4 value = atlas.Read(p, x, y);
-            TestContext.Out.WriteLine($"probe={p} xy={x},{y} wordAddress={address} fp16={string.Join("/", words)} decoded={value.ToString("F6")}");
+            TestContext.Out.WriteLine($"probe={p} xy={x},{y} wordAddress={address} fp16={string.Join("/", words)} stored={value.ToString("F6")}");
             return value;
         }
 
@@ -75,7 +75,7 @@ namespace UnityEditor.Rendering.Universal.Tests
             var rays = Rays(6, j => Kind.Hit);
             if (!twoColor) for (int i = 32; i < 128; ++i) rays[i].Radiance = A;
             TestContext.Out.WriteLine($"L0={A} L1={(twoColor ? B : A)} prefix L=500");
-            Vector3 e = Run(new ProbeHalfAtlas(6, 4), rays, true, new[] {96,0,0,0,0,0,0}, 0);
+            Vector3 e = DecodeIrradiance(Run(new ProbeHalfAtlas(6, 4), rays, true, new[] {96,0,0,0,0,0,0}, 0));
             Near(e / Mathf.PI, twoColor ? (4 * A + 3 * B) / 7 : A);
         }
 
@@ -110,7 +110,7 @@ namespace UnityEditor.Rendering.Universal.Tests
             var term = Feedback(new Vector3(1, .25f, 0), new Vector3(4, 6, 2));
             for (int i = 32; i < 128; ++i) rays[i].Radiance = A + term;
             TestContext.Out.WriteLine($"direct={A} albedo=(1,.25,0) cap=.9 Eprev=(4,6,2)");
-            Vector3 e = Run(new ProbeHalfAtlas(6, 4), rays, true, new[] {96,0,0,0,0,0,0}, 0);
+            Vector3 e = DecodeIrradiance(Run(new ProbeHalfAtlas(6, 4), rays, true, new[] {96,0,0,0,0,0,0}, 0));
             Near(e, Mathf.PI * A + new Vector3(3.6f, 1.5f, 0));
         }
 
@@ -138,8 +138,8 @@ namespace UnityEditor.Rendering.Universal.Tests
         {
             var rays = Rays(6, j => !window || j == 1 ? Kind.Sky : Kind.Blocked);
             TestContext.Out.WriteLine($"sky L={A}; blocked L=0; window={window}");
-            Vector3 e = Run(new ProbeHalfAtlas(6, 4), rays, true,
-                window ? new[] {0,24,72,0,0,0,0} : new[] {0,96,0,0,0,0,0}, window ? 24 : 72);
+            Vector3 e = DecodeIrradiance(Run(new ProbeHalfAtlas(6, 4), rays, true,
+                window ? new[] {0,24,72,0,0,0,0} : new[] {0,96,0,0,0,0,0}, window ? 24 : 72));
             Near(e / Mathf.PI, window ? 2 * A / 7 : A);
         }
 
@@ -152,7 +152,7 @@ namespace UnityEditor.Rendering.Universal.Tests
             Vector4 kept = Run(atlas, unknown, false, new[] {0,0,0,24,24,48,0}, 0);
             Assert.That(kept, Is.EqualTo(new Vector4(5, 4, 3, 1)));
             for (int i = 32; i < 128; i += 4) unknown[i].Category = Kind.Sky;
-            Near((Vector3)Run(atlas, unknown, true, new[] {0,24,0,0,24,48,0}, 24) / Mathf.PI, A);
+            Near(DecodeIrradiance(Run(atlas, unknown, true, new[] {0,24,0,0,24,48,0}, 24)) / Mathf.PI, A);
             Vector4 black = Run(atlas, Rays(6, j => Kind.Sky), true, new[] {0,96,0,0,0,0,0}, 72, r => Vector3.zero);
             Assert.That(black, Is.EqualTo(new Vector4(0, 0, 0, 1)));
         }
@@ -174,7 +174,7 @@ namespace UnityEditor.Rendering.Universal.Tests
                 }
             // 8 of 96 random rays stays below the 10% abandon ratio. The irradiance weight total
             // drops 42 -> 38.5; the moments keep the backface weight and shorten its distance.
-            Vector3 e = Run(new ProbeHalfAtlas(6, 4), rays, true, new[] {88,0,0,0,0,0,8}, 0);
+            Vector3 e = DecodeIrradiance(Run(new ProbeHalfAtlas(6, 4), rays, true, new[] {88,0,0,0,0,0,8}, 0));
             Near(e / Mathf.PI, (22 * A + 16.5f * B) / 38.5f);
             Vector4 m = Run(new ProbeHalfAtlas(14, 2), moments, true, new[] {88,0,0,0,0,0,8}, 0);
             Near(m.x, (24 * 1.75f * 3.7f - 2 * 1.75f * 3.7f + 2 * 1.75f * 1.0f) / 42f);
@@ -299,7 +299,8 @@ namespace UnityEditor.Rendering.Universal.Tests
             foreach (int i in new[] {7, 8})
             {
                 data[i] = new Data { Published = true, Active = true };
-                atlas.Store(i, 3, 3, Vector4.one * Mathf.PI * (i == 7 ? 2 : 50));
+                Vector3 encoded = EncodeIrradiance(Vector3.one * Mathf.PI * (i == 7 ? 2 : 50));
+                atlas.Store(i, 3, 3, new Vector4(encoded.x, encoded.y, encoded.z, 1));
             }
             Assert.That(Query(atlas, data, counts, new Vector3Int(7,0,0), new Vector3(.25f,0,0), 1.1f, out var value), Is.True);
             Near(value, Vector3.one * 2);
@@ -320,7 +321,8 @@ namespace UnityEditor.Rendering.Universal.Tests
             {
                 int i = indices[k];
                 data[i] = new Data { Published = k != 3, Active = k < 4 };
-                atlas.Store(i, 3, 3, Vector4.one * Mathf.PI * (k == 0 ? 2 : k == 1 ? 0 : k == 2 ? 6 : 50));
+                Vector3 encoded = EncodeIrradiance(Vector3.one * Mathf.PI * (k == 0 ? 2 : k == 1 ? 0 : k == 2 ? 6 : 50));
+                atlas.Store(i, 3, 3, new Vector4(encoded.x, encoded.y, encoded.z, 1));
             }
             // Radius 1.1 includes every unrelocated corner. Move 154 beyond it.
             void Check(bool expectedValid, float expected)
@@ -331,9 +333,10 @@ namespace UnityEditor.Rendering.Universal.Tests
                 Near(value, Vector3.one * expected);
             }
             foreach (int i in indices) Readback(atlas, i, 3, 3);
-            Check(true, 24f/7); // weights 3:1:3
+            // The query averages sqrt(E_est): E = 2*pi*((3*1 + 3*sqrt(3)) / 7)^2.
+            Check(true, 2.7419147f); // weights 3:1:3
             data[154].Offset = new Vector3(0, .45f, 0);
-            Check(true, 1.5f); // weights 3:1, not lit-only 2
+            Check(true, 1.125f); // weights 3:1, not lit-only 2
             data[90].Active = false;
             Check(true, 0);
             data[91].Published = false;

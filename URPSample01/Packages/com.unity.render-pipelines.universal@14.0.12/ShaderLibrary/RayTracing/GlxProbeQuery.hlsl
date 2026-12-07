@@ -4,8 +4,10 @@
 // Read-only lookup of the published GI probe generation, shared by the ray-tracing hit shading
 // (feedback / hit low-frequency term) and the material-side diffuse consumer. Never writes probes
 // or triggers an update. Inactive/unpublished neighbours drop out and the weights are renormalised.
-// Layout matches RayTracingProbeUpdate.cs and GlxProbeUpdate.compute: a Texture2DArray per atlas,
-// one slice per Y plane, probes packed X-major inside a slice.
+// Irradiance tiles store pow(E_est, 1/5); this lookup decodes them to sqrt(E_est), averages in
+// that space, then squares and multiplies 2*PI, so the output is irradiance E (use E/pi for
+// radiance). Layout matches RayTracingProbeUpdate.cs and GlxProbeUpdate.compute: a Texture2DArray
+// per atlas, one slice per Y plane, probes packed X-major inside a slice.
 //
 // Requires SM 4.5: the per-probe offset/state and the published mask are structured buffers.
 // Material shaders must only include this from a ≥4.5 variant (see Lit/ComplexLit probe pragma).
@@ -14,6 +16,9 @@
 #define GLX_PROBE_IRR_INTERIOR 6
 #define GLX_PROBE_DIST_TILE 16
 #define GLX_PROBE_DIST_INTERIOR 14
+#define GLX_PROBE_IRR_ENCODING_GAMMA 5.0
+#define GLX_PROBE_IRR_DECODE_EXPONENT (GLX_PROBE_IRR_ENCODING_GAMMA * 0.5)
+#define GLX_TWO_PI 6.283185307179586
 
 TEXTURE2D_ARRAY(_GlxProbeIrrSnapshot);
 TEXTURE2D_ARRAY(_GlxProbeDistSnapshot);
@@ -94,6 +99,7 @@ float2 GlxOctEncode(float3 direction)
            float2(1.0 - abs(direction.y), 1.0 - abs(direction.x));
 }
 
+// Raw stored irradiance: pow(E_est, 1/5). GlxProbeQuery decodes it to sqrt(E_est).
 float3 GlxSampleProbeIrradiance(int probe, float2 oct)
 {
     float3 texel = GlxProbeAtlasTexel(probe, GLX_PROBE_IRR_TILE, GLX_PROBE_IRR_INTERIOR, oct);
@@ -120,11 +126,12 @@ float GlxProbeVolumeWeight(float3 position)
     return fade.x * fade.y * fade.z;
 }
 
-// Trilinear x RTXGI backface x Chebyshev, in the G1 query convention (E stored, Pgi = E/pi).
-// viewDirection points from the shading point toward the eye (or the ray origin), so the view bias
-// pushes the lookup out of the surface like the normal bias does. volumeWeight is 1 inside the grid
-// and 0 a full spacing outside it, so the caller fades its own blend instead of popping at the
-// boundary.
+// Trilinear x RTXGI backface x Chebyshev. Stored tiles are decoded and averaged in sqrt space,
+// then squared and scaled by 2*PI, so the output irradiance follows the G1 convention
+// (Pgi = E/pi). viewDirection points from the shading point toward the eye (or the ray origin),
+// so the view bias pushes the lookup out of the surface like the normal bias does. volumeWeight is
+// 1 inside the grid and 0 a full spacing outside it, so the caller fades its own blend instead of
+// popping at the boundary.
 bool GlxProbeQuery(float3 position, float3 normal, float3 viewDirection, out float3 irradiance, out float volumeWeight)
 {
     irradiance = 0;
@@ -192,11 +199,15 @@ bool GlxProbeQuery(float3 position, float3 normal, float3 viewDirection, out flo
         if (w < crushThreshold)
             w *= w * w * (1.0 / (crushThreshold * crushThreshold));
         w *= trilinear;
-        sum += w * GlxSampleProbeIrradiance(probe, GlxOctEncode(normal));
+        // RTXGI stores pow(E_est, 1/5). Decode to sqrt(E_est) and accumulate in that space; the
+        // square and 2*PI after the weighted average reconstruct irradiance E.
+        float3 encoded = GlxSampleProbeIrradiance(probe, GlxOctEncode(normal));
+        sum += w * pow(max(encoded, 0.0), GLX_PROBE_IRR_DECODE_EXPONENT);
         total += w;
     }
     if (total <= 0) return false;
-    irradiance = sum / total;
+    float3 average = sum / total;
+    irradiance = average * average * GLX_TWO_PI;
     return true;
 }
 

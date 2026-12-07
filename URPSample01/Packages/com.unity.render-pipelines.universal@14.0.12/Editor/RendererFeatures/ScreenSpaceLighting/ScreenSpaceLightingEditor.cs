@@ -16,7 +16,7 @@ namespace UnityEditor.Rendering.Universal
         {
             "giTracingMode", "probeBatchSize", "probeRaysPerProbe", "probeHysteresis",
             "probeFeedback", "probeRelocation", "probeClassification", "probeCoverage",
-            "probeNormalBias", "probeViewBias"
+            "probeNormalBias", "probeViewBias", "probeMinFrontDistance"
         };
 
         internal static readonly string[] k_DebugFields = { "debugMode", "debugMip", "debugProbeSlice" };

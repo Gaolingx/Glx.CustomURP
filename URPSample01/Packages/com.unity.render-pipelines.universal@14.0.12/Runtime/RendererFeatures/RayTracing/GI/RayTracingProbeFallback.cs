@@ -209,6 +209,7 @@ namespace UnityEngine.Rendering.Universal
             config.budget = m_Settings.probeBatchSize;
             config.raysPerProbe = m_Settings.probeRaysPerProbe;
             config.previousWeight = m_Settings.probeHysteresis;
+            config.minFrontDistance = m_Settings.probeMinFrontDistance;
             config.feedback = m_Settings.probeFeedback;
             config.relocation = m_Settings.probeRelocation;
             config.classification = m_Settings.probeClassification;

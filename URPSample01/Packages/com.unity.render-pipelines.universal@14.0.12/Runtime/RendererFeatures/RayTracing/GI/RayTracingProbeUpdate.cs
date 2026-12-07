@@ -14,6 +14,8 @@ namespace UnityEngine.Rendering.Universal
         internal int budget;
         internal int raysPerProbe;
         internal bool feedback, relocation, classification, freezeDirections;
+        // minFrontDistance is expressed in probe spacings, like the query biases. The producer
+        // converts it to world units per batch and clamps it to at least probeViewBias.
         internal float previousWeight, relocationLimit, minFrontDistance, insideBackfaceFraction, momentCap;
         internal float feedbackAlbedoCap;
         internal float tMin, tMax;
@@ -41,7 +43,7 @@ namespace UnityEngine.Rendering.Universal
             countX = 8, countY = 4, countZ = 8,
             budget = 16, raysPerProbe = 128,
             feedback = false, relocation = true, classification = true, freezeDirections = false,
-            previousWeight = 0.75f, relocationLimit = 0.45f, minFrontDistance = 0.2f,
+            previousWeight = 0.75f, relocationLimit = 0.45f, minFrontDistance = 0.8f,
             insideBackfaceFraction = 0.25f, momentCap = 1.5f, feedbackAlbedoCap = 0.9f,
             tMin = 0.002f, tMax = 30f
         };
@@ -503,7 +505,13 @@ namespace UnityEngine.Rendering.Universal
             // The kernel normalizes the relocation offset by the per-axis spacing before the bound
             // test, so the limit is the reference's normalized 0.45, not a world-space distance.
             cs.SetFloat("_GlxProbeRelocationLimit", m_Config.relocationLimit);
-            cs.SetFloat("_GlxProbeMinFront", m_Config.minFrontDistance);
+            // Relocation clearance and the query bias share the spacing unit. Keep the clearance at
+            // least as large as the view bias so the biased lookup cannot cross a surface that
+            // relocation keeps probes away from. probeViewBias stays live; only a change to
+            // probeMinFrontDistance (producer config identity) rebuilds the atlas.
+            float minFront = Mathf.Max(0f, Mathf.Max(m_Config.minFrontDistance, m_ViewBias)) *
+                m_Config.minSpacing;
+            cs.SetFloat("_GlxProbeMinFront", minFront);
             cs.SetFloat("_GlxProbeInsideBackface", m_Config.insideBackfaceFraction);
             cs.SetFloat("_GlxProbeMomentCap", m_Config.minSpacing * m_Config.momentCap);
             cs.SetInt("_GlxProbeRelocate", m_Config.relocation ? 1 : 0);
@@ -516,7 +524,8 @@ namespace UnityEngine.Rendering.Universal
             m_Counters.GetData(destination, 0, 0, Mathf.Min(destination.Length, CounterCount));
         }
 
-        // Synchronous readback for validation only (not part of the render path).
+        // Synchronous readback for validation only (not part of the render path). Irradiance texels
+        // come back in the stored gamma-5 domain; decode with pow(value, 2.5) before comparing to E.
         internal void ReadProbe(int probe, Vector4[] irradiance, Vector4[] distance, out uint published, out uint state)
         {
             published = 0;
@@ -568,7 +577,8 @@ namespace UnityEngine.Rendering.Universal
         }
 
         // Validation only (not part of the render path). Writes every slice back to back, so the
-        // file holds countY planes of width*height texels in the atlas format.
+        // file holds countY planes of width*height texels in the atlas format; irradiance bytes are
+        // the stored gamma-5 values.
         internal void SaveAtlas(string irrPath, string distPath)
         {
             if (!m_Allocated) return;
