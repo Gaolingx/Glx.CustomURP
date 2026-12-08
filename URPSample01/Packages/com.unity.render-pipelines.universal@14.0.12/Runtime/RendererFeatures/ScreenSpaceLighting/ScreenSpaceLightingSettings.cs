@@ -72,7 +72,7 @@ namespace UnityEngine.Rendering.Universal
         // activation rules stay at the B0-frozen values.
         [SerializeField, Min(1), Tooltip("Probes updated per frame. At the probe count every probe updates every frame and the rolling sweep disappears. Higher values cost frame time.")]
         internal int probeBatchSize = 16;
-        [SerializeField, Range(32, 8192), Tooltip("Rays traced per probe visit, including the 32 fixed maintenance rays. Raising it lowers the noise each visit writes into the cache, prioritizing quality over frame time.")]
+        [SerializeField, Range(32, 8192), Tooltip("Rays traced per probe visit. Relocation/classification reserve the first 32 for maintenance; otherwise every ray is random. Raising it lowers the noise each visit writes into the cache, prioritizing quality over frame time.")]
         internal int probeRaysPerProbe = 256;
         [SerializeField, Range(0f, 0.99f), Tooltip("Share of the previous irradiance kept on each probe visit (RTXGI default 0.97), so 0.97 replaces 3% of it. Raising it smooths the rolling update at the cost of slower convergence.")]
         internal float probeHysteresis = 0.97f;
@@ -91,11 +91,11 @@ namespace UnityEngine.Rendering.Universal
         [SerializeField, Range(0f, 1f), Tooltip("Offset applied to the probe lookup toward the camera, in world units. Together with the normal bias it removes the view-dependent cell flicker.")]
         internal float probeViewBias = 0.1f;
 
-        // Producer-side relocation clearance, in probe spacings. The producer converts it to world
-        // units and keeps it at least as large as probeViewBias so the biased lookup cannot cross a
-        // surface that relocation keeps probes away from.
-        [SerializeField, Range(0f, 2f), Tooltip("Minimum front-face clearance kept by probe relocation, in probe spacings. The producer also keeps it at least as large as probeViewBias.")]
-        internal float probeMinFrontDistance = 0.8f;
+        // Producer-side relocation clearance, in world units (RTXGI default 1.0). The producer keeps
+        // it at least as large as probeViewBias so the biased lookup cannot cross a surface that
+        // relocation keeps probes away from.
+        [SerializeField, Range(0f, 5f), Tooltip("Minimum front-face clearance kept by probe relocation, in world units (RTXGI default 1.0). The producer also keeps it at least as large as probeViewBias.")]
+        internal float probeMinFrontDistance = 1f;
 
         [SerializeField]
         [Tooltip("Intermediate resource view. Off leaves the final image unchanged.")]

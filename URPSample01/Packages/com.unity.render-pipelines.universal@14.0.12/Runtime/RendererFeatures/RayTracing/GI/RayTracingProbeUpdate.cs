@@ -14,15 +14,14 @@ namespace UnityEngine.Rendering.Universal
         internal int budget;
         internal int raysPerProbe;
         internal bool feedback, relocation, classification, freezeDirections;
-        // minFrontDistance is expressed in probe spacings. The producer converts it to world units
-        // per batch and keeps it at least as large as probeViewBias (world units). momentCap is a
-        // multiple of |spacing|, matching RTXGI's length(probeSpacing) * 1.5.
+        // minFrontDistance is a world-space clearance. The producer keeps it at least as large as
+        // probeViewBias so the biased lookup cannot cross a surface relocation avoids. momentCap is
+        // a multiple of |spacing|, matching RTXGI's length(probeSpacing) * 1.5.
         internal float previousWeight, relocationLimit, minFrontDistance, insideBackfaceFraction, momentCap;
         internal float feedbackAlbedoCap;
         internal float tMin, tMax;
 
         internal int count => countX * countY * countZ;
-        internal float minSpacing => Mathf.Min(spacing.x, Mathf.Min(spacing.y, spacing.z));
 
         // The producer captures the config at construction, so a settings change has to replace it.
         internal bool Matches(in RayTracingProbeConfig other)
@@ -44,17 +43,17 @@ namespace UnityEngine.Rendering.Universal
             countX = 8, countY = 4, countZ = 8,
             budget = 16, raysPerProbe = 256,
             feedback = false, relocation = true, classification = true, freezeDirections = false,
-            previousWeight = 0.97f, relocationLimit = 0.45f, minFrontDistance = 0.8f,
+            previousWeight = 0.97f, relocationLimit = 0.45f, minFrontDistance = 1f,
             insideBackfaceFraction = 0.25f, momentCap = 1.5f, feedbackAlbedoCap = 0.9f,
             tMin = 0.002f, tMax = 30f
         };
     }
 
     // Scene-owned probe producer for the GI probe cache. One batch (B probes x R rays) per
-    // scene frame; the first 32 rays are fixed maintenance rays and never enter the
-    // irradiance/distance convolution. Publication is double buffered: the batch reads the
-    // previously published generation and the swap happens only after every dispatch of the
-    // batch, so a consumer never sees a half-updated atlas.
+    // scene frame. Relocation/classification reserve a fixed 32-ray maintenance prefix, and that
+    // prefix alone never enters the irradiance/distance convolution. Publication is double
+    // buffered: the batch reads the previously published generation and the swap happens only
+    // after every dispatch of the batch, so a consumer never sees a half-updated atlas.
     internal sealed class RayTracingProbeUpdate : IDisposable
     {
         // Per-axis probe limit. The atlases are Texture2DArrays, so the limit is the slice count and
@@ -141,7 +140,7 @@ namespace UnityEngine.Rendering.Universal
             m_Config.countY = Mathf.Clamp(m_Config.countY, 2, MaxProbesPerAxis);
             m_Config.countZ = Mathf.Clamp(m_Config.countZ, 2, MaxProbesPerAxis);
             m_Config.budget = Mathf.Clamp(m_Config.budget, 1, m_Config.count);
-            m_Config.raysPerProbe = Mathf.Max(m_Config.raysPerProbe, FixedRays);
+            m_Config.raysPerProbe = Mathf.Max(m_Config.raysPerProbe, fixedRays);
             m_Trace = trace;
             m_Update = update;
             m_ZeroProbes = new uint[m_Config.count];
@@ -172,6 +171,9 @@ namespace UnityEngine.Rendering.Universal
         internal static ProfilingSampler maintainSampler => s_MaintainSampler;
         internal long residentBytes { get; private set; }
         internal int probeCount => m_ProbeCount;
+        // The maintenance prefix only exists for the passes that consume it. Without relocation
+        // and classification every traced ray contributes to the irradiance/distance convolution.
+        int fixedRays => m_Config.relocation || m_Config.classification ? FixedRays : 0;
         internal int sliceCount => m_Config.countY;
         internal uint[] lastBatch => m_BatchIndices;
         internal bool directionsFrozen => m_Config.freezeDirections;
@@ -306,10 +308,15 @@ namespace UnityEngine.Rendering.Universal
 
             using (new ProfilingScope(cmd, s_MaintainSampler))
             {
-            int maintain = cs.FindKernel("ProbeMaintain");
-            BindMaintain(cmd, maintain, publish);
-            using (new ProfilingScope(cmd, s_MaintainProbeSampler))
-                cmd.DispatchCompute(cs, maintain, (m_Config.budget + 63) / 64, 1, 1);
+            // Without a maintenance prefix ProbeMaintain has no input: relocation and classification
+            // are off, and the copied state already carries the published offsets.
+            if (fixedRays != 0)
+            {
+                int maintain = cs.FindKernel("ProbeMaintain");
+                BindMaintain(cmd, maintain, publish);
+                using (new ProfilingScope(cmd, s_MaintainProbeSampler))
+                    cmd.DispatchCompute(cs, maintain, (m_Config.budget + 63) / 64, 1, 1);
+            }
 
             int masks = cs.FindKernel("ProbePublishMask");
             BindMasks(cmd, masks, publish);
@@ -488,6 +495,7 @@ namespace UnityEngine.Rendering.Universal
             var cs = m_Update;
             cs.SetInt("_GlxProbeBudget", m_Config.budget);
             cs.SetInt("_GlxProbeRaysPerProbe", m_Config.raysPerProbe);
+            cs.SetInt("_GlxProbeFixedRays", fixedRays);
             // The frame index only seeds the direction randomisation; freezing removes the rotation
             // so every batch traces the same directions.
             cs.SetInt("_GlxProbeFrame", m_BatchVersion);
@@ -506,12 +514,12 @@ namespace UnityEngine.Rendering.Universal
             // The kernel normalizes the relocation offset by the per-axis spacing before the bound
             // test, so the limit is the reference's normalized 0.45, not a world-space distance.
             cs.SetFloat("_GlxProbeRelocationLimit", m_Config.relocationLimit);
-            // minFrontDistance stays in probe spacings; the query bias is world units, so convert
-            // the clearance and keep it at least as large as the view bias for the lookup to stay
-            // outside the surface relocation avoids. probeViewBias stays live; only a change to
-            // probeMinFrontDistance (producer config identity) rebuilds the atlas.
-            float minFront = Mathf.Max(0f, m_Config.minFrontDistance) * m_Config.minSpacing;
-            cs.SetFloat("_GlxProbeMinFront", Mathf.Max(minFront, m_ViewBias));
+            // Both values are world units. Keep the clearance at least as large as the view bias so
+            // the biased lookup stays outside the surface relocation avoids. probeViewBias stays
+            // live; only a change to probeMinFrontDistance (producer config identity) rebuilds the
+            // atlas.
+            cs.SetFloat("_GlxProbeMinFront",
+                Mathf.Max(Mathf.Max(0f, m_Config.minFrontDistance), m_ViewBias));
             cs.SetFloat("_GlxProbeInsideBackface", m_Config.insideBackfaceFraction);
             cs.SetFloat("_GlxProbeMomentCap", m_Config.spacing.magnitude * m_Config.momentCap);
             cs.SetInt("_GlxProbeRelocate", m_Config.relocation ? 1 : 0);

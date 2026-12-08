@@ -48,7 +48,7 @@ void TraceProbeRays()
         ray.TMax = request.directionTMax.w;
         TraceRay(_GlxScene, RAY_FLAG_NONE, 0xff, 0, 1, 0, ray, payload);
         InterlockedAdd(_GlxProbeCounters[0], 1);
-        InterlockedAdd(_GlxProbeCounters[request.meta.z < 32u ? 1u : 2u], 1);
+        InterlockedAdd(_GlxProbeCounters[request.meta.x == GlxProbeGeoMode ? 1u : 2u], 1);
         if ((payload.flags & GlxHit) != 0)
             InterlockedAdd(_GlxProbeCounters[3], 1);
         else if ((payload.flags & GlxSky) != 0)

@@ -1,6 +1,7 @@
 // G2 probe producer: GPU ray preparation from the published probe state, irradiance and
-// distance-moment convolution with hysteresis, relocation/classification from the 32 fixed
-// maintenance rays, and a readback kernel used by the validation player.
+// distance-moment convolution with hysteresis, relocation/classification from the fixed
+// maintenance prefix (present only while either pass is on), and a readback kernel used by the
+// validation player.
 //
 // Irradiance tiles store pow(E_est, 1/5), RTXGI style, where E_est is the half cosine mean
 // sum(w L) / (2 sum w). GlxProbeQuery decodes to sqrt(E_est), averages in that space, squares
@@ -28,8 +29,8 @@
 #define GLX_BACKFACE 16u
 #define GLX_PROBE_MODE 4u
 #define GLX_PROBE_GEO_MODE 5u
-// RTXGI classifies and relocates from this fixed, unrotated prefix.
-#define GLX_PROBE_FIXED_RAYS 32u
+// RTXGI classifies and relocates from a fixed, unrotated prefix. The host sets its length to 32
+// only while relocation or classification is on; otherwise it is zero and every ray is random.
 // RTXGI probeRandomRayBackfaceThreshold: the share of random rays hitting backfaces above which a
 // probe counts as embedded in geometry and its tile is left untouched.
 #define GLX_RANDOM_RAY_BACKFACE_RATIO 0.1
@@ -45,7 +46,7 @@
 struct GlxProbePayload { float3 radiance; float hitT; uint flags, mode; };
 struct GlxProbeRay { float4 originTMin; float4 directionTMax; uint4 meta; };
 
-uint _GlxProbeBudget, _GlxProbeRaysPerProbe, _GlxProbeFrame, _GlxProbeRotate;
+uint _GlxProbeBudget, _GlxProbeRaysPerProbe, _GlxProbeFixedRays, _GlxProbeFrame, _GlxProbeRotate;
 uint _GlxProbePrepareGroupsX;
 uint _GlxProbeCountX, _GlxProbeCountY, _GlxProbeCountZ;
 uint _GlxProbeCount;
@@ -213,13 +214,14 @@ void ProbePrepare(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
     uint probe = _GlxProbeBatch[slot];
     float4 data = _GlxProbeData[probe];
     bool active = data.w > 0.5;
-    bool maintenance = rayIndex < 32u;
+    uint fixedRays = min(_GlxProbeFixedRays, _GlxProbeRaysPerProbe);
+    bool maintenance = rayIndex < fixedRays;
     bool valid = maintenance || active;
 
     float3 origin = GlxGridPosition(probe) + data.xyz;
     float3 direction = maintenance
-        ? GlxFibonacci(rayIndex, 32u)
-        : GlxFibonacci(rayIndex - 32u, _GlxProbeRaysPerProbe - 32u);
+        ? GlxFibonacci(rayIndex, fixedRays)
+        : GlxFibonacci(rayIndex - fixedRays, _GlxProbeRaysPerProbe - fixedRays);
     if (!maintenance && _GlxProbeRotate != 0u)
         direction = GlxRandomizeDirection(direction, _GlxProbeFrame);
 
@@ -245,7 +247,7 @@ groupshared float4 gsDistPayload[GLX_DIST_RAY_CHUNK];
 groupshared float4 gsDistDirection[GLX_DIST_RAY_CHUNK];
 
 // Cosine-weighted convolution, G1 convention: E = pi * sum(w L) / sum(w).
-// Only rays 32..R-1 contribute; the fixed maintenance prefix is excluded. A sky sample is a
+// Only rays fixedRays..R-1 contribute; the maintenance prefix is excluded. A sky sample is a
 // radiance sample like a hit (the miss shader already decided the ray escaped all geometry).
 [numthreads(IRR_TILE, IRR_TILE, 1)]
 void ProbeIrradiance(uint3 id : SV_DispatchThreadID)
@@ -259,7 +261,8 @@ void ProbeIrradiance(uint3 id : SV_DispatchThreadID)
     uint3 tileBase = GlxAtlasTexel(probe, (uint)IRR_TILE);
 
     uint base = slot * _GlxProbeRaysPerProbe;
-    uint convolveRays = _GlxProbeRaysPerProbe - 32u;
+    uint fixedRays = min(_GlxProbeFixedRays, _GlxProbeRaysPerProbe);
+    uint convolveRays = _GlxProbeRaysPerProbe - fixedRays;
     uint lane = id.y * IRR_TILE + id.x;
     uint groupSize = IRR_TILE * IRR_TILE;
     float3 normal = GlxOctNormal(IRR_INTERIOR, (int)id.x - 1, (int)id.y - 1);
@@ -274,9 +277,9 @@ void ProbeIrradiance(uint3 id : SV_DispatchThreadID)
         uint chunkCount = min((uint)GLX_IRR_RAY_CHUNK, convolveRays - chunk);
         for (uint i = lane; i < chunkCount; i += groupSize)
         {
-            GlxProbePayload p = _GlxProbeResults[base + 32u + chunk + i];
+            GlxProbePayload p = _GlxProbeResults[base + fixedRays + chunk + i];
             gsIrrRadiance[i] = float4(p.radiance, asfloat(p.flags));
-            gsIrrDirection[i] = _GlxProbeRays[base + 32u + chunk + i].directionTMax;
+            gsIrrDirection[i] = _GlxProbeRays[base + fixedRays + chunk + i].directionTMax;
         }
         AllMemoryBarrierWithGroupSync();
 
@@ -363,7 +366,8 @@ void ProbeDistance(uint3 id : SV_DispatchThreadID)
     uint3 tileBase = GlxAtlasTexel(probe, (uint)DIST_TILE);
 
     uint base = slot * _GlxProbeRaysPerProbe;
-    uint convolveRays = _GlxProbeRaysPerProbe - 32u;
+    uint fixedRays = min(_GlxProbeFixedRays, _GlxProbeRaysPerProbe);
+    uint convolveRays = _GlxProbeRaysPerProbe - fixedRays;
     uint lane = id.y * DIST_TILE + id.x;
     uint groupSize = DIST_TILE * DIST_TILE;
     float3 normal = GlxOctNormal(DIST_INTERIOR, (int)id.x - 1, (int)id.y - 1);
@@ -374,9 +378,9 @@ void ProbeDistance(uint3 id : SV_DispatchThreadID)
         uint chunkCount = min((uint)GLX_DIST_RAY_CHUNK, convolveRays - chunk);
         for (uint i = lane; i < chunkCount; i += groupSize)
         {
-            GlxProbePayload p = _GlxProbeResults[base + 32u + chunk + i];
+            GlxProbePayload p = _GlxProbeResults[base + fixedRays + chunk + i];
             gsDistPayload[i] = float4(p.hitT, asfloat(p.flags), 0, 0);
-            gsDistDirection[i] = _GlxProbeRays[base + 32u + chunk + i].directionTMax;
+            gsDistDirection[i] = _GlxProbeRays[base + fixedRays + chunk + i].directionTMax;
         }
         AllMemoryBarrierWithGroupSync();
 
@@ -444,7 +448,7 @@ float GlxProbeCellExitDistance(float3 direction)
     return min(axial.x, min(axial.y, axial.z));
 }
 
-// Reads only the fixed 32 maintenance rays, which report the hit distance and the facing through
+// Reads only the fixed maintenance prefix, which reports the hit distance and the facing through
 // the flags. This batch traced from the published offset/state; the result is consumed by the next
 // batch.
 [numthreads(64, 1, 1)]
@@ -455,13 +459,14 @@ void ProbeMaintain(uint3 id : SV_DispatchThreadID)
     uint probe = _GlxProbeBatch[slot];
     float4 data = _GlxProbeData[probe];
 
+    uint fixedRays = min(_GlxProbeFixedRays, _GlxProbeRaysPerProbe);
     uint backfaceCount = 0u;
     int closestBack = -1, closestFront = -1, farthestFront = -1;
     float closestBackDistance = 1e30, closestFrontDistance = 1e30, farthestFrontDistance = 0.0;
     bool occupied = false;
 
     uint base = slot * _GlxProbeRaysPerProbe;
-    [loop] for (uint i = 0u; i < GLX_PROBE_FIXED_RAYS; ++i)
+    [loop] for (uint i = 0u; i < fixedRays; ++i)
     {
         GlxProbePayload p = _GlxProbeResults[base + i];
         if ((p.flags & GLX_HIT) == 0) continue;
@@ -495,7 +500,7 @@ void ProbeMaintain(uint3 id : SV_DispatchThreadID)
 
     // RTXGI divides by the full fixed-ray count, not the number of hits: a sparse probe that
     // misses most rays must not be declared inside by a single backface.
-    bool inside = (float)backfaceCount / (float)GLX_PROBE_FIXED_RAYS > _GlxProbeInsideBackface;
+    bool inside = fixedRays != 0u && (float)backfaceCount / (float)fixedRays > _GlxProbeInsideBackface;
 
     // Reference relocation: an enclosed probe walks out along its closest backface ray by that hit
     // distance; a probe within min-front distance steps toward an opposite farthest front face; a
