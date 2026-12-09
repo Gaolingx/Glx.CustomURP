@@ -34,6 +34,7 @@ bool SslRayMarch(
     bool reflectsSky,
     int maxMipLevel,
     float4 screenSize,
+    float traceEpsilon,
     out float3 rayPos)
 {
     rayPos = float3(-1.0, -1.0, -1.0);
@@ -93,7 +94,7 @@ bool SslRayMarch(
         rayPos = rayOrigin + t * rayDir;
 
         float2 sgnEdgeDist = round(rayPos.xy) - rayPos.xy;
-        float2 satEdgeDist = clamp(raySign.xy * sgnEdgeDist + SSGI_RAY_TRACE_EPS, 0, SSGI_RAY_TRACE_EPS);
+        float2 satEdgeDist = clamp(raySign.xy * sgnEdgeDist + traceEpsilon, 0, traceEpsilon);
         rayPos.xy += raySign.xy * satEdgeDist;
 
         int2 mipCoord = (int2)rayPos.xy >> mipLevel;
@@ -148,6 +149,7 @@ bool SsgiRayMarch(float3 positionWS, float3 sampleDir, float3 normalWS, float2 p
         // uploads its actual depth pyramid max mip, so only the SSGI path keeps this clamp.
         6,
         _SsgiScreenSize,
+        SSGI_RAY_TRACE_EPS,
         rayPos);
 }
 

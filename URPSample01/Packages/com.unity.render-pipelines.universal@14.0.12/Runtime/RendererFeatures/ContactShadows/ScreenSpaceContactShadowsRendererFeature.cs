@@ -76,8 +76,10 @@ namespace UnityEngine.Rendering.Universal
             int eye = camera.xr.enabled ? camera.xr.multipassId : 0;
             if (!m_Histories.TryGet(camera.camera, eye, out _))
                 m_Histories.TrimToCount(Mathf.Max(1, m_Settings.maxCachedCameras) - 1);
-            var descriptor = camera.cameraTargetDescriptor;
-            var history = m_Histories.GetOrCreate(camera.camera, eye, descriptor.width, descriptor.height, frame, 0, out _);
+            // Shaders index the packed mask with physical screen pixels, so it must match the
+            // shared depth atlas rather than the nominal render target.
+            var viewportSize = ScreenSpaceLightingRenderUtils.GetViewportSize(camera);
+            var history = m_Histories.GetOrCreate(camera.camera, eye, viewportSize.x, viewportSize.y, frame, 0, out _);
             history.depthPyramidSource = pyramid;
             m_Pass.Setup(volume, history, m_Resources.contactShadowsCompute);
             renderer.EnqueuePass(m_Pass);

@@ -218,6 +218,9 @@ namespace UnityEngine.Rendering.Universal
                         return false;
                     outputMode = 0;
                     texture = m_History.transparentDepth.rt;
+                    var bufferSize = ScreenSpaceLightingRenderUtils.GetRenderTargetSize(m_History.transparentDepth);
+                    uvScaleOffset = new Vector4(m_History.transparentWidth / (float)bufferSize.x,
+                        m_History.transparentHeight / (float)bufferSize.y, 0f, 0f);
                     return true;
                 }
                 case ScreenSpaceLightingDebugMode.SsrTransparentRaw:

@@ -97,8 +97,9 @@ namespace UnityEngine.Rendering.Universal
             if (ScreenSpaceRenderUtils.GetCameraDepthTexture(renderer) == null)
                 return false;
             // A stale target would composite the wrong size, so keep the GBuffer's own specular.
-            int width = renderingData.cameraData.cameraTargetDescriptor.width;
-            int height = renderingData.cameraData.cameraTargetDescriptor.height;
+            var viewportSize = ScreenSpaceLightingRenderUtils.GetViewportSize(renderingData.cameraData);
+            int width = viewportSize.x;
+            int height = viewportSize.y;
             return width > 0 && height > 0 && m_History.ssrWidth == width && m_History.ssrHeight == height;
         }
 
@@ -115,8 +116,9 @@ namespace UnityEngine.Rendering.Universal
             ref var cameraData = ref renderingData.cameraData;
             var depth = ScreenSpaceRenderUtils.GetCameraDepthTexture(renderer);
 
-            int width = cameraData.cameraTargetDescriptor.width;
-            int height = cameraData.cameraTargetDescriptor.height;
+            var viewportSize = ScreenSpaceLightingRenderUtils.GetViewportSize(cameraData);
+            int width = viewportSize.x;
+            int height = viewportSize.y;
             if (width <= 0 || height <= 0)
                 return;
 

@@ -93,10 +93,12 @@ namespace UnityEngine.Rendering.Universal
             var descriptor = cameraData.cameraTargetDescriptor;
             int viewCount = ScreenSpaceLightingXr.GetViewCount(cameraData);
             TextureDimension dimension = ScreenSpaceLightingXr.GetResourceDimension(cameraData);
-            int width = Mathf.Max(1, descriptor.width);
-            int height = Mathf.Max(1, descriptor.height);
+            var viewportSize = ScreenSpaceLightingRenderUtils.GetViewportSize(cameraData);
+            int width = viewportSize.x;
+            int height = viewportSize.y;
 
-            m_History.EnsureTransparentSsrResources(width, height, viewCount, dimension);
+            m_History.EnsureTransparentSsrResources(width, height, viewCount, dimension,
+                descriptor.width, descriptor.height, descriptor.useDynamicScale && camera.allowDynamicResolution);
             if (!m_History.transparentResourcesAllocated)
                 return;
 
@@ -119,8 +121,11 @@ namespace UnityEngine.Rendering.Universal
                 // CopyDepthPass flips when source and destination live in different y orientations
                 // (for example a backbuffer depth source copied into the private flipped target).
                 bool yflip = cameraData.IsHandleYFlipped(depthSource) != cameraData.IsHandleYFlipped(m_History.transparentDepth);
+                var sourceSize = ScreenSpaceLightingRenderUtils.GetRenderTargetSize(depthSource);
+                float scaleX = width / (float)sourceSize.x;
+                float scaleY = height / (float)sourceSize.y;
                 Blitter.BlitTexture(cmd, depthSource,
-                    new Vector4(1f, yflip ? -1f : 1f, 0f, yflip ? 1f : 0f), material, 0);
+                    new Vector4(scaleX, yflip ? -scaleY : scaleY, 0f, yflip ? scaleY : 0f), material, 0);
                 cmd.DisableShaderKeyword(ScreenSpaceLightingShaderIDs.OutputDepthKeyword);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 s_LastDepthSeedFrame = Time.frameCount;

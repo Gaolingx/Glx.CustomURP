@@ -188,6 +188,73 @@ namespace Unity.ScreenSpaceLighting.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator SameFrameGeometryChangeRebuildsDepth([ValueSource(nameof(Modes))] string mode)
+        {
+            yield return SetUpRig(mode);
+            try
+            {
+                SetEffects(true, true, false, true);
+                yield return RenderFrames(WarmupFrames);
+                int before = ReadCounters().depthPyramid;
+                m_Camera.Render();
+                m_Root.transform.position += Vector3.right;
+                m_Camera.Render();
+                Assert.AreEqual(before + 2, ReadCounters().depthPyramid);
+                Assert.AreEqual(0, Count(ReadPixels(), IsNonFinite));
+            }
+            finally
+            {
+                TearDownRig();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DynamicResolutionChangesTheWholeLightingViewport([ValueSource(nameof(Modes))] string mode)
+        {
+            float previousWidthScale = ScalableBufferManager.widthScaleFactor;
+            float previousHeightScale = ScalableBufferManager.heightScaleFactor;
+            yield return SetUpRig(mode);
+            try
+            {
+                m_Camera.allowDynamicResolution = true;
+                m_Target.Release();
+                m_Target.useDynamicScale = true;
+                m_Target.Create();
+                SetEffects(true, true, true, true);
+                m_Ssr.usedAlgorithm.Override(ScreenSpaceReflectionAlgorithm.PBRAccumulation);
+                var coat = Track(CreateLitMaterial(Shader.Find("Universal Render Pipeline/Complex Lit"),
+                    "DRS Coat", Color.white, 0f, 0.2f));
+                coat.EnableKeyword("_CLEARCOAT");
+                coat.SetFloat("_ClearCoatMask", 1f);
+                coat.SetFloat("_ClearCoatSmoothness", 1f);
+                AddSphere(m_Root, coat, "DRS Coat Receiver", new Vector3(-1f, 1.4f, 0f), 1.2f);
+                foreach (var scale in new[] { new Vector2(0.5f, 0.75f), Vector2.one })
+                {
+                    ScalableBufferManager.ResizeBuffers(scale.x, scale.y);
+                    yield return RenderFrames(WarmupFrames);
+                    Assert.IsTrue(TryGetHistory(m_Camera, out var history));
+                    int expectedWidth = Mathf.CeilToInt(ImageWidth * ScalableBufferManager.widthScaleFactor);
+                    int expectedHeight = Mathf.CeilToInt(ImageHeight * ScalableBufferManager.heightScaleFactor);
+                    Assert.AreEqual(expectedWidth, ReadInt(history, "width"));
+                    Assert.AreEqual(expectedHeight, ReadInt(history, "height"));
+                    Assert.AreEqual(expectedWidth, ReadInt(history, "ssrWidth"));
+                    Assert.AreEqual(expectedHeight, ReadInt(history, "ssrHeight"));
+                    Assert.AreEqual(expectedWidth, ReadInt(history, "transparentWidth"));
+                    Assert.AreEqual(expectedHeight, ReadInt(history, "transparentHeight"));
+                    Assert.AreEqual(expectedWidth, ReadInt(history, "ssgiTraceWidth"));
+                    Assert.AreEqual(0, Count(ReadPixels(), IsNonFinite));
+                    if (scale.x < 1f && ScalableBufferManager.widthScaleFactor == 1f)
+                        Assert.Ignore("This graphics backend ignores hardware dynamic resolution.");
+                }
+            }
+            finally
+            {
+                ScalableBufferManager.ResizeBuffers(previousWidthScale, previousHeightScale);
+                TearDownRig();
+            }
+        }
+
         // ---------------------------------------------------------------------------------------------
         // Harness
         // ---------------------------------------------------------------------------------------------
@@ -408,12 +475,14 @@ namespace Unity.ScreenSpaceLighting.Tests.PlayMode
 
         Color[] ReadPixels()
         {
-            var texture = new Texture2D(m_Target.width, m_Target.height, TextureFormat.RGBAFloat, false, true);
+            int width = m_Target.useDynamicScale ? Mathf.CeilToInt(m_Target.width * ScalableBufferManager.widthScaleFactor) : m_Target.width;
+            int height = m_Target.useDynamicScale ? Mathf.CeilToInt(m_Target.height * ScalableBufferManager.heightScaleFactor) : m_Target.height;
+            var texture = new Texture2D(width, height, TextureFormat.RGBAFloat, false, true);
             try
             {
                 var previous = RenderTexture.active;
                 RenderTexture.active = m_Target;
-                texture.ReadPixels(new Rect(0, 0, m_Target.width, m_Target.height), 0, 0, false);
+                texture.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
                 texture.Apply(false, false);
                 RenderTexture.active = previous;
                 return texture.GetPixels();

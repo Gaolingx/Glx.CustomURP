@@ -4,6 +4,49 @@ namespace UnityEngine.Rendering.Universal
 {
     internal static class ScreenSpaceLightingRenderUtils
     {
+        // URP's descriptor remains nominal under hardware DRS. Compact compute/history targets
+        // are allocated at this viewport size and must never opt into hardware scaling themselves.
+        internal static Vector2Int GetViewportSize(in CameraData cameraData)
+        {
+            var descriptor = cameraData.cameraTargetDescriptor;
+            return ComputeViewportSize(descriptor.width, descriptor.height,
+                descriptor.useDynamicScale && cameraData.camera != null && cameraData.camera.allowDynamicResolution,
+                new Vector2(ScalableBufferManager.widthScaleFactor, ScalableBufferManager.heightScaleFactor));
+        }
+
+        internal static Vector2Int ComputeViewportSize(int width, int height, bool useDynamicScale, Vector2 scale)
+        {
+            return new Vector2Int(
+                Mathf.Max(1, useDynamicScale ? Mathf.CeilToInt(width * scale.x) : width),
+                Mathf.Max(1, useDynamicScale ? Mathf.CeilToInt(height * scale.y) : height));
+        }
+
+        // RenderTexture.width/height and RTHandle allocation sizes are nominal for hardware DRS.
+        // RTHandle properties describe the backing allocation (which can exceed this camera's
+        // viewport), whereas fixed compact SSL targets already have physical pixel dimensions.
+        internal static Vector2Int GetRenderTargetSize(RTHandle handle)
+        {
+            if (handle == null || handle.rt == null)
+                return Vector2Int.one;
+
+            var size = new Vector2Int(handle.rt.width, handle.rt.height);
+            if (handle.useScaling)
+            {
+                var allocationSize = handle.rtHandleProperties.currentRenderTargetSize;
+                if (allocationSize.x > 0 && allocationSize.y > 0)
+                    size = handle.GetScaledSize(allocationSize);
+            }
+
+            return ComputeViewportSize(size.x, size.y, handle.rt.useDynamicScale,
+                new Vector2(ScalableBufferManager.widthScaleFactor, ScalableBufferManager.heightScaleFactor));
+        }
+
+        internal static Vector4 GetViewportScale(int width, int height, RTHandle target)
+        {
+            var size = GetRenderTargetSize(target);
+            return ComputeViewportScaleAndLimit(width, height, size.x, size.y);
+        }
+
         internal static Vector4 ComputeViewportScaleAndLimit(int viewportWidth, int viewportHeight, int bufferWidth, int bufferHeight)
         {
             float scaleX = viewportWidth / (float)bufferWidth;
@@ -100,7 +143,8 @@ namespace UnityEngine.Rendering.Universal
 
             // Copy the top mip. The source can be the camera color target or an already scaled RTHandle.
             propertyBlock.SetTexture(ScreenSpaceLightingShaderIDs.Source, source);
-            propertyBlock.SetVector(ScreenSpaceLightingShaderIDs.SrcScaleBias, new Vector4(width / (float)source.rt.width, height / (float)source.rt.height, 0f, 0f));
+            var sourceSize = GetRenderTargetSize(source);
+            propertyBlock.SetVector(ScreenSpaceLightingShaderIDs.SrcScaleBias, new Vector4(width / (float)sourceSize.x, height / (float)sourceSize.y, 0f, 0f));
             propertyBlock.SetFloat(ScreenSpaceLightingShaderIDs.SourceMip, 0f);
             CoreUtils.SetRenderTarget(cmd, destination, ClearFlag.None, 0, CubemapFace.Unknown, -1);
             cmd.SetViewport(new Rect(0f, 0f, width, height));

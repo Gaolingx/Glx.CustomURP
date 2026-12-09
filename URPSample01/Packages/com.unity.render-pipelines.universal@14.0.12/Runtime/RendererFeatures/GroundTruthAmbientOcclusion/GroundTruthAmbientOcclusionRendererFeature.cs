@@ -81,12 +81,12 @@ namespace UnityEngine.Rendering.Universal
             m_LoggedMissingResources = false;
 
             int xrEye = cameraData.xr.enabled ? cameraData.xr.multipassId : 0;
-            var descriptor = cameraData.cameraTargetDescriptor;
+            var viewportSize = ScreenSpaceLightingRenderUtils.GetViewportSize(cameraData);
             var history = m_HistoryStore.GetOrCreate(
                 cameraData.camera,
                 xrEye,
-                descriptor.width,
-                descriptor.height,
+                viewportSize.x,
+                viewportSize.y,
                 frameIndex,
                 cameraData.taaSettings.resetHistoryFrames,
                 out _);

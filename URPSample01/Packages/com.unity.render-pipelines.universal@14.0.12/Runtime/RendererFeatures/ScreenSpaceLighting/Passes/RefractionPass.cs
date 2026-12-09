@@ -129,7 +129,9 @@ namespace UnityEngine.Rendering.Universal
             int height = Mathf.Max(1, m_History.height);
             // Same convention as HDRP's ComputeViewportScaleAndLimit: the clamp keeps the sample
             // inside the pixel centre of the full resolution color pyramid.
-            var scaleAndLimit = new Vector4(1f, 1f, (width - 0.5f) / width, (height - 0.5f) / height);
+            var bufferSize = ScreenSpaceLightingRenderUtils.GetRenderTargetSize(colorPyramid);
+            var scaleAndLimit = ScreenSpaceLightingRenderUtils.ComputeViewportScaleAndLimit(
+                width, height, bufferSize.x, bufferSize.y);
             float fadeRcpLength = 1f / Mathf.Max(0.001f, settings.screenFadeDistance.value);
 
             using (new ProfilingScope(cmd, s_ProfilingSampler))

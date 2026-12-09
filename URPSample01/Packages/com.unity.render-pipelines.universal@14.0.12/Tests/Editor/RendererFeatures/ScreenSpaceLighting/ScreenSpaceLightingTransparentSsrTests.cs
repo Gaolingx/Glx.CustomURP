@@ -145,8 +145,9 @@ namespace UnityEditor.Rendering.Universal.Tests
             // orientations; the seed copy must follow the same rule instead of a fixed scale bias.
             StringAssert.Contains("cameraData.IsHandleYFlipped(depthSource)", pass);
             StringAssert.Contains("cameraData.IsHandleYFlipped(m_History.transparentDepth)", pass);
-            StringAssert.Contains("yflip ? -1f : 1f", pass);
-            StringAssert.Contains("yflip ? 1f : 0f", pass);
+            StringAssert.Contains("GetRenderTargetSize(depthSource)", pass);
+            StringAssert.Contains("yflip ? -scaleY : scaleY", pass);
+            StringAssert.Contains("yflip ? scaleY : 0f", pass);
         }
 
         [Test]
@@ -166,6 +167,55 @@ namespace UnityEditor.Rendering.Universal.Tests
 
             string compute = ReadPackageFile("Shaders/Utils/ScreenSpaceLighting/ScreenSpaceReflections.compute");
             StringAssert.Contains("_SsrSkipInvalidPixels != 0", compute);
+        }
+
+        [Test]
+        public void TileClassificationTracksSparseSurfacesAndClearsRemovedOnes()
+        {
+            var source = AssetDatabase.LoadAssetAtPath<ComputeShader>(UniversalRenderPipelineAsset.packagePath +
+                "/Shaders/Utils/ScreenSpaceLighting/ScreenSpaceReflections.compute");
+            var compute = Object.Instantiate(source);
+            var normals = new Texture2D(17, 9, TextureFormat.RGBAFloat, false, true);
+            var depth = new Texture2D(17, 9, TextureFormat.RFloat, false, true);
+            var tiles = new ComputeBuffer(6, sizeof(uint));
+            try
+            {
+                compute.DisableKeyword("SSL_XR_ARRAY");
+                compute.DisableKeyword("SSR_NORMALS_OCT");
+                compute.EnableKeyword("SSR_APPROX");
+                compute.SetVector("_SsrTraceSize", new Vector4(17, 9, 1f / 17, 1f / 9));
+                compute.SetVector("_SsrScreenSize", new Vector4(17, 9, 1f / 17, 1f / 9));
+                compute.SetVector("_SsrRoughnessFadeParams", new Vector4(0, 1, 0.1f, 10));
+                compute.SetInt("_SsrGbufferSmoothness", 0);
+                var normalPixels = new Color[17 * 9];
+                normalPixels[2 * 17 + 3] = new Color(0, 0, 1, 1);
+                normalPixels[8 * 17 + 16] = new Color(0, 0, 1, 1);
+                normals.SetPixels(normalPixels);
+                normals.Apply();
+                depth.SetPixels(Enumerable.Repeat(new Color(0.5f, 0, 0, 0), 17 * 9).ToArray());
+                depth.Apply();
+                int kernel = compute.FindKernel("ClassifyTransparentTiles");
+                compute.SetTexture(kernel, "_SsrDepthTexture", depth);
+                compute.SetTexture(kernel, "_SsrNormalTexture", normals);
+                compute.SetBuffer(kernel, "_SsrTransparentTilesRW", tiles);
+                compute.Dispatch(kernel, 3, 2, 1);
+                var actual = new uint[6];
+                tiles.GetData(actual);
+                CollectionAssert.AreEqual(new uint[] { 1, 0, 0, 0, 0, 1 }, actual);
+
+                normals.SetPixels(new Color[17 * 9]);
+                normals.Apply();
+                compute.Dispatch(kernel, 3, 2, 1);
+                tiles.GetData(actual);
+                CollectionAssert.AreEqual(new uint[6], actual);
+            }
+            finally
+            {
+                tiles.Release();
+                Object.DestroyImmediate(normals);
+                Object.DestroyImmediate(depth);
+                Object.DestroyImmediate(compute);
+            }
         }
 
         [Test]

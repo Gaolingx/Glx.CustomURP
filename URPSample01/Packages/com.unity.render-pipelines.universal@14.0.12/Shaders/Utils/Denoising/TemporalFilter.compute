@@ -151,6 +151,12 @@ void TemporalAccumulationColor(uint3 dispatchThreadId : SV_DispatchThreadID)
     }
 
     float4 current = SSGI_LOAD(_DenoiseInputTexture, currentCoord);
+    if (_HistoryValidity < 1.0)
+    {
+        SSGI_STORE(_AccumulationOutputTextureRW, currentCoord, current);
+        SSGI_STORE(_HistorySampleCountRW, currentCoord, 1.0);
+        return;
+    }
     float2 velocity = SSGI_LOAD(_CameraMotionVectorsTexture, sourceCoord).xy;
     float2 historyUVUnscaled =
         ((float2)currentCoord + 0.5) / (_SsgiScreenSize.xy * resMultipliers.xx) - velocity;

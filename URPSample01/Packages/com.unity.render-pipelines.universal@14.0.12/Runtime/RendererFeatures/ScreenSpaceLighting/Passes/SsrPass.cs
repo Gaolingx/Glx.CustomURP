@@ -336,7 +336,7 @@ namespace UnityEngine.Rendering.Universal
             bool cold = !colorPyramidValid;
             // The ray traced path does not sample the previous color pyramid, so it can render the
             // first frame; the screen space paths need it.
-            var descriptor = cameraData.cameraTargetDescriptor;
+            var viewportSize = ScreenSpaceLightingRenderUtils.GetViewportSize(cameraData);
             int viewCount = ScreenSpaceLightingXr.GetViewCount(cameraData);
             TextureDimension dimension = ScreenSpaceLightingXr.GetResourceDimension(cameraData);
 
@@ -353,8 +353,8 @@ namespace UnityEngine.Rendering.Universal
                 return;
             }
 
-            int screenWidth = Mathf.Max(1, descriptor.width);
-            int screenHeight = Mathf.Max(1, descriptor.height);
+            int screenWidth = viewportSize.x;
+            int screenHeight = viewportSize.y;
             // The ray traced path shares the PBR allocations but stores un-premultiplied history;
             // screen-space PBR stores premultiplied history. Switching tracing resets these slots.
             // The volume algorithm selects the fallback when the device cannot trace.
@@ -556,6 +556,8 @@ namespace UnityEngine.Rendering.Universal
             bool pbrHistoryValid = pbr && m_History.ssrPbrHasValidHistory;
             var cb = CreateShaderVariables(ref cameraData, settings, screenWidth, screenHeight, traceWidth, traceHeight, pbrHistoryValid);
             PushShaderVariables(cmd, compute, cb);
+            cmd.SetComputeVectorParam(compute, ScreenSpaceLightingShaderIDs.SsrMotionScale,
+                ScreenSpaceLightingRenderUtils.GetViewportScale(screenWidth, screenHeight, motionTexture));
             PushSsrRayLength(cmd, compute, ref cameraData, settings);
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -785,6 +787,8 @@ namespace UnityEngine.Rendering.Universal
                 cmd.SetRayTracingTextureParam(shader, ScreenSpaceLightingShaderIDs.SsrColorPyramid, Texture2D.blackTexture);
                 cmd.SetRayTracingTextureParam(shader, ScreenSpaceLightingShaderIDs.SsrMotionTexture, Texture2D.blackTexture);
             }
+            cmd.SetRayTracingVectorParam(shader, ScreenSpaceLightingShaderIDs.SsrMotionScale,
+                screenSpaceFirst ? ScreenSpaceLightingRenderUtils.GetViewportScale(screenWidth, screenHeight, motionTexture) : Vector4.one);
             cmd.SetRayTracingIntParam(shader, ScreenSpaceLightingShaderIDs.SsrScreenSpaceFirst, screenSpaceFirst ? 1 : 0);
             // The raygen samples the previous color pyramid with the roughness mip, so it needs the
             // same top mip and reprojection limits the compute reprojection uses.

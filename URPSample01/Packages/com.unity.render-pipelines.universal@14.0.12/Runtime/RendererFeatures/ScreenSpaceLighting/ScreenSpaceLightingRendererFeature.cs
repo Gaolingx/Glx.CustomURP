@@ -174,12 +174,14 @@ namespace UnityEngine.Rendering.Universal
                 m_HistoryStore.Clear();
             m_CameraViews[cameraId] = viewCount;
 
-            var descriptor = cameraData.cameraTargetDescriptor;
+            // Reset before BeginFrame exposes readable handles: a DRS resize must not bind the
+            // previous nominal/viewport layout while the capture pass reallocates later this frame.
+            var viewportSize = ScreenSpaceLightingRenderUtils.GetViewportSize(cameraData);
             var history = m_HistoryStore.GetOrCreate(
                 cameraData.camera,
                 xrEye,
-                descriptor.width,
-                descriptor.height,
+                viewportSize.x,
+                viewportSize.y,
                 frameIndex,
                 cameraData.taaSettings.resetHistoryFrames,
                 out _);

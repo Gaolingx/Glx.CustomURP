@@ -129,13 +129,13 @@ namespace UnityEngine.Rendering.Universal
 #endif
 
             ref var cameraData = ref renderingData.cameraData;
-            var descriptor = cameraData.cameraTargetDescriptor;
+            var viewportSize = ScreenSpaceLightingRenderUtils.GetViewportSize(cameraData);
             int viewCount = cameraData.xr.enabled ? Mathf.Max(1, cameraData.xr.viewCount) : 1;
             TextureDimension dimension = viewCount > 1 ? TextureDimension.Tex2DArray : TextureDimension.Tex2D;
 
             m_History.EnsureResources(
-                descriptor.width,
-                descriptor.height,
+                viewportSize.x,
+                viewportSize.y,
                 m_Settings.fullResolution,
                 viewCount,
                 dimension);
@@ -414,7 +414,7 @@ namespace UnityEngine.Rendering.Universal
 #endif
         }
 
-        void ComputeShaderVariables(ref CameraData cameraData, out GroundTruthAmbientOcclusionShaderVariables cb)
+        internal void ComputeShaderVariables(ref CameraData cameraData, out GroundTruthAmbientOcclusionShaderVariables cb)
         {
             var camera = cameraData.camera;
             int aoWidth = Mathf.Max(1, m_History.aoWidth);
@@ -427,7 +427,12 @@ namespace UnityEngine.Rendering.Universal
             float invHalfTanFOV = Mathf.Abs(camera.projectionMatrix.m11);
             if (invHalfTanFOV < 1e-4f)
                 invHalfTanFOV = 1f;
-            float aspect = aoHeight / (float)aoWidth;
+            // Dynamic resolution can scale width and height independently without touching the
+            // projection, so derive the aspect from the projection instead of the AO raster.
+            float aspectRatio = Mathf.Abs(camera.projectionMatrix.m00) > 1e-4f
+                ? invHalfTanFOV / Mathf.Abs(camera.projectionMatrix.m00)
+                : camera.aspect;
+            float aspect = 1f / Mathf.Max(1e-4f, aspectRatio);
 
             float radius = Mathf.Max(0.01f, m_Settings.radius);
             float stepCount = Mathf.Max(1, m_Settings.stepCount);

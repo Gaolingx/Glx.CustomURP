@@ -413,6 +413,7 @@ namespace UnityEngine.Rendering.Universal
         // opaque ones so neither trace can overwrite the other.
         internal RTHandle transparentDepth { get; private set; }
         internal RTHandle transparentNormals { get; private set; }
+        internal ComputeBuffer ssrTransparentTiles { get; private set; }
         internal RTHandle ssrTransparentHitPoint { get; private set; }
         internal RTHandle ssrTransparentOutput { get; private set; }
         internal int transparentWidth { get; private set; }
@@ -423,15 +424,21 @@ namespace UnityEngine.Rendering.Universal
             transparentDepth != null && transparentNormals != null &&
             ssrTransparentHitPoint != null && ssrTransparentOutput != null;
 
-        internal void EnsureTransparentSsrResources(int width, int height, int viewCount, TextureDimension resourceDimension)
+        internal void EnsureTransparentSsrResources(int width, int height, int viewCount, TextureDimension resourceDimension,
+            int nominalWidth = 0, int nominalHeight = 0, bool useDynamicScale = false)
         {
             width = Mathf.Max(1, width);
             height = Mathf.Max(1, height);
             viewCount = Mathf.Max(1, viewCount);
+            nominalWidth = nominalWidth > 0 ? nominalWidth : width;
+            nominalHeight = nominalHeight > 0 ? nominalHeight : height;
 
             if (transparentResourcesAllocated &&
                 m_TransparentWidth == width &&
                 m_TransparentHeight == height &&
+                m_TransparentNominalWidth == nominalWidth &&
+                m_TransparentNominalHeight == nominalHeight &&
+                m_TransparentUseDynamicScale == useDynamicScale &&
                 m_TransparentSlices == viewCount &&
                 m_TransparentDimension == resourceDimension)
             {
@@ -442,14 +449,19 @@ namespace UnityEngine.Rendering.Universal
 
             m_TransparentWidth = width;
             m_TransparentHeight = height;
+            m_TransparentNominalWidth = nominalWidth;
+            m_TransparentNominalHeight = nominalHeight;
+            m_TransparentUseDynamicScale = useDynamicScale;
             m_TransparentSlices = viewCount;
             m_TransparentDimension = resourceDimension;
             transparentWidth = width;
             transparentHeight = height;
 
+            // Raster targets use nominal dimensions so hardware DRS scales them once. The
+            // hit/output targets below instead use the compact physical viewport dimensions.
             transparentDepth = RTHandles.Alloc(
-                width,
-                height,
+                nominalWidth,
+                nominalHeight,
                 slices: viewCount,
                 depthBufferBits: DepthBits.Depth32,
                 colorFormat: GraphicsFormat.None,
@@ -459,11 +471,12 @@ namespace UnityEngine.Rendering.Universal
                 enableRandomWrite: false,
                 useMipMap: false,
                 autoGenerateMips: false,
+                useDynamicScale: useDynamicScale,
                 name: "SslTransparentDepth");
 
             transparentNormals = RTHandles.Alloc(
-                width,
-                height,
+                nominalWidth,
+                nominalHeight,
                 slices: viewCount,
                 depthBufferBits: DepthBits.None,
                 colorFormat: Internal.DepthNormalOnlyPass.GetGraphicsFormat(),
@@ -473,6 +486,7 @@ namespace UnityEngine.Rendering.Universal
                 enableRandomWrite: false,
                 useMipMap: false,
                 autoGenerateMips: false,
+                useDynamicScale: useDynamicScale,
                 name: "SslTransparentNormals");
 
             ssrTransparentHitPoint = RTHandles.Alloc(
@@ -503,11 +517,15 @@ namespace UnityEngine.Rendering.Universal
                 autoGenerateMips: false,
                 name: "SslSsrTransparentOutput");
 
+            ssrTransparentTiles = new ComputeBuffer(((width + 7) / 8) * ((height + 7) / 8) * viewCount, sizeof(uint));
             transparentResourceGeneration++;
         }
 
         int m_TransparentWidth;
         int m_TransparentHeight;
+        int m_TransparentNominalWidth;
+        int m_TransparentNominalHeight;
+        bool m_TransparentUseDynamicScale;
         int m_TransparentSlices;
         TextureDimension m_TransparentDimension;
 
@@ -1070,6 +1088,8 @@ namespace UnityEngine.Rendering.Universal
 
         void ReleaseTransparentResources()
         {
+            ssrTransparentTiles?.Release();
+            ssrTransparentTiles = null;
             RTHandles.Release(transparentDepth);
             transparentDepth = null;
             RTHandles.Release(transparentNormals);
@@ -1083,6 +1103,9 @@ namespace UnityEngine.Rendering.Universal
             transparentHeight = 0;
             m_TransparentWidth = 0;
             m_TransparentHeight = 0;
+            m_TransparentNominalWidth = 0;
+            m_TransparentNominalHeight = 0;
+            m_TransparentUseDynamicScale = false;
             m_TransparentSlices = 0;
             ssrTransparentOutputProduced = false;
         }

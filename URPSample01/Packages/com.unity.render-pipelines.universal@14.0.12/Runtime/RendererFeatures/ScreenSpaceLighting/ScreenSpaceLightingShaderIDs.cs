@@ -4,6 +4,9 @@ namespace UnityEngine.Rendering.Universal
 {
     internal static class ScreenSpaceLightingShaderIDs
     {
+        internal static readonly int SsrMotionScale = Shader.PropertyToID("_SsrMotionScale");
+        internal static readonly int SsrTransparentTiles = Shader.PropertyToID("_SsrTransparentTiles");
+        internal static readonly int SsrTransparentTilesRW = Shader.PropertyToID("_SsrTransparentTilesRW");
         internal static readonly int Source = Shader.PropertyToID("_SslSource");
         internal static readonly int SrcScaleBias = Shader.PropertyToID("_SslSrcScaleBias");
         internal static readonly int SrcUvLimits = Shader.PropertyToID("_SslSrcUvLimits");

@@ -27,9 +27,9 @@ namespace UnityEngine.Rendering.Universal
             m_OffsetBufferWillNeedUpdate = true;
         }
 
-        public void ComputePackedMipChainInfo(Vector2Int viewportSize)
+        public void ComputePackedMipChainInfo(Vector2Int viewportSize, bool applyDynamicResolution = true)
         {
-            bool hardwareDynamicResolution = DynamicResolutionHandler.instance.HardwareDynamicResIsEnabled();
+            bool hardwareDynamicResolution = applyDynamicResolution && DynamicResolutionHandler.instance.HardwareDynamicResIsEnabled();
             Vector2Int hardwareTextureSize = hardwareDynamicResolution
                 ? DynamicResolutionHandler.instance.ApplyScalesOnSize(viewportSize)
                 : viewportSize;

@@ -183,6 +183,121 @@ namespace UnityEditor.Rendering.Universal.Tests
             Assert.AreEqual(539.5f / 576f, scaleAndLimit.w, 1e-6f);
         }
 
+        [TestCase(1920, 1080, false, 0.5f, 0.75f, 1920, 1080)]
+        [TestCase(1920, 1080, true, 0.5f, 0.75f, 960, 810)]
+        [TestCase(1919, 1079, true, 0.5f, 0.75f, 960, 810)]
+        [TestCase(1, 1, true, 0.1f, 0.1f, 1, 1)]
+        public void DynamicViewportScalesOnlyOptedInTargetsAndRoundsUp(
+            int width, int height, bool dynamicScale, float scaleX, float scaleY, int expectedWidth, int expectedHeight)
+        {
+            Assert.AreEqual(new Vector2Int(expectedWidth, expectedHeight),
+                ScreenSpaceLightingRenderUtils.ComputeViewportSize(width, height, dynamicScale, new Vector2(scaleX, scaleY)));
+        }
+
+        [Test]
+        public void CameraViewportRequiresBothDescriptorAndCameraDynamicResolution()
+        {
+            var cameraObject = new GameObject("DRS viewport test");
+            try
+            {
+                var camera = cameraObject.AddComponent<Camera>();
+                var cameraData = new CameraData
+                {
+                    camera = camera,
+                    cameraTargetDescriptor = new RenderTextureDescriptor(1919, 1079) { useDynamicScale = true }
+                };
+                camera.allowDynamicResolution = false;
+                Assert.AreEqual(new Vector2Int(1919, 1079), ScreenSpaceLightingRenderUtils.GetViewportSize(cameraData));
+
+                camera.allowDynamicResolution = true;
+                var expected = ScreenSpaceLightingRenderUtils.ComputeViewportSize(1919, 1079, true,
+                    new Vector2(ScalableBufferManager.widthScaleFactor, ScalableBufferManager.heightScaleFactor));
+                Assert.AreEqual(expected, ScreenSpaceLightingRenderUtils.GetViewportSize(cameraData));
+
+                cameraData.cameraTargetDescriptor.useDynamicScale = false;
+                Assert.AreEqual(new Vector2Int(1919, 1079), ScreenSpaceLightingRenderUtils.GetViewportSize(cameraData));
+            }
+            finally
+            {
+                Object.DestroyImmediate(cameraObject);
+            }
+        }
+
+        [Test]
+        public void DynamicViewportChangeResetsAllHistoryBeforeReadHandlesAreExposed()
+        {
+            var cameraObject = new GameObject("DRS history test");
+            using var store = new CameraHistoryStore<ScreenSpaceLightingHistory>();
+            try
+            {
+                var camera = cameraObject.AddComponent<Camera>();
+                var history = store.GetOrCreate(camera, 0, 320, 180, 1, 0, out _);
+                history.BeginFrame();
+                history.EnsureResources(320, 180, 1, TextureDimension.Tex2D, GraphicsFormat.R16G16B16A16_SFloat);
+                history.SwapBuffers();
+                history.BeginSsgiFrame();
+                history.SwapSsgiBuffers();
+                history.BeginSsrPbrFrame();
+                history.SwapSsrPbrBuffers();
+                history.BeginFrame();
+                Assert.IsNotNull(history.readColorPyramid);
+
+                var resized = store.GetOrCreate(camera, 0, 160, 135, 2, 0, out bool reset);
+                resized.BeginFrame();
+
+                Assert.AreSame(history, resized);
+                Assert.IsTrue(reset);
+                Assert.IsNull(resized.readColorPyramid);
+                Assert.IsNull(resized.readPreviousDepth);
+                Assert.IsNull(resized.readPreviousNormals);
+                Assert.IsFalse(resized.ssgiHasValidHistory);
+                Assert.IsFalse(resized.ssrPbrHasValidHistory);
+                Assert.AreEqual(-1, resized.readSlot);
+            }
+            finally
+            {
+                Object.DestroyImmediate(cameraObject);
+            }
+        }
+
+        [Test]
+        public void CompactHistoryAndPackedAtlasKeepPhysicalViewportDimensions()
+        {
+            var viewport = ScreenSpaceLightingRenderUtils.ComputeViewportSize(641, 361, true, new Vector2(0.5f, 0.75f));
+            m_History.EnsureResources(viewport.x, viewport.y, 1, TextureDimension.Tex2D, GraphicsFormat.R16G16B16A16_SFloat);
+            Assert.IsFalse(m_History.writeColorPyramid.rt.useDynamicScale);
+            Assert.AreEqual(viewport, ScreenSpaceLightingRenderUtils.GetRenderTargetSize(m_History.writeColorPyramid));
+
+            var info = new PackedMipChainInfo();
+            info.ComputePackedMipChainInfo(viewport, applyDynamicResolution: false);
+            Assert.AreEqual(viewport, info.mipLevelSizes[0]);
+            for (int mip = 0; mip < info.mipLevelCount; mip++)
+            {
+                Assert.LessOrEqual(info.mipLevelOffsets[mip].x + info.mipLevelSizes[mip].x, info.textureSize.x);
+                Assert.LessOrEqual(info.mipLevelOffsets[mip].y + info.mipLevelSizes[mip].y, info.textureSize.y);
+            }
+        }
+
+        [Test]
+        public void TransparentRasterAllocationDoesNotChangeCompactComputeDimensions()
+        {
+            m_History.EnsureTransparentSsrResources(160, 135, 1, TextureDimension.Tex2D, 320, 180, true);
+            Assert.AreEqual(320, m_History.transparentDepth.rt.width);
+            Assert.AreEqual(180, m_History.transparentNormals.rt.height);
+            Assert.AreEqual(160, m_History.ssrTransparentHitPoint.rt.width);
+            Assert.AreEqual(135, m_History.ssrTransparentOutput.rt.height);
+            Assert.IsFalse(m_History.ssrTransparentHitPoint.rt.useDynamicScale);
+            Assert.IsFalse(m_History.ssrTransparentOutput.rt.useDynamicScale);
+
+            int generation = m_History.transparentResourceGeneration;
+            m_History.EnsureTransparentSsrResources(160, 135, 1, TextureDimension.Tex2D, 320, 180, true);
+            Assert.AreEqual(generation, m_History.transparentResourceGeneration);
+            m_History.EnsureTransparentSsrResources(160, 135, 1, TextureDimension.Tex2D, 640, 360, true);
+            Assert.Greater(m_History.transparentResourceGeneration, generation);
+            Assert.AreEqual(640, m_History.transparentDepth.rt.width);
+            Assert.AreEqual(160, m_History.ssrTransparentOutput.rt.width);
+        }
+
         [Test]
         public void ColorPyramidMipCountStopsBelowTheGaussianBlock()
         {

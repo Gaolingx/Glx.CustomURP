@@ -63,23 +63,23 @@ namespace UnityEngine.Rendering.Universal
             int viewCount = cameraData.xr.enabled ? Mathf.Clamp(cameraData.xr.viewCount, 1, k_MaxViews) : 1;
             var dimension = viewCount > 1 ? TextureDimension.Tex2DArray : TextureDimension.Tex2D;
             int xrEye = cameraData.xr.enabled ? cameraData.xr.multipassId : 0;
-            var descriptor = cameraData.cameraTargetDescriptor;
+            var viewportSize = ScreenSpaceLightingRenderUtils.GetViewportSize(cameraData);
 
             var pyramid = s_Store.GetOrCreate(
                 cameraData.camera,
                 xrEye,
-                descriptor.width,
-                descriptor.height,
+                viewportSize.x,
+                viewportSize.y,
                 frameIndex,
                 0,
                 out _);
 
-            pyramid.Prepare(descriptor.width, descriptor.height, viewCount, dimension);
+            pyramid.Prepare(viewportSize.x, viewportSize.y, viewCount, dimension);
 
             // Jitter is disabled so TAA's sub-pixel offset does not force a rebuild every frame.
             Matrix4x4 viewProjection =
                 cameraData.GetProjectionMatrixNoJitter(0) * cameraData.GetViewMatrix(0);
-            if (pyramid.ShouldBuild(frameIndex, viewProjection))
+            if (pyramid.ShouldBuild(frameIndex, viewProjection, renderer.cameraRenderSerial))
             {
                 s_Pass.Setup(pyramid, compute);
                 renderer.EnqueuePass(s_Pass);

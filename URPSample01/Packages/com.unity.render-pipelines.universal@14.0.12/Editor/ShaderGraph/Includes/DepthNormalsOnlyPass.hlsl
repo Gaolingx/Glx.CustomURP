@@ -44,16 +44,17 @@ void frag(
         LODFadeCrossFade(unpacked.positionCS);
     #endif
 
-    // DepthNormals alpha carries the material smoothness for screen-space lighting: 0 is reserved
-    // for "unsupported", so a supported material encodes at least 0.5. Clear coat traces at the coat
-    // roughness (CLEAR_COAT_SSR_PERCEPTUAL_ROUGHNESS is 0); the material coat mask gates it so a
-    // graph without a visible coat keeps the base smoothness.
+    // DepthNormals alpha carries raw smoothness in GBuffer2 and reserves zero with a 0.5 remap
+    // in the standalone normals texture. Clear coat traces at CLEAR_COAT_SSR_PERCEPTUAL_ROUGHNESS;
+    // its mask keeps graphs without a visible coat on the base layer smoothness.
     half smoothness = saturate(surfaceDescription.Smoothness);
     #if defined(_CLEARCOAT)
         if (saturate(surfaceDescription.CoatMask) > 0.0h)
-            smoothness = 1.0h;
+            smoothness = 1.0h - CLEAR_COAT_SSR_PERCEPTUAL_ROUGHNESS;
     #endif
-    half encodedSmoothness = 0.5h + 0.5h * smoothness;
+    half encodedSmoothness = _GlxDepthNormalsGbufferSmoothness != 0
+        ? smoothness
+        : 0.5h + 0.5h * smoothness;
 
     #if defined(_GBUFFER_NORMALS_OCT)
         float3 normalWS = normalize(unpacked.normalWS);

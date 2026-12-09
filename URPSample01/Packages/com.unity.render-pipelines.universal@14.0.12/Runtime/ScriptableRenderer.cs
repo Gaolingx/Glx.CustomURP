@@ -1369,8 +1369,12 @@ namespace UnityEngine.Rendering.Universal
         /// <seealso cref="ScriptableRendererFeature.AddRenderPasses(ScriptableRenderer, ref RenderingData)"/>
         /// </summary>
         /// <param name="renderingData"></param>
+        static uint s_CameraRenderSerial;
+        internal uint cameraRenderSerial { get; private set; }
+
         internal void AddRenderPasses(ref RenderingData renderingData)
         {
+            unchecked { cameraRenderSerial = ++s_CameraRenderSerial; }
             using var profScope = new ProfilingScope(null, Profiling.addRenderPasses);
             m_FeatureLastPass.Clear();
 

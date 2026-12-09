@@ -26,6 +26,7 @@ namespace UnityEngine.Rendering.Universal
         int m_AllocatedSlices;
         TextureDimension m_AllocatedDimension;
         int m_BuildFrame = -1;
+        uint m_BuildRenderSerial;
         Matrix4x4 m_BuildViewProjection;
         bool m_HasBuildViewProjection;
 
@@ -67,7 +68,9 @@ namespace UnityEngine.Rendering.Universal
             viewCount = m_ViewCount;
             dimension = m_Dimension;
 
-            m_Info.ComputePackedMipChainInfo(new Vector2Int(m_Width, m_Height));
+            // Prepare already receives the physical viewport. The packed atlas is compact and
+            // never participates in hardware DRS, so applying the handler's scale again is wrong.
+            m_Info.ComputePackedMipChainInfo(new Vector2Int(m_Width, m_Height), applyDynamicResolution: false);
             texture = RTHandles.Alloc(
                 m_Info.textureSize.x,
                 m_Info.textureSize.y,
@@ -86,18 +89,17 @@ namespace UnityEngine.Rendering.Universal
             m_Info.GetOffsetBufferData(offsets);
         }
 
-        // True once per camera view, frame and pose: the caller enqueues the shared build pass.
-        // Editor repaints can render the same camera several times in one Time.frameCount, so the
-        // frame index alone would keep a pyramid built from an older pose. Moving objects within an
-        // unchanged pose still reuse the chain; there is no cheap token for that case.
-        internal bool ShouldBuild(int frameIndex, Matrix4x4 viewProjection)
+        // Repeated renders can move geometry without advancing Time.frameCount or the camera pose.
+        internal bool ShouldBuild(int frameIndex, Matrix4x4 viewProjection, uint renderSerial)
         {
             if (m_BuildFrame == frameIndex &&
+                m_BuildRenderSerial == renderSerial &&
                 m_HasBuildViewProjection &&
                 m_BuildViewProjection == viewProjection)
                 return false;
 
             m_BuildFrame = frameIndex;
+            m_BuildRenderSerial = renderSerial;
             m_BuildViewProjection = viewProjection;
             m_HasBuildViewProjection = true;
             return true;

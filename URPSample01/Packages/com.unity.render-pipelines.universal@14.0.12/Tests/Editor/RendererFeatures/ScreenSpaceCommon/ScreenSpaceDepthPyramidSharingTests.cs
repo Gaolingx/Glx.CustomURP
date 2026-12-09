@@ -121,10 +121,12 @@ namespace UnityEditor.Rendering.Universal.Tests
             var pyramid = new ScreenSpaceDepthPyramid();
             var pose = Matrix4x4.TRS(new Vector3(1f, 2f, 3f), Quaternion.identity, Vector3.one);
 
-            Assert.IsTrue(pyramid.ShouldBuild(7, pose));
-            Assert.IsFalse(pyramid.ShouldBuild(7, pose), "The same pose in the same frame reuses the chain.");
-            Assert.IsTrue(pyramid.ShouldBuild(7, pose * Matrix4x4.Translate(new Vector3(0f, 0.1f, 0f))));
-            Assert.IsTrue(pyramid.ShouldBuild(8, pose), "A new frame rebuilds even at the same pose.");
+            Assert.IsTrue(pyramid.ShouldBuild(7, pose, 1));
+            Assert.IsFalse(pyramid.ShouldBuild(7, pose, 1), "The same pose in the same frame reuses the chain.");
+            Assert.IsTrue(pyramid.ShouldBuild(7, pose * Matrix4x4.Translate(new Vector3(0f, 0.1f, 0f)), 1));
+            Assert.IsTrue(pyramid.ShouldBuild(8, pose, 1), "A new frame rebuilds even at the same pose.");
+            Assert.IsTrue(pyramid.ShouldBuild(8, pose, 2), "A new camera render rebuilds even without camera motion.");
+            Assert.IsFalse(pyramid.ShouldBuild(8, pose, 2), "Consumers in the same render share the build.");
         }
 
         [Test]

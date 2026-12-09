@@ -22,6 +22,8 @@ float4 _ScreenSpaceSsrParams;
 // only the indirect-diffuse term into GBuffer3 and leaves indirect specular to the 225 composite;
 // the forward path ignores this and keeps the material-side blend. Set before the GBuffer pass.
 half _GlxSsrAfterGbuffer;
+// DepthNormals alpha is raw smoothness only while the prepass writes into deferred GBuffer2.
+int _GlxDepthNormalsGbufferSmoothness;
 
 // Transparent reflections use their own result: the opaque trace never covers transparent ray
 // origins, and the opaque material keyword is disabled before transparents are drawn.

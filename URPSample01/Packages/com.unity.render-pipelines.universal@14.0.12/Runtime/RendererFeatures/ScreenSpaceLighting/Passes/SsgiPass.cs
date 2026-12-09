@@ -263,7 +263,7 @@ namespace UnityEngine.Rendering.Universal
             }
 
             ref var cameraData = ref renderingData.cameraData;
-            var descriptor = cameraData.cameraTargetDescriptor;
+            var viewportSize = ScreenSpaceLightingRenderUtils.GetViewportSize(cameraData);
             int viewCount = ScreenSpaceLightingXr.GetViewCount(cameraData);
             TextureDimension dimension = ScreenSpaceLightingXr.GetResourceDimension(cameraData);
 
@@ -273,8 +273,8 @@ namespace UnityEngine.Rendering.Universal
             if (depthTexture == null || normalTexture == null || motionTexture == null)
                 return;
 
-            int screenWidth = Mathf.Max(1, descriptor.width);
-            int screenHeight = Mathf.Max(1, descriptor.height);
+            int screenWidth = viewportSize.x;
+            int screenHeight = viewportSize.y;
             bool fullResolution = settings.fullResolution.value;
             int traceWidth = fullResolution ? screenWidth : Mathf.Max(1, screenWidth >> 1);
             int traceHeight = fullResolution ? screenHeight : Mathf.Max(1, screenHeight >> 1);
@@ -439,6 +439,7 @@ namespace UnityEngine.Rendering.Universal
             // HDRP uses RayTracingFrameIndex(hdCamera, 16) for SSGI, i.e. frameCount % 16.
             int frameIndex = Time.frameCount % 16;
             float historyValidity = m_History.ssgiHasValidHistory ? 1.0f : 0.0f;
+            int historyReadSlot = m_History.ssgiHasValidHistory ? m_History.ssgiReadSlot : (m_History.ssgiWriteSlot ^ 1);
 
             // Trace + reproject.
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -573,8 +574,8 @@ namespace UnityEngine.Rendering.Universal
                 cmd.SetComputeTextureParam(temporalCompute, accumulateKernel, ScreenSpaceLightingShaderIDs.DenoiseMotionTexture, motionTexture);
                 cmd.SetComputeTextureParam(temporalCompute, accumulateKernel, ScreenSpaceLightingShaderIDs.ValidationBuffer, m_History.ssgiValidation);
                 cmd.SetComputeTextureParam(temporalCompute, accumulateKernel, ScreenSpaceLightingShaderIDs.DenoiseInputTexture, signal);
-                cmd.SetComputeTextureParam(temporalCompute, accumulateKernel, ScreenSpaceLightingShaderIDs.HistoryBuffer, m_History.GetSsgiHistoryHF(m_History.ssgiReadSlot));
-                cmd.SetComputeTextureParam(temporalCompute, accumulateKernel, ScreenSpaceLightingShaderIDs.HistorySampleCountTexture, m_History.GetSsgiSampleCountHF(m_History.ssgiReadSlot));
+                cmd.SetComputeTextureParam(temporalCompute, accumulateKernel, ScreenSpaceLightingShaderIDs.HistoryBuffer, m_History.GetSsgiHistoryHF(historyReadSlot));
+                cmd.SetComputeTextureParam(temporalCompute, accumulateKernel, ScreenSpaceLightingShaderIDs.HistorySampleCountTexture, m_History.GetSsgiSampleCountHF(historyReadSlot));
                 cmd.SetComputeTextureParam(temporalCompute, accumulateKernel, ScreenSpaceLightingShaderIDs.AccumulationOutputTextureRW, m_History.ssgiAccumulation);
                 cmd.SetComputeTextureParam(temporalCompute, accumulateKernel, ScreenSpaceLightingShaderIDs.HistorySampleCountRW, m_History.GetSsgiSampleCountHF(m_History.ssgiWriteSlot));
                 // SSGI has no intersection velocity buffer. Bind a black texture like HDRP's SSGI
@@ -654,8 +655,8 @@ namespace UnityEngine.Rendering.Universal
                     cmd.SetComputeTextureParam(temporalCompute, accumulateKernel, ScreenSpaceLightingShaderIDs.DenoiseMotionTexture, motionTexture);
                     cmd.SetComputeTextureParam(temporalCompute, accumulateKernel, ScreenSpaceLightingShaderIDs.ValidationBuffer, m_History.ssgiValidation);
                     cmd.SetComputeTextureParam(temporalCompute, accumulateKernel, ScreenSpaceLightingShaderIDs.DenoiseInputTexture, signal);
-                    cmd.SetComputeTextureParam(temporalCompute, accumulateKernel, ScreenSpaceLightingShaderIDs.HistoryBuffer, m_History.GetSsgiHistoryLF(m_History.ssgiReadSlot));
-                    cmd.SetComputeTextureParam(temporalCompute, accumulateKernel, ScreenSpaceLightingShaderIDs.HistorySampleCountTexture, m_History.GetSsgiSampleCountLF(m_History.ssgiReadSlot));
+                    cmd.SetComputeTextureParam(temporalCompute, accumulateKernel, ScreenSpaceLightingShaderIDs.HistoryBuffer, m_History.GetSsgiHistoryLF(historyReadSlot));
+                    cmd.SetComputeTextureParam(temporalCompute, accumulateKernel, ScreenSpaceLightingShaderIDs.HistorySampleCountTexture, m_History.GetSsgiSampleCountLF(historyReadSlot));
                     cmd.SetComputeTextureParam(temporalCompute, accumulateKernel, ScreenSpaceLightingShaderIDs.AccumulationOutputTextureRW, m_History.ssgiAccumulation);
                     cmd.SetComputeTextureParam(temporalCompute, accumulateKernel, ScreenSpaceLightingShaderIDs.HistorySampleCountRW, m_History.GetSsgiSampleCountLF(m_History.ssgiWriteSlot));
                     cmd.SetComputeTextureParam(temporalCompute, accumulateKernel, ScreenSpaceLightingShaderIDs.VelocityBuffer, TextureXR.GetBlackTexture());

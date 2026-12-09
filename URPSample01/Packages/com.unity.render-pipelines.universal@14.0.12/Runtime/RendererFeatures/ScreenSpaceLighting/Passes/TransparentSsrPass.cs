@@ -140,13 +140,13 @@ namespace UnityEngine.Rendering.Universal
             }
 
             ref var cameraData = ref renderingData.cameraData;
-            var descriptor = cameraData.cameraTargetDescriptor;
+            var viewportSize = ScreenSpaceLightingRenderUtils.GetViewportSize(cameraData);
             int viewCount = ScreenSpaceLightingXr.GetViewCount(cameraData);
             bool useTextureArray = ScreenSpaceLightingXr.IsTextureArray(cameraData);
             if (cameraData.xr.enabled)
                 ScreenSpaceLightingXr.FillViewConstants(cameraData, viewCount, m_XrViews, m_History);
-            int screenWidth = Mathf.Max(1, descriptor.width);
-            int screenHeight = Mathf.Max(1, descriptor.height);
+            int screenWidth = viewportSize.x;
+            int screenHeight = viewportSize.y;
 
             var motionTexture = ScreenSpaceLightingRenderUtils.GetMotionTexture(cameraData.renderer);
             if (motionTexture == null)
@@ -212,8 +212,17 @@ namespace UnityEngine.Rendering.Universal
 
                 var cb = CreateShaderVariables(ref cameraData, settings, screenWidth, screenHeight);
                 PushShaderVariables(cmd, compute, cb);
+                cmd.SetComputeVectorParam(compute, ScreenSpaceLightingShaderIDs.SsrMotionScale,
+                    ScreenSpaceLightingRenderUtils.GetViewportScale(screenWidth, screenHeight, motionTexture));
 
-                var traceKernel = compute.FindKernel("ScreenSpaceReflectionsTracing");
+                var classifyKernel = compute.FindKernel("ClassifyTransparentTiles");
+                cmd.SetComputeTextureParam(compute, classifyKernel, ScreenSpaceLightingShaderIDs.SsrDepthTexture, m_History.transparentDepth);
+                cmd.SetComputeTextureParam(compute, classifyKernel, ScreenSpaceLightingShaderIDs.SsrNormalTexture, m_History.transparentNormals);
+                cmd.SetComputeBufferParam(compute, classifyKernel, ScreenSpaceLightingShaderIDs.SsrTransparentTilesRW, m_History.ssrTransparentTiles);
+                cmd.DispatchCompute(compute, classifyKernel, groupsX, groupsY, viewCount);
+
+                var traceKernel = compute.FindKernel("ScreenSpaceReflectionsTracingTransparent");
+                cmd.SetComputeBufferParam(compute, traceKernel, ScreenSpaceLightingShaderIDs.SsrTransparentTiles, m_History.ssrTransparentTiles);
                 BindSsrBlueNoise(cmd, compute, traceKernel);
                 cmd.SetComputeTextureParam(compute, traceKernel, ScreenSpaceLightingShaderIDs.SsrDepthTexture, m_History.transparentDepth);
                 cmd.SetComputeTextureParam(compute, traceKernel, ScreenSpaceLightingShaderIDs.SsrNormalTexture, m_History.transparentNormals);
@@ -229,7 +238,8 @@ namespace UnityEngine.Rendering.Universal
                 s_EditorTraceDispatchCount++;
 #endif
 
-                var reprojectKernel = compute.FindKernel("ScreenSpaceReflectionsReprojection");
+                var reprojectKernel = compute.FindKernel("ScreenSpaceReflectionsReprojectionTransparent");
+                cmd.SetComputeBufferParam(compute, reprojectKernel, ScreenSpaceLightingShaderIDs.SsrTransparentTiles, m_History.ssrTransparentTiles);
                 cmd.SetComputeTextureParam(compute, reprojectKernel, ScreenSpaceLightingShaderIDs.SsrHitPointTextureRW, m_History.ssrTransparentHitPoint);
                 cmd.SetComputeTextureParam(compute, reprojectKernel, ScreenSpaceLightingShaderIDs.SsrNormalTexture, m_History.transparentNormals);
                 cmd.SetComputeTextureParam(compute, reprojectKernel, ScreenSpaceLightingShaderIDs.SsrMotionTexture, motionTexture);

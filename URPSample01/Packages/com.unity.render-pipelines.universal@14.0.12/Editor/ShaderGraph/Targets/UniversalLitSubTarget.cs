@@ -354,8 +354,10 @@ namespace UnityEditor.Rendering.Universal.ShaderGraph
                 else
                     result.passes.Add(LitPasses.Forward(target, workflowMode, blendModePreserveSpecular, CorePragmas.Forward, LitKeywords.Forward));
 
-                // ForwardOnly ComplexLit fills GBuffer too for potential custom usage of the GBuffer.
-                result.passes.Add(LitPasses.GBuffer(target, workflowMode, blendModePreserveSpecular));
+                // Lit materials can populate the GBuffer alongside Forward. Complex Lit is
+                // forward-only so its clear-coat trace roughness in DepthNormalsOnly stays authoritative.
+                if (!complexLit)
+                    result.passes.Add(LitPasses.GBuffer(target, workflowMode, blendModePreserveSpecular));
 
                 // cull the shadowcaster pass if we know it will never be used
                 if (target.castShadows || target.allowMaterialOverride)

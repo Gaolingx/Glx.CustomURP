@@ -75,9 +75,10 @@ namespace UnityEngine.Rendering.Universal
         void EnsureHistoryResources(ref CameraData cameraData)
         {
             var descriptor = cameraData.cameraTargetDescriptor;
+            var viewportSize = ScreenSpaceLightingRenderUtils.GetViewportSize(cameraData);
             m_History.EnsureResources(
-                descriptor.width,
-                descriptor.height,
+                viewportSize.x,
+                viewportSize.y,
                 ScreenSpaceLightingXr.GetViewCount(cameraData),
                 ScreenSpaceLightingXr.GetResourceDimension(cameraData),
                 descriptor.graphicsFormat);
@@ -125,9 +126,10 @@ namespace UnityEngine.Rendering.Universal
                 return;
 
             var descriptor = renderingData.cameraData.cameraTargetDescriptor;
+            var viewportSize = ScreenSpaceLightingRenderUtils.GetViewportSize(renderingData.cameraData);
             m_History.EnsureResources(
-                descriptor.width,
-                descriptor.height,
+                viewportSize.x,
+                viewportSize.y,
                 ScreenSpaceLightingXr.GetViewCount(renderingData.cameraData),
                 ScreenSpaceLightingXr.GetResourceDimension(renderingData.cameraData),
                 descriptor.graphicsFormat);

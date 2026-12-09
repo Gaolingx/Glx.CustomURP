@@ -50,6 +50,7 @@ RWTexture2D<float4> _SsrRtRadianceRW;
 Texture2D<float2> _SsrSsHitPointTexture;
 Texture2D<float4> _SsrColorPyramid;
 Texture2D<float2> _SsrMotionTexture;
+float4 _SsrMotionScale;
 SamplerState s_ssr_color_pyramid_linear_clamp_sampler;
 float4 _SsrPyramidParams;
 float4 _SsrColorPyramidScaleAndLimitPrev;
@@ -163,9 +164,9 @@ float SsrEdgeOfScreenFade(float2 coordNDC, float fadeRcpLength)
 float3 SsrReadNdcHit(float2 hitNdc, float perceptualRoughness, out float opacity)
 {
     opacity = 0.0;
-    uint2 hitPixel = (uint2)(saturate(hitNdc) * _SsrScreenSize.xy);
-    hitPixel = min(hitPixel, (uint2)_SsrScreenSize.xy - 1u);
-    float2 motion = _SsrMotionTexture.Load(int3(hitPixel, 0)).xy;
+    float2 halfTexel = 0.5 * _SsrScreenSize.zw;
+    float2 motion = _SsrMotionTexture.SampleLevel(s_ssr_color_pyramid_linear_clamp_sampler,
+        clamp(hitNdc, halfTexel, 1.0 - halfTexel) * _SsrMotionScale.xy, 0).xy;
     float2 prevNdc = hitNdc - motion;
 
     float mip = lerp(0.0, _SsrPyramidParams.x, perceptualRoughness);

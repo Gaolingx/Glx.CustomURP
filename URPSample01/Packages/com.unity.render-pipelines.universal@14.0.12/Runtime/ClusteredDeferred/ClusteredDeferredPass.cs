@@ -116,8 +116,10 @@ namespace UnityEngine.Rendering.Universal.Internal
             using (new ProfilingScope(cmd, m_ProfilingSampler))
             {
                 ref var cameraData = ref renderingData.cameraData;
-                var width = cameraData.cameraTargetDescriptor.width;
-                var height = cameraData.cameraTargetDescriptor.height;
+                var descriptor = cameraData.cameraTargetDescriptor;
+                bool dynamicScale = descriptor.useDynamicScale && cameraData.camera.allowDynamicResolution;
+                var width = dynamicScale ? Mathf.CeilToInt(descriptor.width * ScalableBufferManager.widthScaleFactor) : descriptor.width;
+                var height = dynamicScale ? Mathf.CeilToInt(descriptor.height * ScalableBufferManager.heightScaleFactor) : descriptor.height;
                 if (width <= 0 || height <= 0)
                     return;
 

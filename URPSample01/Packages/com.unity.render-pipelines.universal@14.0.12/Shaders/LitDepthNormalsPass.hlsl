@@ -109,7 +109,7 @@ void DepthNormalsFragment(
     #endif
 
     // DepthNormals alpha carries the material smoothness for screen-space lighting.
-    // 0 is reserved for "smoothness unsupported", so supported materials encode at least 0.5.
+    // GBuffer2 uses raw smoothness; standalone normals reserve 0 for unsupported materials.
     // The uv interpolator only exists when a keyword needs it; the smoothness helpers ignore uv otherwise.
     half albedoAlpha = 1.0h;
     float2 smoothnessUV = 0.0;
@@ -119,7 +119,7 @@ void DepthNormalsFragment(
     #if defined(_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A)
         albedoAlpha = SampleAlbedoAlpha(input.uv, TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap)).a;
     #endif
-    half encodedSmoothness = 0.5h + 0.5h * saturate(SampleMetallicSpecGloss(smoothnessUV, albedoAlpha).a);
+    half materialSmoothness = saturate(SampleMetallicSpecGloss(smoothnessUV, albedoAlpha).a);
 
     // Clear coat is traced at the coat roughness (HDRP writes CLEAR_COAT_SSR_PERCEPTUAL_ROUGHNESS in
     // its depth prepass), so the shared screen-space trace is not limited by the base layer. The coat
@@ -128,8 +128,12 @@ void DepthNormalsFragment(
     #if defined(_CLEARCOAT) || defined(_CLEARCOATMAP)
         half coatMask = SampleClearCoat(smoothnessUV).r;
         if (coatMask > 0.0h)
-            encodedSmoothness = 0.5h + 0.5h * (1.0h - CLEAR_COAT_SSR_PERCEPTUAL_ROUGHNESS);
+            materialSmoothness = 1.0h - CLEAR_COAT_SSR_PERCEPTUAL_ROUGHNESS;
     #endif
+
+    half encodedSmoothness = _GlxDepthNormalsGbufferSmoothness != 0
+        ? materialSmoothness
+        : 0.5h + 0.5h * materialSmoothness;
 
     #if defined(_GBUFFER_NORMALS_OCT)
         float3 normalWS = normalize(input.normalWS);
