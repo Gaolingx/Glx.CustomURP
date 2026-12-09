@@ -1,6 +1,7 @@
 # 29-Pipeline_Improve 实施记录
 
 > 基线：`13d4342`（上一轮 SSR/SSGI 分析后的最后提交）。
+> 本轮实施提交：`3eaecef`；最新五笔提交的完整 difference / bug 状态与修正后的证据边界见 [TODO.md](./TODO.md)，本页保留实施过程和历史测试记录。
 > 本轮：完成上一轮列出的六项差距（clear coat SSR、Hi-Z 动态失效、透明 SSR 粗剔除、SSR hit motion 双线性、DRS、SSR trace epsilon），并追加两处 DRS 一致性收尾（GTAO 投影宽高比、Contact Shadows 物理视口）。全部改动未提交前已通过 EditMode D3D11/D3D12 与 PlayMode D3D12 验证。
 
 ## 0. 结论摘要
@@ -90,14 +91,14 @@ URP 只有一条共享的屏幕空间 trace，因此 coat 的正确性落在**�
 | SSGI Diffuse Denoise | 64 点、16/4 tap、jitter、双边滤波、半分辨率 gather | 零法线近似 unlit stencil |
 | SSGI Upsample | 2×2 双边上采样 | HDRP 6×6 LDS/预算权重，质量不等价 |
 | Opaque SSR Trace | Hi-Z march、GGX/VNDF、PBR 3×3 gather；**coat 粗糙度已编码**；epsilon `2^-11` | 无 stencil/HTile 剔除；无独立 coat mask 纹理 |
-| Opaque SSR Reproject | **hit motion 双线性 + `_SsrMotionScale`**；pyramid 采样仍 linear | HDRP 双线性；mip 采样策略仍不同 |
+| Opaque SSR Reproject | **hit motion 双线性 + `_SsrMotionScale`**；PBR gather 用 mip 0，Approximation 用 roughness mip | motion 与 mip 选择已对齐；linear/trilinear sampler 的后端状态与视觉差异仍待验证 |
 | SSR Accumulate | 18 内核、速度拒绝、PBR 累积、color-pyramid 有效性检查 | 基本对齐 |
 | ReflectionDenoiser | running average/AABB clamp/bilateral H/V，仅 RT 分支 | URP 额外屏幕空间法线历史拒绝；RT 下也执行 |
 | Transparent prepass | 私有 depth/normal + opt-in clip | HDRP 原地写主深度 + stencil |
 | Transparent Trace/Reproject | **8×8 tile mask 早退**；全分辨率、Approximation、无 sky | 仍非 stencil/HTile 级剔除 |
 | 材质消费 | 全局纹理 + keyword；base/coat 独立 hierarchy | HDRP lighting buffer + 层级权重 |
 | 共享深度金字塔 | **每次相机渲染重建**（serial token） | HDRP 在 prepass 构建一次并复用 |
-| 颜色/深度金字塔 | 队列 pre-refraction 2650–2850 已对齐；恒 RGBA16F × 2 链 | URP 内存/带宽更高；DRS 尺寸契约已统一 |
+| 颜色/深度金字塔 | 队列 pre-refraction 2650–2850 已对齐；颜色金字塔随相机 graphicsFormat，保留双槽历史 | 不再固定 RGBA16F；按消费者分配仍可优化，显存/带宽差异须实测；DRS 尺寸契约已统一 |
 | 动态分辨率 | **已接入**，物理视口 + nominal 光栅分离 | HDRP 由 RenderGraph/BufferedRTHandle 自动管理 |
 
 ## 4. 差异 / 缺陷表（更新后）
@@ -128,7 +129,7 @@ URP 只有一条共享的屏幕空间 trace，因此 coat 的正确性落在**�
 | P2-07 | 共享 pyramid 生命周期阈值由调用顺序决定 | SSL/GTAO/Contact 各自传阈值 | 统一共享系统策略 |
 | P2-08 | RT denoiser 的法线历史拒绝在 RT 路径也执行 | 多余采样 | 按路径拆分 kernel variant |
 | P2-09 | SSGI 用全局 `Time.frameCount % 16` | 多相机/跳帧时序不稳 | per-camera/per-history 帧索引 |
-| P2-10 | SSGI 曝光控制关闭 | 未来接自动曝光时可能亮度漂移 | 曝光架构变化时补齐 |
+| P2-10 | SSGI 曝光控制关闭 | 当前无 HDRP pre-exposure，此适配不是已确认缺陷 | 若未来金字塔进入跨帧预曝光域，再补历史曝光转换 |
 | P3-01/02/03/05/06 | 相机缓存增长、Prune 顺序、未用 sample-count 资源、全局深度绑定恢复、每帧资源 reload | 维护性/开销 | 按需清理 |
 
 ## 5. 验证记录
@@ -155,7 +156,7 @@ URP 只有一条共享的屏幕空间 trace，因此 coat 的正确性落在**�
 
 ### 5.3 证据边界
 
-1. 无 Player / RenderDoc / GPU ms 证据；所有结论均为编辑器和 PlayMode 结构性验证。
+1. 无本轮独立 Player / RenderDoc / GPU ms 证据；已有编辑器 compute 回读和 PlayMode 渲染/像素检查，不能称为完全没有 GPU 执行或像素证据，但不等于 HDRP 画质与性能签收。
 2. D3D11 后端忽略硬件 DRS，DRS 用例在该后端主动 Skip；非等比缩放的实测只在 D3D12 取得。
 3. T2 `ManualSceneKnownVectors` 是先前记录的 OPEN 门禁（实例进入 TLAS 但射线全 miss），本轮未改变其状态；任何 probe/SSR 的 Player A/B 结论仍需带此标注。
 4. Clear coat 用编码深度法线粗糙度近似 HDRP 的独立 coat mask 纹理；未见真实 GPU 下的 coat 边界 A/B。
