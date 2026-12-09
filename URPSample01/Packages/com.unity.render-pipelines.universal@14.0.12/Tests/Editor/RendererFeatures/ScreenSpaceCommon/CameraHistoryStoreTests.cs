@@ -128,6 +128,55 @@ namespace UnityEditor.Rendering.Universal.Tests
         }
 
         [Test]
+        public void ExplicitCameraCutInvalidatesIndependentStoresAndXrEyesOnceWithTaaDisabled()
+        {
+            using (var otherStore = new CameraHistoryStore<TestHistory>())
+            {
+                var additionalData = m_Camera.gameObject.AddComponent<UniversalAdditionalCameraData>();
+                additionalData.antialiasing = AntialiasingMode.None;
+                var left = m_Store.GetOrCreate(m_Camera, 0, 320, 180, 10, 0, out _);
+                var right = m_Store.GetOrCreate(m_Camera, 1, 320, 180, 10, 0, out _);
+                var other = otherStore.GetOrCreate(m_Camera, 0, 320, 180, 10, 0, out _);
+
+                additionalData.NotifyCameraCut();
+
+                Assert.IsTrue(additionalData.resetHistory);
+                m_Store.GetOrCreate(m_Camera, 0, 320, 180, 11, 0, out bool leftReset);
+                m_Store.GetOrCreate(m_Camera, 0, 320, 180, 12, 0, out bool repeatedReset);
+                otherStore.GetOrCreate(m_Camera, 0, 320, 180, 12, 0, out bool otherStoreReset);
+                m_Store.GetOrCreate(m_Camera, 1, 320, 180, 13, 0, out bool rightReset);
+
+                Assert.IsTrue(leftReset);
+                Assert.IsFalse(repeatedReset);
+                Assert.IsTrue(otherStoreReset);
+                Assert.IsTrue(rightReset);
+                Assert.AreEqual(2, left.resetCount);
+                Assert.AreEqual(2, right.resetCount);
+                Assert.AreEqual(2, other.resetCount);
+            }
+        }
+
+        [Test]
+        public void OrdinaryCameraMovementDoesNotResetButObviousCutDoes()
+        {
+            var additionalData = m_Camera.gameObject.AddComponent<UniversalAdditionalCameraData>();
+            var history = m_Store.GetOrCreate(m_Camera, 0, 320, 180, 20, 0, out _);
+
+            m_Camera.transform.position += Vector3.right * 0.1f;
+            m_Store.GetOrCreate(m_Camera, 0, 320, 180, 21, 0, out bool ordinaryMoveReset);
+            Assert.IsFalse(ordinaryMoveReset);
+
+            m_Camera.transform.position += Vector3.right * 10f;
+            m_Store.GetOrCreate(m_Camera, 0, 320, 180, 22, 0, out bool cutReset);
+            m_Store.GetOrCreate(m_Camera, 0, 320, 180, 23, 0, out bool duplicateReset);
+
+            Assert.IsTrue(cutReset);
+            Assert.IsFalse(duplicateReset);
+            Assert.IsTrue(additionalData.resetHistory);
+            Assert.AreEqual(2, history.resetCount);
+        }
+
+        [Test]
         public void DestroyedCameraEntryIsPruned()
         {
             m_Store.GetOrCreate(m_Camera, 0, 320, 180, 10, 0, out _);

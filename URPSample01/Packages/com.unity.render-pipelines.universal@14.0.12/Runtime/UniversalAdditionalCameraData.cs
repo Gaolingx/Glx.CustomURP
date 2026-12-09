@@ -345,6 +345,14 @@ namespace UnityEngine.Rendering.Universal
         // These persist over multiple frames
         [NonSerialized] MotionVectorsPersistentData m_MotionVectorsPersistentData = new MotionVectorsPersistentData();
         [NonSerialized] TaaPersistentData m_TaaPersistentData = new TaaPersistentData();
+        [NonSerialized] long m_HistoryResetVersion;
+        [NonSerialized] bool m_HasHistoryCutPose;
+        [NonSerialized] int m_HistoryCutPoseFrame = -1;
+        [NonSerialized] Vector3 m_HistoryCutPosition;
+        [NonSerialized] Quaternion m_HistoryCutRotation;
+        [NonSerialized] float m_HistoryCutFieldOfView;
+        [NonSerialized] float m_HistoryCutOrthographicSize;
+        [NonSerialized] bool m_HistoryCutOrthographic;
 
         [SerializeField] internal TemporalAA.Settings m_TaaSettings = TemporalAA.Settings.Create();
 
@@ -678,6 +686,69 @@ namespace UnityEngine.Rendering.Universal
         /// Motion data that persists over a frame.
         /// </summary>
         internal MotionVectorsPersistentData motionVectorsPersistentData => m_MotionVectorsPersistentData;
+
+        /// <summary>
+        /// Monotonically increasing version used by temporal history consumers to detect camera cuts.
+        /// Unlike the TAA reset countdown, this token remains available until each consumer observes it.
+        /// </summary>
+        internal long historyResetVersion => m_HistoryResetVersion;
+
+        /// <summary>
+        /// Notify URP that this camera has cut to a new view. Resets TAA and motion-vector state and
+        /// invalidates temporal histories on their next render, independently of TAA being enabled.
+        /// </summary>
+        public void NotifyCameraCut()
+        {
+            unchecked { m_HistoryResetVersion++; }
+            resetHistory = true;
+            m_HasHistoryCutPose = false;
+        }
+
+        void OnEnable()
+        {
+            // Re-enabling camera data commonly means returning to a camera after another view was active.
+            NotifyCameraCut();
+        }
+
+        // Detect only unmistakable discontinuities. Small motion and projection jitter are deliberately
+        // ignored; callers with custom camera rigs should use NotifyCameraCut for known cuts.
+        internal void DetectHistoryCameraCut(int frameIndex)
+        {
+            var camera = this.camera;
+            if (camera == null || m_HistoryCutPoseFrame == frameIndex)
+                return;
+
+            var position = camera.transform.position;
+            var rotation = camera.transform.rotation;
+            bool orthographic = camera.orthographic;
+            float fieldOfView = camera.fieldOfView;
+            float orthographicSize = camera.orthographicSize;
+            bool cut = false;
+
+            if (m_HasHistoryCutPose)
+            {
+                cut = (position - m_HistoryCutPosition).sqrMagnitude > 25f ||
+                      Quaternion.Angle(rotation, m_HistoryCutRotation) > 90f ||
+                      orthographic != m_HistoryCutOrthographic;
+
+                if (!cut && orthographic)
+                    cut = Mathf.Max(orthographicSize, m_HistoryCutOrthographicSize) /
+                          Mathf.Max(0.0001f, Mathf.Min(orthographicSize, m_HistoryCutOrthographicSize)) > 2f;
+                else if (!cut)
+                    cut = Mathf.Abs(fieldOfView - m_HistoryCutFieldOfView) > 30f;
+            }
+
+            m_HistoryCutPosition = position;
+            m_HistoryCutRotation = rotation;
+            m_HistoryCutFieldOfView = fieldOfView;
+            m_HistoryCutOrthographicSize = orthographicSize;
+            m_HistoryCutOrthographic = orthographic;
+            m_HistoryCutPoseFrame = frameIndex;
+            m_HasHistoryCutPose = true;
+
+            if (cut)
+                NotifyCameraCut();
+        }
 
         /// <summary>
         /// Reset post-process history.

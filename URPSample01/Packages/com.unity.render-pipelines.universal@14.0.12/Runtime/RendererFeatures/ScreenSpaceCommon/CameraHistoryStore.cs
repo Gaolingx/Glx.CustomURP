@@ -51,6 +51,7 @@ namespace UnityEngine.Rendering.Universal
             public int height;
             public int lastUsedFrame;
             public int resetToken;
+            public long cameraCutVersion;
         }
 
         readonly Dictionary<Key, Entry> m_Entries = new Dictionary<Key, Entry>();
@@ -66,11 +67,16 @@ namespace UnityEngine.Rendering.Universal
             if (camera == null)
                 throw new ArgumentNullException(nameof(camera));
 
+            if (camera.TryGetComponent<UniversalAdditionalCameraData>(out var additionalCameraData))
+                additionalCameraData.DetectHistoryCameraCut(frameIndex);
+            long cameraCutVersion = additionalCameraData != null ? additionalCameraData.historyResetVersion : 0;
+
             var key = new Key(camera.GetInstanceID(), xrEye);
-            if (m_Entries.TryGetValue(key, out var entry) && entry.camera != null)
+            if (m_Entries.TryGetValue(key, out var entry) && entry.camera != null && entry.camera == camera)
             {
                 bool resized = entry.width != width || entry.height != height;
                 bool tokenChanged = entry.resetToken != resetToken;
+                bool cameraCut = entry.cameraCutVersion != cameraCutVersion;
                 // Negative tokens mean "hold the reset" (XR multipass/second eye and TAA debug hold).
                 bool heldReset = resetToken < 0;
 
@@ -78,8 +84,9 @@ namespace UnityEngine.Rendering.Universal
                 entry.height = height;
                 entry.lastUsedFrame = frameIndex;
                 entry.resetToken = resetToken;
+                entry.cameraCutVersion = cameraCutVersion;
 
-                needsReset = resized || tokenChanged || heldReset;
+                needsReset = resized || tokenChanged || cameraCut || heldReset;
                 if (needsReset)
                     entry.history.Reset(width, height, frameIndex);
 
@@ -103,6 +110,7 @@ namespace UnityEngine.Rendering.Universal
                 height = height,
                 lastUsedFrame = frameIndex,
                 resetToken = resetToken,
+                cameraCutVersion = cameraCutVersion,
             });
             needsReset = true;
             return history;
