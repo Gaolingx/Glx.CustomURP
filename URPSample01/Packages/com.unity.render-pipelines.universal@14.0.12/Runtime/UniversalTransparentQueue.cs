@@ -2,15 +2,15 @@ using UnityEngine.Rendering;
 
 namespace UnityEngine.Rendering.Universal
 {
-    // HDRP's Before Refraction band (2725-2775, preset 2750), shared by the renderer's transparent
+    // HDRP's Before Refraction band (2650-2850, preset 2750), shared by the renderer's transparent
     // split, the screen-space lighting passes and the material inspector preset. A material in this
     // band is drawn before the color pyramid is built, so it is part of the chain that refraction
     // and next frame's SSR/SSGI read, but it cannot itself refract.
     internal static class UniversalTransparentQueue
     {
-        internal const int k_PreRefractionFirst = 2725;
+        internal const int k_PreRefractionFirst = 2650;
         internal const int k_PreRefraction = 2750;
-        internal const int k_PreRefractionLast = 2775;
+        internal const int k_PreRefractionLast = 2850;
 
         internal static readonly RenderQueueRange preRefraction = new RenderQueueRange
         {

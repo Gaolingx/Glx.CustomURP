@@ -19,11 +19,11 @@ namespace UnityEditor.Rendering.Universal.Tests
         [Test]
         public void BeforeRefractionBandMatchesHdrp()
         {
-            Assert.AreEqual(2725, UniversalTransparentQueue.k_PreRefractionFirst);
+            Assert.AreEqual(2650, UniversalTransparentQueue.k_PreRefractionFirst);
             Assert.AreEqual(2750, UniversalTransparentQueue.k_PreRefraction);
-            Assert.AreEqual(2775, UniversalTransparentQueue.k_PreRefractionLast);
-            Assert.AreEqual(2725, UniversalTransparentQueue.preRefraction.lowerBound);
-            Assert.AreEqual(2775, UniversalTransparentQueue.preRefraction.upperBound);
+            Assert.AreEqual(2850, UniversalTransparentQueue.k_PreRefractionLast);
+            Assert.AreEqual(2650, UniversalTransparentQueue.preRefraction.lowerBound);
+            Assert.AreEqual(2850, UniversalTransparentQueue.preRefraction.upperBound);
         }
 
         [Test]
@@ -68,19 +68,19 @@ namespace UnityEditor.Rendering.Universal.Tests
         [Test]
         public void IsPreRefractionIncludesTheBandEdges()
         {
-            Assert.IsFalse(UniversalTransparentQueue.IsPreRefraction(2724));
-            Assert.IsTrue(UniversalTransparentQueue.IsPreRefraction(2725));
+            Assert.IsFalse(UniversalTransparentQueue.IsPreRefraction(2649));
+            Assert.IsTrue(UniversalTransparentQueue.IsPreRefraction(2650));
             Assert.IsTrue(UniversalTransparentQueue.IsPreRefraction(2750));
-            Assert.IsTrue(UniversalTransparentQueue.IsPreRefraction(2775));
-            Assert.IsFalse(UniversalTransparentQueue.IsPreRefraction(2776));
+            Assert.IsTrue(UniversalTransparentQueue.IsPreRefraction(2850));
+            Assert.IsFalse(UniversalTransparentQueue.IsPreRefraction(2851));
         }
 
         [Test]
         public void ResolveRefractionModelIgnoresBeforeRefraction()
         {
             Assert.AreEqual(0, UniversalTransparentQueue.ResolveRefractionModel(2750, 2));
-            Assert.AreEqual(2, UniversalTransparentQueue.ResolveRefractionModel(2724, 2));
-            Assert.AreEqual(2, UniversalTransparentQueue.ResolveRefractionModel(2776, 2));
+            Assert.AreEqual(2, UniversalTransparentQueue.ResolveRefractionModel(2649, 2));
+            Assert.AreEqual(2, UniversalTransparentQueue.ResolveRefractionModel(2851, 2));
             Assert.AreEqual(2, UniversalTransparentQueue.ResolveRefractionModel(3000, 2));
             Assert.AreEqual(0, UniversalTransparentQueue.ResolveRefractionModel(3000, 0));
         }
