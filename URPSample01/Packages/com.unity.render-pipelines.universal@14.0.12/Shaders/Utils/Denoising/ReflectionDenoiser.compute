@@ -1,7 +1,7 @@
-// Reflection denoiser for the opaque hardware ray-traced reflections.
+// Reflection denoiser for opaque hardware ray-traced reflections.
 // Ported from HDRP 14.0.12 Runtime/RenderPipeline/Raytracing/Shaders/Denoising/ReflectionDenoiser.compute.
 //
-// URP adaptations for the ray-traced signal:
+// URP adaptations:
 // - the history stores (radiance, weight): rgb is the accumulated un-premultiplied radiance and a is
 //   the current frame blend weight, because the material consumes alpha as lerp weight. The temporal
 //   accumulation sample count therefore lives in a separate single channel texture instead of
@@ -9,9 +9,8 @@
 // - the signal is un-premultiplied radiance, so the temporal and bilateral passes blend rgb only and
 //   copy the current alpha through (HDRP accumulates premultiplied radiance plus a sample count);
 // - motion vectors are already UV space deltas, so they are used without HDRP's DecodeMotionVector;
-// - HDRP's ray traced reflections need no normal/surface-history test, while the screen space trace
-//   does: the history pass captures the previous depth and normals and this file rejects a history
-//   sample whose normal changed by more than REFLECTION_HISTORY_REJECTION_THRESHOLD;
+// - the RT path rejects history whose screen-space normal changed too far, guarding hit-surface
+//   reprojection when the reflected geometry moves;
 // - there is no exposure stage in the URP color chain at this point, so the HDRP
 //   GetCurrent/InverseCurrentExposureMultiplier pair is not ported and the radiance stays
 //   pre-exposure, exactly like the SSGI history;

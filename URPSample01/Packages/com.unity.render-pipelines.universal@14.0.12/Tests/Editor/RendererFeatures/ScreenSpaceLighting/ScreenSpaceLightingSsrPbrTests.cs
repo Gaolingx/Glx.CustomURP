@@ -1,3 +1,4 @@
+using System.IO;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -30,7 +31,7 @@ namespace UnityEditor.Rendering.Universal.Tests
         }
 
         [Test]
-        public void VolumeExposesReflectionDenoiserControls()
+        public void VolumeExposesPbrReflectionControls()
         {
             Assert.AreEqual(ScreenSpaceReflectionAlgorithm.Approximation, m_Settings.usedAlgorithm.value);
             Assert.IsTrue(m_Settings.fullResolution.value);
@@ -41,6 +42,30 @@ namespace UnityEditor.Rendering.Universal.Tests
             Assert.IsFalse(m_Settings.affectSmoothSurfaces.value);
             Assert.IsTrue(m_Settings.singleReflectionBounce.value);
             Assert.AreEqual(0.5f, m_Settings.biasFactor.value, 1e-5f);
+        }
+
+        [Test]
+        public void SsrHitPointsUseUnormWithZeroAsTheMissSentinel()
+        {
+            m_History.EnsureSsrResources(320, 180, 1, TextureDimension.Tex2D);
+            m_History.EnsureTransparentSsrResources(320, 180, 1, TextureDimension.Tex2D);
+            m_History.EnsureSsrPbrResources(320, 180, 320, 180, 1, TextureDimension.Tex2D);
+
+            Assert.AreEqual(ScreenSpaceCapability.ssrHitPointFormat, m_History.ssrHitPoint.rt.graphicsFormat);
+            Assert.AreEqual(ScreenSpaceCapability.ssrHitPointFormat, m_History.ssrTransparentHitPoint.rt.graphicsFormat);
+            Assert.AreEqual(ScreenSpaceCapability.ssrHitPointFormat, m_History.ssrPbrHitPoint.rt.graphicsFormat);
+
+            string computePath = UniversalRenderPipelineAsset.packagePath +
+                "/Shaders/Utils/ScreenSpaceLighting/ScreenSpaceReflections.compute";
+            string compute = File.ReadAllText(computePath);
+            StringAssert.Contains("#define SSR_MISS_SENTINEL 0.0", compute);
+            StringAssert.Contains("bool SsrIsValidHitPoint(float2 hitPositionNDC)", compute);
+            StringAssert.Contains("any(hitPositionNDC > 0.0)", compute);
+
+            string rayTracingPath = UniversalRenderPipelineAsset.packagePath +
+                "/Shaders/Utils/ScreenSpaceLighting/RayTracingSsr.raytrace";
+            string rayTracing = File.ReadAllText(rayTracingPath);
+            StringAssert.Contains("!any(hitNdc > 0.0)", rayTracing);
         }
 
         [Test]
@@ -62,6 +87,17 @@ namespace UnityEditor.Rendering.Universal.Tests
             Assert.IsNotNull(importer);
             Assert.IsTrue(importer.sRGBTexture, "HDRP decodes the LUT through the sRGB sampler");
             Assert.IsTrue(importer.mipmapEnabled, "HDRP samples the LUT with mipmaps enabled");
+        }
+
+        [Test]
+        public void PbrReprojectionUsesMipZeroAndViewportScaledBounds()
+        {
+            string path = UniversalRenderPipelineAsset.packagePath +
+                "/Shaders/Utils/ScreenSpaceLighting/ScreenSpaceReflections.compute";
+            string source = File.ReadAllText(path);
+            StringAssert.Contains("float mipLevel = lerp(0.0, _SsrColorPyramidMaxMip, perceptualRoughness);", source);
+            StringAssert.Contains("float mipLevel = 0.0;", source);
+            StringAssert.Contains("any(prevPyramidUv > limit)", source);
         }
 
         [Test]

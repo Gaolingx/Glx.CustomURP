@@ -1,6 +1,6 @@
 # 02-SSRImprove 交接
 
-> 更新：2026-11-16
+> 更新：2026-11-16（历史交接；当前状态已由 2026-12-09 的 `e7b4bfb` 修订）
 > 状态：**SSGI 对齐与降噪库迁移完成；SSR T0–T6 全部完成；2026-11-16 审核修复了 4 个 SSGI 回归（历史 UV、jitter pass、LF 输出、velocity 绑定），SSGI 收敛与 T5 回归均通过。**
 > 基线：Unity `2022.3.62f1`，URP `14.0.12`。
 > URP 目标包：`E:/GitHub/Glx.CustomURP/URPSample01/Packages/com.unity.render-pipelines.universal@14.0.12`（下文 `URP/`）。
@@ -114,15 +114,15 @@
 | 空间滤波 | 可分离双边 H/V 只过滤 `rgb`，保留中心像素的 `a` | 同 HDRP；weight 是覆盖率，不随邻域 radiance 平均 |
 | 历史拒绝 | temporal kernel 内联（HDRP 反射 denoiser 没有独立 Validate）：当前/历史 far depth、重投影出屏、世界半径超限，另加 URP 扩展 `dot(当前N, 历史N) < 0.75` | SSR 有深度法线 prepass，跨轮廓重投影需要法线拒绝；0.75 取 HDRP 文件声明的 `REFLECTION_HISTORY_REJECTION_THRESHOLD` |
 | 粗糙度分支 | perceptual roughness `< 0.5` 走 TAA AABB clip（feedback 0.96/0.91）；`>= 0.5` 走 sample-count running average（0.93，上限 8） | 照搬 HDRP，不重新调参 |
-| Approximation | 保持单帧 + 3×3 洞填充，不接 temporal/双边 | 一次只改一条路径；Approximation 依赖单帧 color pyramid 语义 |
+| Approximation（T0 当时） | 保持单帧 + 3×3 洞填充，不接 temporal/双边。后续 `e7b4bfb` 把洞填充移到 screen-space PBR reproject，当前 Approximation 为单帧、无空间滤波 | 一次只改一条路径；Approximation 依赖单帧 color pyramid 语义 |
 | `singleReflectionBounce` | 默认 `true`；同时驱动 `_RoughnessBasedDenoising`（同 HDRP）。SSR 只有一次弹射，该开关只表示“允许按 roughness 缩放滤波半径” | HDRP 的默认值为 RT 多弹射设计，URP 需重新解释并写进 Tooltip |
 | `affectSmoothSurfaces` | 默认 `false`；`smoothness > 0.99` 且 `singleReflectionBounce` 时跳过 temporal | 同 HDRP 的 early-out 条件 |
 | `denoiserRadius` | 新增 `ClampedIntParameter`（1–32，默认 8）；半分辨率时取一半 | HDRP 14.0.12 默认值 |
 | `ReflectionKernelMapping` | T1 绑定白色 fallback（等效固定半径），T2 换成 PNG；`_RoughnessBasedDenoising` 的绑定方式不变 | 把资源与 kernel 移植解耦，T1 不依赖新资产 |
-| 半分辨率 | ✅ T3 已接线：PBR trace/reproject/denoise 半分辨率 + `BilateralUpSampleColor` 升采样；Approximation 保持全分辨率 | 洞填充是 3×3 全分辨率语义，两条路径同时改风险大 |
+| 半分辨率（T3 当时） | PBR trace/reproject 与 `BilateralUpSampleColor` 升采样已接线；Approximation 当时全分辨率。后续 `e7b4bfb` 删除 Approximation 洞填充，当前 `fullResolution` 同时控制两种算法 | 历史决策记录 |
 | XR | `SSL_XR_ARRAY`；历史/计数为 texture array；temporal 用 `SSL_PREV_INV_VIEW_PROJ`，双缓冲区按 slice 读写 | 与 SSGI 的 history 路径一致 |
 | 曝光 | 不移植 exposure 代码；radiance 为 pre-exposure，绑定 1/1 | URP 该阶段没有曝光，与 SSGI 历史一致 |
-| 旧 Volume 参数 | `biasFactor` 继续用于 trace 的 Rothko bias；`accumulationFactor`、`speed*` 系列在 PBR 路径不再读取（T4 标记弃用，T6 追加删除） | 历史决策为“不破坏删除”；T6 按用户要求改为删除 |
+| 旧 Volume 参数（T0 当时） | `biasFactor` 继续用于 trace 的 Rothko bias；`accumulationFactor`、`speed*` 系列当时在 PBR 路径不再读取（T4 标记弃用，T6 追加删除）。`e7b4bfb` 已恢复这些字段并重新消费 | 历史决策为“不破坏删除”；T6 按用户要求改为删除 |
 | 调试 | `SsrAccumulationSpeed` 曾保留枚举值但退化为 `SsrRaw`（T6 追加删除）；`SsrPbrParams` 保留一个调试 kernel | 调试枚举是公开 API，序列化值不能重排；T6 按用户要求清理残留项 |
 
 **单帧调度（T1 目标）**
@@ -145,7 +145,7 @@ BilateralFilterV_FR  → ssrOutput             (材质消费)
   - 参数沿用本轮 temporal 的命名与绑定方式；`_CurrentEffectResolution`、`_HistoryBufferSize`、`_HistorySizeAndScale` 由 URP 的 `_SsgiScreenSize`/`_SsgiTemporalParams` 映射。
   - 历史拒绝：复用 `ScreenSpaceLightingHistory` 的上一帧 depth/normal；`REFLECTION_HISTORY_REJECTION_THRESHOLD 0.75` 与 HDRP 一致。
   - alpha 通道按 T0 契约处理（weight 或 sample count）。
-- `SsrPass`：`PBRAccumulation` 分支改为 trace → reproject（写 `ssrPbrOriginal`）→ temporal (+CopyHistory) → bilateral H/V；删除 18 个 accumulate kernel 与 `ClearAccumulationHistory`（或保留一个调试 kernel，见 T4）。
+- `SsrPass`（T1 历史实现，已被 `e7b4bfb` supersede）：`PBRAccumulation` 分支曾使用 trace → reproject → temporal → bilateral H/V；当前 screen-space PBR 已恢复 HDRP 的 `SSR_ACCUMULATE` 速度拒绝内核。
 - 资源：`ssrPbrHistory` 双缓冲保留；新增 `ssrDenoiseIntermediate0/1`（复用 `ssgiDenoiseIntermediate` 模式）。
 - 验收：PBR 三渲染器图像与旧实现的稳定帧差异可解释；速度拒绝用例改为历史失效/重投影用例。
 
@@ -159,7 +159,7 @@ BilateralFilterV_FR  → ssrOutput             (材质消费)
 | `BilateralFilter.hlsl` | `SsgiBilateralData` 增加 `roughness`，由深度法线 alpha 按 SSR trace 相同约定解码；SSGI 不使用该字段 |
 | `ScreenSpaceLightingHistory` | PBR 资源增加 `ssrDenoiseIntermediate0/1` 与每槽 `R16_SFloat` sample count；释放路径同步；T0 契约写进注释 |
 | `ScreenSpaceLightingResources` | 新增 `ssrReflectionDenoiserCompute` 与 `ssrReflectionFilterMapping`（`Resources.Load("SsrDenoise/ReflectionKernelMapping")`，缺失时白纹理） |
-| `SsrPass` | PBR 分支改为 temporal → CopyHistory → bilateral H/V；删除 18 kernel 调度、`ClearAccumulationHistory`、速度拒绝系数；新增 denoiser 常量上传（复用 SSGI 常量集）与编辑器证据计数 |
+| `SsrPass` | T1 曾切到 temporal → CopyHistory → bilateral H/V；该路径于 `e7b4bfb` supersede，当前 screen-space PBR 使用恢复的 18 个速度拒绝 kernel |
 | `ScreenSpaceReflections.compute` | 删除 `ClearBuffer2D`、18 个 accumulate kernel、`SSR_ACCUMULATE` 代码块与 `_SsrAccum*` 绑定 |
 | `ScreenSpaceReflection` | 新增 `denoiserRadius`、`affectSmoothSurfaces`、`singleReflectionBounce` |
 | `ScreenSpaceLightingRenderUtils` | `GetPreviousViewProjection` / `ComputeZBufferParams` / `ComputePixelSpreadTangent` 从 SsgiPass 提升为共享工具 |
@@ -234,7 +234,7 @@ BilateralFilterV_FR  → ssrOutput             (材质消费)
 
 | 项 | 结论 |
 |---|---|
-| 生效范围 | 半分辨率只作用于 PBR；Approximation 保持全分辨率（洞填充是 3×3 全分辨率语义） |
+| 生效范围（T3 当时） | PBR 半分辨率；Approximation 当时全分辨率。后续 `e7b4bfb` 移除 Approximation 洞填充后，当前两种算法均服从 `fullResolution` |
 | 升采样 | 复用现有 `BilateralUpsample.compute` 的 `BilateralUpSampleColor`（深度加权 2×2），不新增 kernel |
 | 历史分辨率 | 历史、sample count、中间 buffer 跟随效果分辨率；上一帧 depth/normal 仍是全分辨率（颜色历史捕获的产物） |
 | 拒绝 | 沿用 T1 的内联校验，几何坐标映射回全分辨率后再做 depth/position/normal 检查；没有独立 `ValidateHistory` pass |
@@ -276,13 +276,13 @@ BilateralFilterV_FR  → ssrOutput             (材质消费)
 
 | 参数 | 处理 | 说明 |
 |---|---|---|
-| `accumulationFactor` | `[Obsolete]`，字段保留 | 时间混合改由 denoiser 的 sample count 决定；旧 Volume 覆盖仍可反序列化 |
-| `speedRejectionParam` / `speedRejectionScalerFactor` | `[Obsolete]`，字段保留 | 速度拒绝已由逐像素 history 校验取代 |
-| `speedSmoothReject` / `speedSurfaceOnly` / `speedTargetOnly` / `enableWorldSpeedRejection` | `[Obsolete]`，字段保留 | 同属旧速度拒绝，均无效果 |
+| `accumulationFactor` | 当时弃用；已由 `e7b4bfb` 恢复 | 当前控制 SSR_ACCUMULATE 的历史收敛速度 |
+| `speedRejectionParam` / `speedRejectionScalerFactor` | 当时弃用；已由 `e7b4bfb` 恢复 | 当前控制 PBR SSR 的运动历史拒绝 |
+| `speedSmoothReject` / `speedSurfaceOnly` / `speedTargetOnly` / `enableWorldSpeedRejection` | 当时弃用；已由 `e7b4bfb` 恢复 | 当前选择速度拒绝模型和运动来源 |
 | `biasFactor` | 保持启用 | 仍用于 trace 的 GGX 可见法线 bias |
 | `SsrAccumulationSpeed` 调试枚举 | 保留值 13 | `ScreenSpaceLightingDebugPass` 合并到 `SsrRaw` 分支，不再要求 PBR |
 
-- 弃用字段带 `[Obsolete]`、`<summary>` 与 Tooltip 说明“保留仅为序列化兼容、无效果”；不做破坏性删除，避免旧 Volume Profile 丢覆盖。
+- 上述弃用状态描述的是 2026-11-16 的历史实现；该状态于 2026-12-09 被 `e7b4bfb` supersede，当前字段有效且不再是兼容占位。
 - `denoiserRadius` / `affectSmoothSurfaces` / `singleReflectionBounce` 已在 T1 接入，`fullResolution` 在 T3 接入；`roughnessBasedDenoising` 不单独暴露，由 `singleReflectionBounce` 派生（同 HDRP）。
 
 **清理**
@@ -290,7 +290,7 @@ BilateralFilterV_FR  → ssrOutput             (材质消费)
 - `ScreenSpaceReflections.compute` 在 T1 后已只剩 `ScreenSpaceReflectionsTracing`、`ScreenSpaceReflectionsReprojection`、`DebugSsrParams` 三个 kernel；T4 复核确认无 `_SsrAccum*`、`ClearBuffer2D`、accumulate kernel 残留。
 - 删除 `ScreenSpaceLightingShaderIDs.DstSize`（与 `ScreenSpaceDepthPyramidPass` 内部 ID 重复且无人使用）。
 - 删除 `SsrPass` 的死属性 `usingPbrAccumulation` 与字段 `m_UsingPbrAccumulation`（T4 前仅调试图读过）。
-- 测试：原 `VolumeExposesPbrAccumulationControls` 改为 `VolumeExposesPbrControlsAndDeprecatesTheUnusedAccumulationAndSpeedOnes`，用反射锁定 7 个弃用字段仍存在、仍是 `VolumeParameter`、都带 `[Obsolete]`，并确认 `biasFactor` 未弃用、默认算法仍为 Approximation。
+- 历史测试记录：当时曾用 `VolumeExposesPbrControlsAndDeprecatesTheUnusedAccumulationAndSpeedOnes` 验证弃用字段；`e7b4bfb` 后字段已恢复生效，该断言与 fixture 已删除。
 
 **验证证据**（`validation/T4/`）
 
@@ -562,7 +562,7 @@ PLAN/Done/02-SSRImprove/validation/
 1. **没有 RT 路径**：HDRP 的 `singleReflectionBounce`、`affectSmoothSurfaces`、`roughnessBasedDenoising` 默认值是为 RT 设计的，URP 只有屏幕空间，需在 T0 重新定义语义并在 Tooltip 说明。
 2. **历史布局**：若坚持 weight-in-alpha，反射的 sample count 必须像 SSGI 一样单独存；不要复用 `history.w`，否则会和权重冲突。
 3. **半分辨率 + XR**：两套宏组合的 variant 数量增加，构建时间与包体要观察。
-4. **旧的 T7/T8 证据与脚本**：本轮 SSGI 默认 `rayMiss` 已改变，SSR 改造也改变了 PBR 稳定帧；`ScreenSpaceLightingT8Verification`（旧 PBR 累积 + speed rejection）已于 T6 删除，T5 由 `ScreenSpaceLightingSsrT5Verification` 取代。旧 PNG 只作历史参考，不直接对比。
+4. **旧的 T7/T8 证据与脚本**：这些 T7/T8 结果记录当时实现，不代表当前 PBR 稳定帧。`e7b4bfb` 恢复累积内核后，仍需新的 Player/GPU 图像验证；旧 PNG 只作历史参考，不直接对比。
 5. **`ReflectionKernelMapping.png`** 是 HDRP 资产，复制后必须沿用 HDRP `.meta` 的导入设置（sRGB + mipmap + DXT1），否则 roughness 半径曲线会偏移（T2 已锁定）。
 6. **构建保留**：新增 `Resources` 资源会进入所有构建；若需 strip，另立任务，不在本轮顺手做。
 7. **验证资产陈旧**：T2–T12 的 `SslT*Renderer.asset` 序列化时还没有 `ssrReflectionDenoiserCompute`；T5 与 Frame Debugger 均在内存里调用 `AssignDefaults` 补齐，未改写资产。若要在编辑器里手动检查 PBR，需先选中 Feature 让 Inspector 重新赋值或运行一次 T5 脚本。

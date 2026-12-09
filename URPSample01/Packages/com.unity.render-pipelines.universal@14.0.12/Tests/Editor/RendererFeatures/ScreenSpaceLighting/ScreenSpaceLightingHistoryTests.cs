@@ -89,26 +89,32 @@ namespace UnityEditor.Rendering.Universal.Tests
         public void SameSizeKeepsResourcesAndSizeChangeReallocates()
         {
             m_History.BeginFrame();
-            m_History.EnsureResources(320, 180, 1, TextureDimension.Tex2D, ScreenSpaceLightingRenderUtils.k_ColorFormat);
+            m_History.EnsureResources(320, 180, 1, TextureDimension.Tex2D, GraphicsFormat.R16G16B16A16_SFloat);
             var colorPyramid = m_History.writeColorPyramid;
 
-            m_History.EnsureResources(320, 180, 1, TextureDimension.Tex2D, ScreenSpaceLightingRenderUtils.k_ColorFormat);
+            m_History.EnsureResources(320, 180, 1, TextureDimension.Tex2D, GraphicsFormat.R16G16B16A16_SFloat);
 
             Assert.AreSame(colorPyramid, m_History.writeColorPyramid);
 
             // The depth mip chain belongs to the shared ScreenSpaceDepthPyramidSystem, so only the
             // color history reallocates when the viewport size changes.
-            m_History.EnsureResources(640, 360, 1, TextureDimension.Tex2D, ScreenSpaceLightingRenderUtils.k_ColorFormat);
+            m_History.EnsureResources(640, 360, 1, TextureDimension.Tex2D, GraphicsFormat.R16G16B16A16_SFloat);
 
             Assert.AreNotSame(colorPyramid, m_History.writeColorPyramid);
             Assert.AreEqual(640, m_History.writeColorPyramid.rt.width);
             Assert.AreEqual(360, m_History.writeColorPyramid.rt.height);
+
+            var resizedPyramid = m_History.writeColorPyramid;
+            var cameraFormat = GraphicsFormat.R8G8B8A8_UNorm;
+            m_History.EnsureResources(640, 360, 1, TextureDimension.Tex2D, cameraFormat);
+            Assert.AreNotSame(resizedPyramid, m_History.writeColorPyramid);
+            Assert.AreEqual(cameraFormat, m_History.colorFormat);
         }
 
         [Test]
         public void AllocatedResourcesMatchTheRequestedLayout()
         {
-            m_History.EnsureResources(320, 180, 2, TextureDimension.Tex2DArray, ScreenSpaceLightingRenderUtils.k_ColorFormat);
+            m_History.EnsureResources(320, 180, 2, TextureDimension.Tex2DArray, GraphicsFormat.R16G16B16A16_SFloat);
 
             // The depth mip chain is owned by ScreenSpaceDepthPyramidSystem, so this fixture only
             // checks the resources the history allocates itself.
@@ -123,7 +129,7 @@ namespace UnityEditor.Rendering.Universal.Tests
         [Test]
         public void DisposeReleasesAllocatedResources()
         {
-            m_History.EnsureResources(320, 180, 1, TextureDimension.Tex2D, ScreenSpaceLightingRenderUtils.k_ColorFormat);
+            m_History.EnsureResources(320, 180, 1, TextureDimension.Tex2D, GraphicsFormat.R16G16B16A16_SFloat);
 
             m_History.Dispose();
 
@@ -136,18 +142,45 @@ namespace UnityEditor.Rendering.Universal.Tests
         }
 
         [Test]
+        public void ColorPyramidHistoryExpiresWhenCapturesStop()
+        {
+            m_History.BeginFrame();
+            m_History.EnsureResources(320, 180, 1, TextureDimension.Tex2D, GraphicsFormat.R16G16B16A16_SFloat);
+            Assert.IsFalse(m_History.IsColorPyramidValid(Time.frameCount));
+
+            m_History.SwapBuffers();
+            m_History.BeginFrame();
+            Assert.IsTrue(m_History.IsColorPyramidValid(Time.frameCount));
+            Assert.IsFalse(m_History.IsColorPyramidValid(Time.frameCount + 2));
+
+            m_History.Reset(320, 180, 2);
+            Assert.IsFalse(m_History.IsColorPyramidValid(Time.frameCount));
+        }
+
+        [Test]
         public void ColorPyramidTargetsTheHistoryWriteSlot()
         {
             m_History.BeginFrame();
-            m_History.EnsureResources(320, 180, 1, TextureDimension.Tex2D, ScreenSpaceLightingRenderUtils.k_ColorFormat);
+            m_History.EnsureResources(320, 180, 1, TextureDimension.Tex2D, GraphicsFormat.R16G16B16A16_SFloat);
 
             Assert.AreSame(m_History.GetHistoryColorPyramid(m_History.writeSlot), m_History.writeColorPyramid);
             Assert.AreEqual(ScreenSpaceLightingHistory.ComputeColorPyramidMipCount(320, 180), m_History.colorPyramidMipCount);
 
             // The same layout keeps the allocations instead of rebuilding the chain every frame.
             var pyramid = m_History.writeColorPyramid;
-            m_History.EnsureResources(320, 180, 1, TextureDimension.Tex2D, ScreenSpaceLightingRenderUtils.k_ColorFormat);
+            m_History.EnsureResources(320, 180, 1, TextureDimension.Tex2D, GraphicsFormat.R16G16B16A16_SFloat);
             Assert.AreSame(pyramid, m_History.writeColorPyramid);
+        }
+
+        [Test]
+        public void ViewportScaleAndLimitMatchesTheColorPyramidTexelBounds()
+        {
+            Vector4 scaleAndLimit = ScreenSpaceLightingRenderUtils.ComputeViewportScaleAndLimit(960, 540, 1024, 576);
+
+            Assert.AreEqual(960f / 1024f, scaleAndLimit.x, 1e-6f);
+            Assert.AreEqual(540f / 576f, scaleAndLimit.y, 1e-6f);
+            Assert.AreEqual(959.5f / 1024f, scaleAndLimit.z, 1e-6f);
+            Assert.AreEqual(539.5f / 576f, scaleAndLimit.w, 1e-6f);
         }
 
         [Test]

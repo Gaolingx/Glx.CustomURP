@@ -155,32 +155,31 @@ namespace UnityEngine.Rendering.Universal
         public BoolParameter enableWorldSpeedRejection = new BoolParameter(false);
 
         /// <summary>
-        /// Enables temporal accumulation and bilateral filtering. Screen-space PBR uses SSR_ACCUMULATE;
-        /// ray-traced PBR retains the sample-count reflection denoiser. Disable it to inspect the raw
-        /// per-frame signal. Only used by the PBR algorithm.
+        /// Enables temporal accumulation for PBR reflections. Screen-space PBR uses speed-rejected
+        /// history accumulation; ray-traced PBR uses the sample-count reflection denoiser. Disable it
+        /// to inspect the raw per-frame signal.
         /// </summary>
-        [Tooltip("Runs the reflection denoiser. Disable to inspect the raw per-frame signal. PBR algorithm only.")]
+        [Tooltip("Enables temporal accumulation for PBR reflections. Screen-space PBR uses speed rejection; ray-traced PBR uses the reflection denoiser.")]
         public BoolParameter denoise = new BoolParameter(true);
 
         /// <summary>
-        /// Radius in pixels of the reflection denoiser bilateral filter. The half resolution path
-        /// uses half of this value.
+        /// Radius in pixels of the ray-traced reflection denoiser bilateral filter. The half
+        /// resolution path uses half of this value.
         /// </summary>
-        [Tooltip("Radius in pixels of the reflection denoiser. Halved at half resolution. PBR algorithm only.")]
+        [Tooltip("Radius in pixels of the ray-traced reflection denoiser. Halved at half resolution.")]
         public ClampedIntParameter denoiserRadius = new ClampedIntParameter(8, 1, 32);
 
         /// <summary>
-        /// Lets the denoiser modify perfectly smooth surfaces. When disabled, surfaces above 0.99
-        /// smoothness bypass the temporal accumulation.
+        /// Lets the ray-traced denoiser modify perfectly smooth surfaces. When disabled, surfaces
+        /// above 0.99 smoothness bypass temporal accumulation.
         /// </summary>
-        [Tooltip("Lets the reflection denoiser affect perfectly smooth surfaces. PBR algorithm only.")]
+        [Tooltip("Lets the ray-traced reflection denoiser affect perfectly smooth surfaces.")]
         public BoolParameter affectSmoothSurfaces = new BoolParameter(false);
 
         /// <summary>
-        /// SSR traces a single reflection bounce by construction. The flag enables the roughness
-        /// based denoiser radius scaling that HDRP couples to a single bounce.
+        /// Enables roughness-based radius scaling in the ray-traced reflection denoiser.
         /// </summary>
-        [Tooltip("Single reflection bounce. SSR traces one bounce; this enables the roughness based denoiser radius. PBR algorithm only.")]
+        [Tooltip("Enables roughness-based radius scaling in the ray-traced reflection denoiser.")]
         public BoolParameter singleReflectionBounce = new BoolParameter(true);
     }
 }

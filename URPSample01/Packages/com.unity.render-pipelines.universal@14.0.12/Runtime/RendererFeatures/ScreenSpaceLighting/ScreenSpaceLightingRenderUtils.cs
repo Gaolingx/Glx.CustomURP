@@ -1,13 +1,19 @@
 using UnityEngine;
-using UnityEngine.Experimental.Rendering;
 
 namespace UnityEngine.Rendering.Universal
 {
     internal static class ScreenSpaceLightingRenderUtils
     {
-        // Scene-linear HDR history. The camera target can be R11G11B10 or LDR; a fixed floating
-        // point format keeps the Gaussian chain and the temporal history comparable.
-        internal static readonly GraphicsFormat k_ColorFormat = GraphicsFormat.R16G16B16A16_SFloat;
+        internal static Vector4 ComputeViewportScaleAndLimit(int viewportWidth, int viewportHeight, int bufferWidth, int bufferHeight)
+        {
+            float scaleX = viewportWidth / (float)bufferWidth;
+            float scaleY = viewportHeight / (float)bufferHeight;
+            return new Vector4(
+                scaleX,
+                scaleY,
+                (viewportWidth - 0.5f) / bufferWidth,
+                (viewportHeight - 0.5f) / bufferHeight);
+        }
 
         internal static int DivideRoundUp(int value, int divisor)
         {

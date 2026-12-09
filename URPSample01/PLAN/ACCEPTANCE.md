@@ -60,7 +60,7 @@
 | T5 独立 GTAO / 删除 SSAO | ✅ | `8c68dc0`、`79c4a12`；`T5Report.json true` | 后来 `770777a` 改为共享 Hi-Z；T5 的“重复显存”只对当时成立 |
 | T6 SSGI | ✅* | `b9ddfb6`；`T6Report.json` 13/13 | 03 轮重写了 reprojection/denoise；T6 数值是历史快照 |
 | T7 SSR Approximation | ✅* | `53cb975`；`T7Report.json` 14/14 | HANDOFF 引用的权重均值是 `2b38091` 修复前的；当前测试以 maxWeight vs fade 为准 |
-| T8 SSR PBR 累积 | SUPERSEDED | `2120089`；`T8Report.json` 16/16 | 18 个累积 kernel 已被 02 的 `ReflectionDenoiser` 替换；T8 证据是历史归档，HANDOFF 未标 supersession |
+| T8 SSR PBR 累积 | SUPERSEDED | `2120089`；`T8Report.json` 16/16 | T8 验收仍是历史归档；当时移除的 18 个累积 kernel 已由 `e7b4bfb` 恢复，恢复后的 GPU 行为尚未验收 |
 | T9 材质覆盖 + coat | ✅ | `54295f6`、`9e7e4f2`；`T9Report.json` 13/13 | — |
 | T10 透明 prepass + 透明 SSR | ✅ | `7a1645f`、`445a7ee`、`185b6cd`；`T10Report.json` 13/13 | — |
 | T11 折射契约 | ✅ | `fa2bbbf`；`T11Report.json` 12/12 | — |
@@ -280,7 +280,7 @@ EditMode 153（T14）→ 418/419（02）→ 426（04）→ 455/456（06）是**�
 | T5 | PASS\* | 现在的 GTAO 使用共享 Hi-Z；T5 的“重复显存”只对当时成立 |
 | T6 | PASS\* | 03 重写 reprojection/denoise；T6 数值是历史快照 |
 | T7 | PASS\* | 权重均值是 `2b38091` 前的；已披露 |
-| T8 | SUPERSEDED | 18 个累积 kernel 已被 02 的 `ReflectionDenoiser` 替换；HANDOFF:15 已标，plan:495 未标 |
+| T8 | SUPERSEDED | T8 的验收证据属于旧实现；18 个 kernel 曾被 02 替换，后由 `e7b4bfb` 恢复。恢复后的 GPU 收敛尚无证据 |
 | T9 / T11 | PASS | — |
 | T10 | PASS\* | 文档 9,560 / 2,314 px；JSON 实为 13,619 / 3,580 |
 | T12 | PASS\* | FD 报告无顶层 `passed` |
@@ -301,7 +301,7 @@ EditMode 153（T14）→ 418/419（02）→ 426（04）→ 455/456（06）是**�
 | T1 | PASS\* | 7 kernels/417 成立；`ShaderUtil=0` 与 416 baseline 只在被删日志里，可从 `894e49d^` 取回 |
 | T2 | PASS | PNG 与 HDRP 逐字节一致；文档漏了 NoV=1 的 0.008 |
 | T3 | PASS\* | half-res 成立；`2c` 统一到 03 `ca0f9ee` 才与 HDRP 一致 |
-| T4 | PASS | 弃用字段后被 `ed4ed8b` 删除，属预期 |
+| T4 | PASS | 弃用字段后被 `ed4ed8b` 删除，属预期；该删除已由 `e7b4bfb` 恢复 |
 | T5 | PASS\* | 30/30、825,556/0、640×360 成立；Approximation 的“2 事件”来自计数器，FD 只跑 PBR |
 | T6 | **PARTIAL** | `ScreenSpaceLightingDebugMode` 由 14–17 改为 13–16（06 `86e5ee6`）；HANDOFF:421 “14 以上不变”已假，`T6/VolumeOptionsCheck.txt` 与 HEAD 不一致 |
 | AuditFix | PASS | 3/3；三渲染器数值相同未解释 |

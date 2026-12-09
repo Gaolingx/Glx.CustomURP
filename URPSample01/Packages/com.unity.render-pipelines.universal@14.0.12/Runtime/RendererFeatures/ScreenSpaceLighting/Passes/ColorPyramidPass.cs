@@ -80,7 +80,7 @@ namespace UnityEngine.Rendering.Universal
                 descriptor.height,
                 ScreenSpaceLightingXr.GetViewCount(cameraData),
                 ScreenSpaceLightingXr.GetResourceDimension(cameraData),
-                ScreenSpaceLightingRenderUtils.k_ColorFormat);
+                descriptor.graphicsFormat);
         }
     }
 
@@ -130,7 +130,7 @@ namespace UnityEngine.Rendering.Universal
                 descriptor.height,
                 ScreenSpaceLightingXr.GetViewCount(renderingData.cameraData),
                 ScreenSpaceLightingXr.GetResourceDimension(renderingData.cameraData),
-                ScreenSpaceLightingRenderUtils.k_ColorFormat);
+                descriptor.graphicsFormat);
 
             var cmd = renderingData.commandBuffer;
             bool foveationDisabled = ScreenSpaceLightingXr.DisableFoveatedRendering(cmd, renderingData.cameraData);

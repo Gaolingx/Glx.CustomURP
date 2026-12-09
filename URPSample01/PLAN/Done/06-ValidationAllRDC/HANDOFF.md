@@ -340,17 +340,16 @@ HDRP 的 `DiffuseDenoiser.compute` 在 tap 投影时处理 `UNITY_UV_STARTS_AT_T
 
 **已对齐**
 
-- PBR 路径使用 HDRP 的 `ReflectionDenoiser`（TemporalAccumulationFullRes/HalfRes、CopyHistory、BilateralFilter H/V），而不是旧的 18 个累积 kernel。
-- 重投影校验（远深度、屏外、世界半径）+ 屏幕空间法线拒绝 `dot(N, historyN) < 0.75`。
-- Kernel mapping 纹理按 `(NoV, roughness)` 采样；半分辨率降噪半径减半。
+- （本轮历史实现）PBR 路径使用 HDRP `ReflectionDenoiser` 而非旧的 18 个累积 kernel；该路径于 `e7b4bfb` supersede，当前 screen-space PBR 恢复了速度拒绝累积，`ReflectionDenoiser` 留给 RT。
+- 屏幕空间法线拒绝、Kernel mapping 与半分辨率降噪半径均描述历史 denoiser 路径；当前 screen-space accumulation 不消费这些参数。
 - 透明 SSR 从透明深度/法线 prepass 出发，对不透明深度金字塔步进；`reflectSky=0`。
-- Approximation 的 3×3 空洞填充是 URP 新增，HDRP miss 直接 weight 0。
+- 历史实现曾为 Approximation 增加 3×3 空洞填充；`e7b4bfb` 把该填充移到 screen-space PBR reproject（centre-miss filling），Approximation 与透明 SSR 不再补洞。
 
 **有意差异**
 
-- URP 用 PBR 降噪器替代 HDRP 的 screen-space SSR 累积族与速度拒绝；旧 Volume 字段已删除。
+- （本轮当时的差异）URP 用 PBR 降噪器替代 HDRP 的 screen-space SSR 累积族与速度拒绝，旧 Volume 字段已删除；`e7b4bfb` 已恢复 screen-space 累积与速度拒绝参数，`ReflectionDenoiser` 只留给 RT 分支。
 - 无 stencil 位、无对象运动拒绝、无曝光控制。
-- 半分辨率只作用于 PBR；HDRP 的屏幕空间 SSR 是全分辨率。
+- 半分辨率当时只作用于 PBR；`e7b4bfb` 后 `fullResolution` 同时控制两种屏幕空间算法；HDRP 的屏幕空间 SSR 是全分辨率。
 - 辐射写为非预乘 `(radiance, weight)`；HDRP 写预乘 `opacity*outputs/wAll`。
 - 材质用 `lerp(probe, radiance, weight)` 后统一乘一次 `EnvironmentBRDF`；HDRP 先乘 `specularFGD/coatIblF` 并保留 hierarchy weight。
 - `intensity` 乘在 weight 上（0–1 有效），>1 不增亮；HDRP 无 SSR intensity。
@@ -366,6 +365,8 @@ HDRP 的 `DiffuseDenoiser.compute` 在 tap 投影时处理 `UNITY_UV_STARTS_AT_T
 | B. URP 架构限制 | 无 specular AO、无 Volume 组件 | 探针盒权重、64/32、预曝光 | 无对象 motion/stencil、半分辨率策略 |
 | C. 有意适配 | 正交、对象 motion、共享 Hi-Z、整数 Load | 权重混合、2×2 upsample、mip 6、atlas 默认关 | PBR 降噪器、空洞填充、非预乘、透明 opt-in |
 | D. 本轮缺陷 | F-01/F-03/F-10 | F-07/F-09 | F-02/F-04/F-06/F-08 |
+
+> C 行按 06 当时实现记录：`e7b4bfb` 后 PBR 降噪器只服务 RT 分支，空洞填充移到 screen-space PBR reproject。
 
 ---
 

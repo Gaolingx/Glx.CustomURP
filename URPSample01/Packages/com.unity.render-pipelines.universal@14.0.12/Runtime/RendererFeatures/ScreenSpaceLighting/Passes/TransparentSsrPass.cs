@@ -164,6 +164,9 @@ namespace UnityEngine.Rendering.Universal
 
             using (new ProfilingScope(cmd, s_ProfilingSampler))
             {
+                CoreUtils.SetRenderTarget(cmd, m_History.ssrTransparentHitPoint, ClearFlag.Color, Color.clear);
+                CoreUtils.SetRenderTarget(cmd, m_History.ssrTransparentOutput, ClearFlag.Color, Color.clear);
+                cmd.SetComputeIntParam(compute, ScreenSpaceLightingShaderIDs.SsrSkipInvalidPixels, 1);
                 SetKeyword(compute, ScreenSpaceShaderIDs.XrArrayKeyword, useTextureArray);
                 // The private normal target uses the forward DepthNormals encoding, never the
                 // deferred octahedral GBuffer layout.
@@ -312,7 +315,8 @@ namespace UnityEngine.Rendering.Universal
                 ScreenSpaceLightingRenderUtils.ComputeDepthPyramidMaxMip(m_History.depthPyramidInfo.mipLevelCount),
                 0f,
                 0f);
-            cb._SsrColorPyramidScaleAndLimitPrev = new Vector4(1f, 1f, 1f, 1f);
+            cb._SsrColorPyramidScaleAndLimitPrev =
+                ScreenSpaceLightingRenderUtils.ComputeViewportScaleAndLimit(screenWidth, screenHeight, screenWidth, screenHeight);
             cb._SsrCameraPositionWS = cameraData.xr.enabled
                 ? m_XrViews[0].cameraPositionWS
                 : cameraData.camera.transform.position;

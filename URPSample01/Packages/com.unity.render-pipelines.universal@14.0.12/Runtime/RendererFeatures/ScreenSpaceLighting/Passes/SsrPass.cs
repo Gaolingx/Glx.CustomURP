@@ -332,11 +332,10 @@ namespace UnityEngine.Rendering.Universal
 
             ref var cameraData = ref renderingData.cameraData;
             bool rayTraced = RayTracingActive;
-            bool cold = m_History.readColorPyramid == null;
+            bool colorPyramidValid = m_History.IsColorPyramidValid(Time.frameCount);
+            bool cold = !colorPyramidValid;
             // The ray traced path does not sample the previous color pyramid, so it can render the
             // first frame; the screen space paths need it.
-            if (cold && !rayTraced) return;
-
             var descriptor = cameraData.cameraTargetDescriptor;
             int viewCount = ScreenSpaceLightingXr.GetViewCount(cameraData);
             TextureDimension dimension = ScreenSpaceLightingXr.GetResourceDimension(cameraData);
@@ -345,8 +344,14 @@ namespace UnityEngine.Rendering.Universal
             var normalTexture = ScreenSpaceLightingRenderUtils.GetNormalTexture(cameraData.renderer);
             var motionTexture = ScreenSpaceLightingRenderUtils.GetMotionTexture(cameraData.renderer);
             cold |= motionTexture == null;
-            if (depthTexture == null || normalTexture == null || (cold && !rayTraced))
+            if (depthTexture == null || normalTexture == null)
                 return;
+            if (cold && !rayTraced)
+            {
+                if (settings.usedAlgorithm.value == ScreenSpaceReflectionAlgorithm.PBRAccumulation)
+                    m_History.ResetSsrPbrHistory();
+                return;
+            }
 
             int screenWidth = Mathf.Max(1, descriptor.width);
             int screenHeight = Mathf.Max(1, descriptor.height);
@@ -504,6 +509,7 @@ namespace UnityEngine.Rendering.Universal
         {
             var compute = m_Resources.ssrCompute;
             var denoiser = m_Resources.ssrReflectionDenoiserCompute;
+            cmd.SetComputeIntParam(compute, ScreenSpaceLightingShaderIDs.SsrSkipInvalidPixels, 0);
             SetKeyword(compute, ScreenSpaceShaderIDs.XrArrayKeyword, useTextureArray);
             SetKeyword(compute, ScreenSpaceLightingShaderIDs.SsrNormalsOctKeyword, octNormals);
             SetKeyword(compute, ScreenSpaceLightingShaderIDs.SsrApproxKeyword, !pbr);
@@ -682,6 +688,7 @@ namespace UnityEngine.Rendering.Universal
             bool halfResolution)
         {
             var compute = m_Resources.ssrCompute;
+            cmd.SetComputeIntParam(compute, ScreenSpaceLightingShaderIDs.SsrSkipInvalidPixels, 0);
             SetKeyword(compute, ScreenSpaceShaderIDs.XrArrayKeyword, useTextureArray);
             SetKeyword(compute, ScreenSpaceLightingShaderIDs.SsrNormalsOctKeyword, octNormals);
             cmd.SetComputeIntParam(compute, ScreenSpaceLightingShaderIDs.SsrGbufferSmoothnessFlag, gbufferNormals ? 1 : 0);
@@ -784,7 +791,7 @@ namespace UnityEngine.Rendering.Universal
             cmd.SetRayTracingVectorParam(shader, ScreenSpaceLightingShaderIDs.SsrPyramidParams,
                 new Vector4(Mathf.Max(0, m_History.colorPyramidMipCount - 1), 0f, 0f, 0f));
             cmd.SetRayTracingVectorParam(shader, ScreenSpaceLightingShaderIDs.SsrColorPyramidScaleAndLimitPrev,
-                new Vector4(1f, 1f, 1f, 1f));
+                ScreenSpaceLightingRenderUtils.ComputeViewportScaleAndLimit(screenWidth, screenHeight, screenWidth, screenHeight));
 
             cmd.SetRayTracingVectorParam(shader, ScreenSpaceLightingShaderIDs.SsrScreenSize,
                 new Vector4(screenWidth, screenHeight, 1f / screenWidth, 1f / screenHeight));
@@ -1146,9 +1153,8 @@ namespace UnityEngine.Rendering.Universal
                 ScreenSpaceLightingRenderUtils.ComputeDepthPyramidMaxMip(m_History.depthPyramidInfo.mipLevelCount),
                 0f,
                 0f);
-            // No render scale or dynamic resolution offset is applied to the SSL history in this
-            // version, so the previous frame pyramid uses the full 0..1 range.
-            cb._SsrColorPyramidScaleAndLimitPrev = new Vector4(1f, 1f, 1f, 1f);
+            cb._SsrColorPyramidScaleAndLimitPrev =
+                ScreenSpaceLightingRenderUtils.ComputeViewportScaleAndLimit(screenWidth, screenHeight, screenWidth, screenHeight);
             // Multipass uses the rendered eye centre; single-pass kernels read the per-view globals.
             cb._SsrCameraPositionWS = cameraData.xr.enabled
                 ? m_XrViews[0].cameraPositionWS

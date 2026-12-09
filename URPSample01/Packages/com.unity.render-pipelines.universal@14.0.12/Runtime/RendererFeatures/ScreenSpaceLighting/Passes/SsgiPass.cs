@@ -921,7 +921,8 @@ namespace UnityEngine.Rendering.Universal
                 1.0f);
             m_ShaderVariables._SsgiRayMarchingParams2 = new Vector4(invLowResPercentage, frameIndex, historyValidity, 0.0f);
             m_ShaderVariables._SsgiZBufferParams = ScreenSpaceLightingRenderUtils.ComputeZBufferParams(cameraData.camera.nearClipPlane, cameraData.camera.farClipPlane);
-            m_ShaderVariables._SsgiColorPyramidScaleAndLimitPrev = new Vector4(1f, 1f, 1f, 1f);
+            m_ShaderVariables._SsgiColorPyramidScaleAndLimitPrev =
+                ScreenSpaceLightingRenderUtils.ComputeViewportScaleAndLimit(screenWidth, screenHeight, screenWidth, screenHeight);
             m_ShaderVariables._SsgiTemporalParams = new Vector4(lowResPercentage, 1.0f / lowResPercentage, 0.0f, 0.0f);
             m_ShaderVariables._SsgiDenoiserParams = new Vector4(pixelSpreadTangent, 0.0f, 0.0f, 0.0f);
             m_ShaderVariables._SsgiCameraPositionWS = cameraPosition;

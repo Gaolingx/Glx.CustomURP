@@ -104,7 +104,7 @@ namespace UnityEditor.Rendering.Universal.Tests
         }
 
         [Test]
-        public void TransparentOutputIsClearedEveryFrame()
+        public void TransparentOutputValidityResetsEveryFrame()
         {
             m_History.EnsureTransparentSsrResources(320, 180, 1, TextureDimension.Tex2D);
             m_History.BeginFrame();
@@ -161,6 +161,11 @@ namespace UnityEditor.Rendering.Universal.Tests
             StringAssert.Contains("ScreenSpaceLightingShaderIDs.SsgiBlueNoiseKeyword, m_Resources.hasSsrBlueNoise", pass);
             StringAssert.Contains("ScreenSpaceLightingShaderIDs.SsrNormalsOctKeyword, false", pass);
             StringAssert.Contains("BindSsrBlueNoise(cmd, compute, traceKernel)", pass);
+            StringAssert.Contains("ScreenSpaceLightingShaderIDs.SsrSkipInvalidPixels, 1", pass);
+            StringAssert.Contains("ClearFlag.Color, Color.clear", pass);
+
+            string compute = ReadPackageFile("Shaders/Utils/ScreenSpaceLighting/ScreenSpaceReflections.compute");
+            StringAssert.Contains("_SsrSkipInvalidPixels != 0", compute);
         }
 
         [Test]

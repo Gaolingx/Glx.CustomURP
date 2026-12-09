@@ -171,7 +171,8 @@ float3 SsrReadNdcHit(float2 hitNdc, float perceptualRoughness, out float opacity
     float mip = lerp(0.0, _SsrPyramidParams.x, perceptualRoughness);
     float2 diffLimit = _SsrColorPyramidScaleAndLimitPrev.xy - _SsrColorPyramidScaleAndLimitPrev.zw;
     float2 limit = _SsrColorPyramidScaleAndLimitPrev.xy - diffLimit * pow(2.0, 1.5 + ceil(abs(mip)));
-    if (any(prevNdc < 0.0) || any(prevNdc > limit))
+    float2 prevPyramidUv = prevNdc * _SsrColorPyramidScaleAndLimitPrev.xy;
+    if (any(prevPyramidUv < 0.0) || any(prevPyramidUv > limit))
         return 0.0;
 
     float edge = SsrEdgeOfScreenFade(prevNdc, _SsrRoughnessFadeParams.w);
@@ -222,7 +223,7 @@ bool SsrResolveMarchHit(uint2 traceCoord, uint2 inputCoord, out float4 result)
 {
     result = 0.0;
     float2 hitNdc = _SsrSsHitPointTexture.Load(int3(traceCoord, 0));
-    if (!(hitNdc.x <= 1.0 && hitNdc.y >= 0.0))
+    if (any(hitNdc < 0.0) || any(hitNdc > 1.0) || !any(hitNdc > 0.0))
         return false;
 
     float3 normalWS;

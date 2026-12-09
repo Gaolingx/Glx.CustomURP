@@ -46,19 +46,19 @@ HDRP 的 [ScreenSpaceReflection.cs:372](file:///E:/workspace/GitHub/HDRPSample01
 ### 三、两种模式各自的缺口（对照 HDRP）
 
 **Approximation**
-- 缺：无（HDRP 也没有时域/填洞；我们的 3×3 填洞和 DXR 补洞是自研增强）。
+- 当前差异：Approximation 无 3×3 补洞（2026-12-09 `e7b4bfb` 删除，行为与 HDRP 对齐）；DXR 补洞仍是 URP 扩展。
 - 偏差：HDRP 写预乘 `(rgb·a, a)`，我们写 unpremultiplied + weight（文档已注明）。
 
 **PBR Accumulation**
-- 缺：**速度拒绝整套**（`speedRejectionParam` / `speedRejectionScalerFactor` / `speedSmoothReject` / `speedSurfaceOnly` / `speedTargetOnly` / `enableWorldSpeedRejection`）；**`accumulationFactor`**（HDRP 用 `pow(2, lerp(0,-7,f))` 控制收敛速度）。我们换成 RTR 的 denoiser（AABB clip + 样本计数），收敛语义与 HDRP 不同。
-- 多出：空间双边滤波（HDRP 的 SSR 不做空间滤波）。
+- 2026-12-09 起 screen-space PBR 已恢复 HDRP 的 18 个 `SSR_ACCUMULATE` 内核及速度拒绝参数（`e7b4bfb`）；按 `accumulationFactor` 控制收敛速度。
+- RT 分支仍使用样本计数 `ReflectionDenoiser`（AABB clip + 双边滤波）；screen-space PBR 不做该空间滤波。恢复后的速度阈值和收敛尚无 Player/GPU 证据。
 - 参数缺口：`denoise` 开关、`rayLength`、`clampValue`、`layerMask`、`textureLodBias`、`sampleCount`、`bounceCount`、`rayMiss`、`mode`(Performance/Quality)、`tracing`(RayMarching/RayTracing) 全都没有对应物。
 
 ### 四、结论
 
 1. 我们现在的 PBR+DXR 组合，功能上对应 HDRP 的 **RayTracing + Performance**，但只买到了「补洞」：HDRP 那条路径之所以无缝，是因为 SS 命中和 RT 命中共用同一套 GBuffer + deferred lighting；我们的 SS 取前帧颜色、RT 用简化灯表着色，**缝的根因在这里**，不是权重公式。
 2. HDRP 没有「Approx 算法 + RT 补洞」这种组合；我们的 Approx+R2 属于自研，HDRP 无法直接对标，只能参考 RTR 的降噪/上采样策略。
-3. 若要对齐 HDRP 的质量上限，优先级建议：① RT 命中改走本帧 lighting（至少与 SS 命中的时间/光照近似对齐）→ ② clear coat mask → ③ speed rejection 或 `accumulationFactor` 替代/补充现在的 denoiser 时域 → ④ RayBinning 式方向排序（R2b 已规划）→ ⑤ 多采样/多 bounce。
+3. 若要对齐 HDRP 的质量上限，优先级建议：① RT 命中改走本帧 lighting（至少与 SS 命中的时间/光照近似对齐）→ ② clear coat mask → ③ 验证已恢复的 screen-space speed rejection 与 `accumulationFactor` → ④ RayBinning 式方向排序（R2b 已规划）→ ⑤ 多采样/多 bounce。
 
 ## 2. 现有框架下可以做的改善
 

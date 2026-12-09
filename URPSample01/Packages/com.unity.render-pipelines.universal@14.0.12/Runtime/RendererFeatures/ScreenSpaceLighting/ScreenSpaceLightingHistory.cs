@@ -17,6 +17,7 @@ namespace UnityEngine.Rendering.Universal
         // prepass produced its input with the same serial, which proves the 445 -> 446 order instead
         // of consuming the previous frame's depth and normals.
         internal int frameSerial { get; private set; }
+        internal int lastColorPyramidFrame { get; private set; } = -1;
         public int bufferIndex { get; private set; }
         public bool hasValidHistory { get; private set; }
 
@@ -289,13 +290,12 @@ namespace UnityEngine.Rendering.Universal
             ssrTraceWidth = traceWidth;
             ssrTraceHeight = traceHeight;
 
-            // The hit point follows the trace resolution. The hit point holds NDC coordinates and
-            // writes 99 for a miss, so it cannot use UNorm.
+            // Zero marks a miss; valid hit points are pixel centres and therefore never (0, 0).
             ssrHitPoint = RTHandles.Alloc(
                 traceWidth, traceHeight,
                 TextureWrapMode.Clamp, TextureWrapMode.Clamp,
                 slices: viewCount,
-                colorFormat: GraphicsFormat.R16G16_SFloat,
+                colorFormat: ScreenSpaceCapability.ssrHitPointFormat,
                 filterMode: FilterMode.Point,
                 dimension: resourceDimension,
                 enableRandomWrite: true,
@@ -480,7 +480,7 @@ namespace UnityEngine.Rendering.Universal
                 height,
                 slices: viewCount,
                 depthBufferBits: DepthBits.None,
-                colorFormat: GraphicsFormat.R16G16_SFloat,
+                colorFormat: ScreenSpaceCapability.ssrHitPointFormat,
                 filterMode: FilterMode.Point,
                 wrapMode: TextureWrapMode.Clamp,
                 dimension: resourceDimension,
@@ -511,18 +511,9 @@ namespace UnityEngine.Rendering.Universal
         int m_TransparentSlices;
         TextureDimension m_TransparentDimension;
 
-        // PBR accumulation owns two RGBA16F histories plus the current reproject output, the hit point and
-        // the denoise intermediates. They are only allocated while the PBR algorithm is selected and
-        // follow the trace resolution: full resolution, or half the screen when the volume asks for
-        // the half resolution denoiser.
-        //
-        // Frozen contract (PLAN/Done/02-SSRImprove, T0/T3): a history slot stores the accumulated
-        // un-premultiplied radiance in rgb and the latest frame's blend weight in a, because the
-        // material consumes alpha as the lerp weight. The temporal sample count therefore lives in a
-        // separate single channel texture per slot; it must never share history.a. The two denoise
-        // intermediates hold the temporal output (which is also copied into the history slot) and the
-        // horizontal bilateral result. The previous depth and normals used for validation stay full
-        // resolution because they come from the color history capture.
+        // PBR resources follow the trace resolution. Screen-space accumulation stores premultiplied
+        // radiance and coverage; ray-traced denoising keeps un-premultiplied radiance plus a separate
+        // sample count. The previous depth and normals stay full resolution for reprojection checks.
         internal RTHandle ssrPbrHitPoint { get; private set; }
         internal RTHandle ssrPbrOriginal { get; private set; }
         internal RTHandle ssrDenoiseIntermediate0 { get; private set; }
@@ -610,7 +601,7 @@ namespace UnityEngine.Rendering.Universal
                 width, height,
                 TextureWrapMode.Clamp, TextureWrapMode.Clamp,
                 slices: slices,
-                colorFormat: GraphicsFormat.R16G16_SFloat,
+                colorFormat: ScreenSpaceCapability.ssrHitPointFormat,
                 filterMode: FilterMode.Point,
                 dimension: dimension,
                 enableRandomWrite: true,
@@ -794,6 +785,7 @@ namespace UnityEngine.Rendering.Universal
             resetCount++;
             bufferIndex = 0;
             hasValidHistory = false;
+            lastColorPyramidFrame = -1;
             readSlot = -1;
             writeSlot = bufferIndex ^ 1;
             readColorPyramid = null;
@@ -812,6 +804,12 @@ namespace UnityEngine.Rendering.Universal
         {
             bufferIndex = writeSlot;
             hasValidHistory = true;
+            lastColorPyramidFrame = Time.frameCount;
+        }
+
+        internal bool IsColorPyramidValid(int frameIndex)
+        {
+            return readColorPyramid != null && frameIndex - lastColorPyramidFrame <= 1;
         }
 
         internal void EnsureResources(int viewportWidth, int viewportHeight, int viewCount, TextureDimension resourceDimension, GraphicsFormat resourceColorFormat)
@@ -884,6 +882,7 @@ namespace UnityEngine.Rendering.Universal
             // The release invalidated this frame's read handles. Treat the frame as history-less so
             // no pass binds a released texture; the next captured frame becomes valid again.
             hasValidHistory = false;
+            lastColorPyramidFrame = -1;
             readSlot = -1;
             writeSlot = bufferIndex ^ 1;
             readColorPyramid = null;
@@ -954,6 +953,7 @@ namespace UnityEngine.Rendering.Universal
             height = 0;
             bufferIndex = 0;
             hasValidHistory = false;
+            lastColorPyramidFrame = -1;
             readSlot = -1;
             writeSlot = 0;
             readColorPyramid = null;

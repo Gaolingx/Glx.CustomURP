@@ -136,10 +136,11 @@ namespace UnityEngine.Rendering.Universal
         internal static readonly int SsrHitPointTextureRW = Shader.PropertyToID("_SsrHitPointTextureRW");
         internal static readonly int SsrOutputTextureRW = Shader.PropertyToID("_SsrOutputTextureRW");
 
-        // PBR reproject output, consumed by the reflection denoiser.
+        // Screen-space PBR signal consumed by SSR_ACCUMULATE; RT uses the reflection denoiser.
         internal static readonly int SsrReprojectTextureRW = Shader.PropertyToID("_SsrReprojectTextureRW");
         internal static readonly int SsrAccumInput = Shader.PropertyToID("_SsrAccumInput");
         internal static readonly int SsrHitPointTexture = Shader.PropertyToID("_SsrHitPointTexture");
+        internal static readonly int SsrSkipInvalidPixels = Shader.PropertyToID("_SsrSkipInvalidPixels");
 
         // Ray traced reflections: full-screen N-sample dispatch writes radiance + weight here.
         internal static readonly int SsrRtRadianceRW = Shader.PropertyToID("_SsrRtRadianceRW");

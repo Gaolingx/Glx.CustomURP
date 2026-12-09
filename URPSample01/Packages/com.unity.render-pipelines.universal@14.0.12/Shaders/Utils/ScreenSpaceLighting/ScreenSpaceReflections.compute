@@ -54,7 +54,7 @@
 
 #define SSR_TILE_SIZE 8
 #define _SsrDepthPyramidMaxMip (int)_SsrPyramidParams.y
-#define SSR_MISS_SENTINEL 99.0
+#define SSR_MISS_SENTINEL 0.0
 #define MIN_GGX_ROUGHNESS 0.00001f
 #define MAX_GGX_ROUGHNESS 0.99999f
 #define SSR_BLOCK_SAMPLE_RADIUS 1
@@ -66,11 +66,12 @@ SSGI_TEXTURE2D_FLOAT2(_SsrMotionTexture);
 
 // 0: depth-normals prepass smoothness encoding, 1: raw GBuffer2 smoothness (see SsrDecodeMaterial).
 uint _SsrGbufferSmoothness;
+int _SsrSkipInvalidPixels;
 
-// Previous frame color pyramid: opaque+sky captured before transparents, like HDRP.
+// Previous frame color pyramid: opaque, sky and pre-refraction transparents, like HDRP.
 SSGI_TEXTURE2D_FLOAT4(_SsrColorPyramid);
 
-// Trace output: ndc of the hit point, or (99, 0) for a miss.
+// Trace output: NDC of the hit point, or (0, 0) for a miss.
 #if defined(SSR_TRACE)
 SSGI_RW_TEXTURE2D_FLOAT2(_SsrHitPointTextureRW);
 #elif defined(SSR_REPROJECT)
@@ -108,8 +109,8 @@ float _SsrPRBSpeedRejectionScalerFactor;
 #define _SsrPBRBias _SsrPbrParams.y
 #define _SsrFrameIndex (int)_SsrPbrFlags.x
 
-// The Approximation reproject writes the material-facing texture directly; the PBR path writes the
-// un-accumulated signal consumed by the reflection denoiser.
+// Approximation writes the material-facing texture directly; screen-space PBR writes the signal
+// consumed by SSR_ACCUMULATE.
 #if defined(SSR_APPROX)
     #define SSR_APPROX_OUTPUT _SsrOutputTextureRW
 #else
@@ -213,8 +214,13 @@ bool SsrSampleGGX_VNDF(float roughness, float3x3 localToWorld, float3 V, float2 
     return weight >= 0.001;
 }
 
-// Reconstructs the previous frame uv and samples the color pyramid with the roughness mip. Returns
-// the un-premultiplied radiance and the fade weight; an invalid sample returns opacity 0.
+// Reconstructs the previous frame uv and samples the color pyramid. Approximation selects a mip by
+// roughness; PBR gathers mip 0 to match HDRP. Returns un-premultiplied radiance and fade weight.
+bool SsrIsValidHitPoint(float2 hitPositionNDC)
+{
+    return all(hitPositionNDC >= 0.0) && all(hitPositionNDC <= 1.0) && any(hitPositionNDC > 0.0);
+}
+
 float3 SsrReadOriginalColor(float2 hitPositionNDC, float perceptualRoughness, out float opacity, out float edge, out bool accepted)
 {
     uint2 hitPixel = (uint2)(saturate(hitPositionNDC) * _SsrScreenSize.xy);
@@ -223,7 +229,11 @@ float3 SsrReadOriginalColor(float2 hitPositionNDC, float perceptualRoughness, ou
     float2 prevFrameNDC = hitPositionNDC - motion;
     float2 prevPyramidUv = prevFrameNDC * _SsrColorPyramidScaleAndLimitPrev.xy;
 
+#if defined(SSR_APPROX)
     float mipLevel = lerp(0.0, _SsrColorPyramidMaxMip, perceptualRoughness);
+#else
+    float mipLevel = 0.0;
+#endif
     float2 diffLimit = _SsrColorPyramidScaleAndLimitPrev.xy - _SsrColorPyramidScaleAndLimitPrev.zw;
     float2 diffLimitMipAdjusted = diffLimit * pow(2.0, 1.5 + ceil(abs(mipLevel)));
     float2 limit = _SsrColorPyramidScaleAndLimitPrev.xy - diffLimitMipAdjusted;
@@ -231,7 +241,7 @@ float3 SsrReadOriginalColor(float2 hitPositionNDC, float perceptualRoughness, ou
     accepted = false;
     edge = 0.0;
     opacity = 0.0;
-    if (any(prevFrameNDC < 0.0) || any(prevFrameNDC > limit))
+    if (any(prevPyramidUv < 0.0) || any(prevPyramidUv > limit))
         return 0.0;
 
     edge = EdgeOfScreenFade(prevFrameNDC, _SsrEdgeFadeRcpLength);
@@ -291,6 +301,8 @@ void ScreenSpaceReflectionsTracing(uint3 dispatchThreadId : SV_DispatchThreadID)
     float3 normalWS;
     float perceptualRoughness;
     bool materialValid = SsrDecodeMaterial(normalSample, normalWS, perceptualRoughness);
+    if (_SsrSkipInvalidPixels != 0 && (!materialValid || SsgiIsBackgroundDepth(deviceDepth)))
+        return;
 
     if (!SsgiIsBackgroundDepth(deviceDepth) && materialValid)
     {
@@ -378,7 +390,7 @@ bool SsrFillMissedPixel(uint2 traceCoord, uint2 centerCoord, float centerDepth, 
 
             uint2 neighborTraceSS = (uint2)neighborTrace;
             float2 neighborHit = SSGI_LOAD(_SsrHitPointTextureRW, neighborTraceSS);
-            if (neighborHit.x > 1.0 || neighborHit.y < 0.0)
+            if (!SsrIsValidHitPoint(neighborHit))
                 continue;
 
             uint2 neighborSS = SsrGetFullResCoord(neighborTraceSS);
@@ -435,13 +447,16 @@ void ScreenSpaceReflectionsReprojection(uint3 dispatchThreadId : SV_DispatchThre
     float3 normalWS;
     float perceptualRoughness;
     bool materialValid = SsrDecodeMaterial(normalSample, normalWS, perceptualRoughness);
+    if (_SsrSkipInvalidPixels != 0 &&
+        (!materialValid || SsgiIsBackgroundDepth(SSGI_LOAD(_SsrDepthTexture, inputCoord))))
+        return;
 
 #if defined(SSR_APPROX)
     if (materialValid && perceptualRoughness <= _SsrRoughnessFadeEnd)
     {
         float opacity = 0.0;
         float3 color = 0.0;
-        if (hitUv.x <= 1.0 && hitUv.y >= 0.0)
+        if (SsrIsValidHitPoint(hitUv))
             color = SsrSamplePreviousColor(hitUv, perceptualRoughness, opacity);
 
         if (opacity > 0.0)
@@ -449,7 +464,7 @@ void ScreenSpaceReflectionsReprojection(uint3 dispatchThreadId : SV_DispatchThre
     }
 #else
     float centerOpacity = 0.0;
-    if (hitUv.x <= 1.0 && hitUv.y >= 0.0 && materialValid)
+    if (SsrIsValidHitPoint(hitUv) && materialValid)
     {
         SsrSamplePreviousColor(hitUv, perceptualRoughness, centerOpacity);
         if (centerOpacity > 0.0)
@@ -472,7 +487,7 @@ void ScreenSpaceReflectionsReprojection(uint3 dispatchThreadId : SV_DispatchThre
 
                     uint2 neighborSS = (uint2)neighbor;
                     float2 neighborHit = SSGI_LOAD(_SsrHitPointTextureRW, neighborSS);
-                    if (neighborHit.x > 1.0)
+                    if (!SsrIsValidHitPoint(neighborHit))
                         continue;
 
                     uint2 neighborGeo = SsrGetFullResCoord(neighborSS);
@@ -557,7 +572,7 @@ void MAIN_ACC(uint3 dispatchThreadId : SV_DispatchThreadID)
     float4 previous = historyValidity > 0.0 ? SSGI_LOAD(_SsrAccumPrev, positionSS) : original;
 
     float2 hitUv = SSGI_LOAD(_SsrHitPointTexture, positionSS);
-    bool validHit = hitUv.x <= 1.0 && hitUv.y >= 0.0;
+    bool validHit = SsrIsValidHitPoint(hitUv);
     uint2 hitCoord = min((uint2)(saturate(hitUv) * _SsrScreenSize.xy), (uint2)_SsrScreenSize.xy - 1u);
     float2 surfaceMotionUV = SSGI_LOAD(_SsrMotionTexture, geometryCoord).xy;
     float2 hitMotionUV = validHit ? SSGI_LOAD(_SsrMotionTexture, hitCoord).xy : 0.0;

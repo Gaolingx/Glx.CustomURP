@@ -1,6 +1,6 @@
 # 03-SSRImprove2 交接
 
-> 更新：2026-11-16
+> 更新：2026-11-16（历史交接；当前实现已由 2026-12-09 的 `e7b4bfb` 更新）
 > 状态：**T1–T3 已实现并验证；T4 完成（Frame Debugger 因非交互会话无法采集，见 §3.1）；T5 文档已更新。**
 > 基线：Unity `2022.3.62f1`，URP `14.0.12`，当前 HEAD `c02f851`（02 收尾 + SSGI temporal 修复）。
 > URP 目标包：`E:/GitHub/Glx.CustomURP/URPSample01/Packages/com.unity.render-pipelines.universal@14.0.12`（下文 `URP/`）。
@@ -21,7 +21,7 @@
 | `9e0adee` | SSR 三渲染器实拍 + Frame Debugger（419 passed） |
 | `c02f851` | **审核修复**：SSGI temporal 历史 UV 尺度、velocity buffer 绑定、jitter 移到第一遍、第二遍写 LF 输出；新增 SSGI temporal 收敛检查与 T5 回归（证据 `validation/AuditFix/`） |
 
-- 02 的 T0–T6 全部完成；SSR PBR 使用 HDRP `ReflectionDenoiser`，Approximation 保持单帧 3×3 洞填充；半分辨率只作用于 PBR。
+- 02 的 T0–T6 是本轮开始时的历史基线；当前状态见 §1.2：`e7b4bfb` 恢复屏幕空间 PBR 速度拒绝累积，并把 Approximation 3×3 洞填充移到 PBR reproject。
 - `PLAN/Done/02-SSRImprove/validation/AuditFix/T5RegressionSummary.txt`：修复后 T5 三渲染器全部 pass，仅两个运动序列像素计数变化（379184→379180、293236→293223），属预期。
 
 ### 1.2 本轮完成的审核结论（决定 03 范围）
@@ -30,8 +30,8 @@
 
 | 类别 | 结论 |
 |---|---|
-| SSR PBR 算法族 | URP 用 HDRP **RT 反射 denoiser** 替换了 HDRP 屏幕空间 SSR 的 18-kernel accumulation（HDRP 的 `ReflectionDenoiser` 只服务 RT 反射）。这是 T0 的刻意选择，本轮**不改**；不要按 HDRP 屏幕空间 SSR 的拖影/速度拒绝逐像素对标 |
-| SSR 采样 | HDRP SSR 用 BND blue noise（1SPP tile）；URP SSR **未接 LUT**，实际走 IGN + R2 → 本轮 T1 |
+| SSR PBR 算法族（T0 历史结论，已被 `e7b4bfb` supersede） | 当时 URP 用 HDRP RT 反射 denoiser 替换了屏幕空间 18-kernel accumulation；当前 screen-space PBR 已恢复 HDRP 速度拒绝内核。`ReflectionDenoiser` 仍只服务 RT 分支 |
+| SSR 采样（T1 前状态） | HDRP SSR 用 BND blue noise（1SPP tile）；当时 URP SSR 未接 LUT、走 IGN + R2；T1 已接入 BND LUT |
 | SSR 半分辨率 | HDRP **屏幕空间 SSR 本身是全分辨率**，`2c` 只来自其 RT 反射 denoiser；URP 取 `2c+1` → 本轮 T2 |
 | SSGI 探针回退 | HDRP 逐像素 env-light list + atlas + 权重；URP 只有默认 cubemap → 本轮 T3（先调研） |
 | SSGI 其他 | 无 APV、无曝光、无 object-motion stencil、历史为 `(radiance, weight)` + 独立 sample count → 维持 T14 已知差异，本轮不改 |
@@ -56,7 +56,7 @@
 3. **T3 — SSGI 探针回退精度**（先调研 HDRP 与 `SSGIURP/Shaders/SSGIFallback.hlsl`，再实现；调研已完成，见 §5）。
 
 **非目标（明确不做）**：
-- 不把 SSR PBR 改回 HDRP 屏幕空间累积；不引入 speed rejection / `accumulationFactor`。
+- 以上为 T0 当时的范围；`e7b4bfb` 后已恢复 HDRP 屏幕空间累积与 speed rejection。
 - 不移植曝光控制、object-motion stencil、APV。
 - 不改材质端 weight 契约（`lerp(probe, radiance, weight)`）。
 - 不改 Transparent SSR / Refraction / GTAO。

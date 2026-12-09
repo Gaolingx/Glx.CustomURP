@@ -56,9 +56,9 @@
 | SSGI 2×2 深度加权 bilateral upsample | SSGI | 替代 HDRP 6×6 LDS gather；半/全相关 0.9992，无 1 px 硬缝（[P2-4](validation/P2-4/Report.md)） |
 | SSGI 光线步进最大 mip 6 | SSGI | URP 的单一最近深度层限制；源码有明确注释（T14） |
 | SSGI 调用点 `reflectSky` 恒为 1 | SSGI | `reflectsSky=false` 分支不可达；记录为有意行为（HANDOFF §4.3） |
-| SSR PBR 使用移植的 `ReflectionDenoiser` 与独立 R16 sample count | SSR | 替代旧 18 kernel 累积族；history 颜色存 `(radiance, weight)`（T14） |
+| SSR screen-space PBR 使用 18 个 `SSR_ACCUMULATE` 速度拒绝 kernel；RT PBR 使用移植的 `ReflectionDenoiser` 与独立 R16 sample count | SSR | `e7b4bfb` 恢复 screen-space 累积；history 分别采用预乘辐射/权重与 RT sample-count 契约，恢复后的 GPU 收敛尚未验证 |
 | SSR 半分辨率只作用于 PBR | SSR | HDRP 的屏幕空间 SSR 无半分辨率对照；切换会重分配并重置 history（T14、[P3-SSR](validation/P3-SSR/Report.md)） |
-| SSR Approximation 3×3 空洞填充 | SSR | URP 新增；只接受同一表面、可参与 SSR 且有命中的邻居；覆盖 ≥95%（[P3-5](validation/P3-5/Report.md)） |
+| SSR Approximation 3×3 空洞填充（历史） | SSR | 曾为 URP 扩展；`e7b4bfb` 把该填充从 Approximation 移到 screen-space PBR reproject（centre-miss filling），Approximation 与透明 SSR 不再补洞；覆盖率报告只描述旧 Approximation 版本（[P3-5](validation/P3-5/Report.md)） |
 | SSR 写非预乘 `(radiance, weight)`，材质 `lerp(probe, radiance, weight)` 后统一乘一次 `EnvironmentBRDF` | SSR | 与 HDRP 预乘 `opacity*outputs/wAll` + 分层权重不同（T14） |
 | SSR `intensity` 乘在 weight 上，>1 不增亮 | SSR | URP 无 HDRP SSR intensity；0–1 有效（T14） |
 | 透明 SSR opt-in、Approximation-only、`reflectSky=0` | 透明 SSR | `_TRANSPARENT_SSR_RECEIVE` 显式 opt-in；未 opt-in 片段在 prepass `clip`（[P3-5](validation/P3-5/Report.md)） |

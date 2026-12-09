@@ -55,6 +55,11 @@ namespace UnityEngine.Rendering.Universal
                 ? GraphicsFormat.R8_UInt
                 : GraphicsFormat.R32_UInt;
 
+        internal static GraphicsFormat ssrHitPointFormat =>
+            SystemInfo.IsFormatSupported(GraphicsFormat.R16G16_UNorm, FormatUsage.LoadStore)
+                ? GraphicsFormat.R16G16_UNorm
+                : GraphicsFormat.R16G16_SFloat;
+
         static bool s_PlatformEvaluated;
         static ScreenSpaceCapabilityResult s_PlatformResult;
 

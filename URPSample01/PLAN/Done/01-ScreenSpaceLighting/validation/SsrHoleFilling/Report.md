@@ -1,4 +1,6 @@
-# SSR hole filling for the approximation path (2026-11-16)
+# SSR hole filling for the approximation path (historical, 2026-11-16)
+
+> Superseded by `e7b4bfb` (2026-12-09): Approximation and transparent SSR no longer run `SsrFillMissedPixel`; the same fill now runs in the screen-space PBR reprojection as centre-miss filling. The measurements below document the removed Approximation path, not current behavior.
 
 ## Symptom
 
