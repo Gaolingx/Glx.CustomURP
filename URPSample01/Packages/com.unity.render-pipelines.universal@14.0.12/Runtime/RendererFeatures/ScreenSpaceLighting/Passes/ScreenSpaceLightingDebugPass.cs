@@ -199,6 +199,7 @@ namespace UnityEngine.Rendering.Universal
                     texture = m_SsrPass.outputTexture.rt;
                     return true;
                 }
+                case ScreenSpaceLightingDebugMode.SsrSpeedRejection:
                 case ScreenSpaceLightingDebugMode.SsrPbrParams:
                 {
                     // Diagnostics live in a private texture; the material-facing SSR output keeps

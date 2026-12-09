@@ -1,10 +1,8 @@
 // Opaque Screen Space Reflections: trace and reproject for both algorithms.
 // Ported from HDRP 14.0.12 Runtime/Lighting/ScreenSpaceLighting/ScreenSpaceReflections.compute.
 //
-// The PBR signal written by the reprojection is consumed by the reflection denoiser
-// (Shaders/Utils/Denoising/ReflectionDenoiser.compute), which owns the temporal accumulation and the
-// bilateral filter. This file traces, reprojects, merges the hardware reflection fill and exposes
-// the parameter debug view.
+// PBR history stores premultiplied radiance and coverage for HDRP-style temporal accumulation.
+// The material-facing output is converted back to un-premultiplied radiance plus coverage.
 //
 // Differences from HDRP:
 // - URP has no SSR stencil bit. The depth-normals alpha carries the material smoothness, so
@@ -21,6 +19,24 @@
 //   lambda terms with world-space vectors as if they were in the local frame.
 #pragma kernel ScreenSpaceReflectionsTracing                  SSR_TRACE
 #pragma kernel ScreenSpaceReflectionsReprojection             SSR_REPROJECT
+#pragma kernel ScreenSpaceReflectionsAccumulateNoWorldSpeedRejectionBoth                    SSR_ACCUMULATE USE_SPEED_SURFACE=1 USE_SPEED_TARGET=1 MAIN_ACC=ScreenSpaceReflectionsAccumulateNoWorldSpeedRejectionBoth
+#pragma kernel ScreenSpaceReflectionsAccumulateNoWorldSpeedRejectionSourceOnly              SSR_ACCUMULATE USE_SPEED_SURFACE=1 USE_SPEED_TARGET=0 MAIN_ACC=ScreenSpaceReflectionsAccumulateNoWorldSpeedRejectionSourceOnly
+#pragma kernel ScreenSpaceReflectionsAccumulateNoWorldSpeedRejectionTargetOnly              SSR_ACCUMULATE USE_SPEED_SURFACE=0 USE_SPEED_TARGET=1 MAIN_ACC=ScreenSpaceReflectionsAccumulateNoWorldSpeedRejectionTargetOnly
+#pragma kernel ScreenSpaceReflectionsAccumulateHardThresholdSpeedRejectionBoth              SSR_ACCUMULATE WORLD_SPEED_REJECTION USE_SPEED_SURFACE=1 USE_SPEED_TARGET=1 MAIN_ACC=ScreenSpaceReflectionsAccumulateHardThresholdSpeedRejectionBoth
+#pragma kernel ScreenSpaceReflectionsAccumulateHardThresholdSpeedRejectionSourceOnly        SSR_ACCUMULATE WORLD_SPEED_REJECTION USE_SPEED_SURFACE=1 USE_SPEED_TARGET=0 MAIN_ACC=ScreenSpaceReflectionsAccumulateHardThresholdSpeedRejectionSourceOnly
+#pragma kernel ScreenSpaceReflectionsAccumulateHardThresholdSpeedRejectionTargetOnly        SSR_ACCUMULATE WORLD_SPEED_REJECTION USE_SPEED_SURFACE=0 USE_SPEED_TARGET=1 MAIN_ACC=ScreenSpaceReflectionsAccumulateHardThresholdSpeedRejectionTargetOnly
+#pragma kernel ScreenSpaceReflectionsAccumulateSmoothSpeedRejectionBoth                     SSR_ACCUMULATE WORLD_SPEED_REJECTION SSR_SMOOTH_SPEED_REJECTION USE_SPEED_SURFACE=1 USE_SPEED_TARGET=1 MAIN_ACC=ScreenSpaceReflectionsAccumulateSmoothSpeedRejectionBoth
+#pragma kernel ScreenSpaceReflectionsAccumulateSmoothSpeedRejectionSourceOnly               SSR_ACCUMULATE WORLD_SPEED_REJECTION SSR_SMOOTH_SPEED_REJECTION USE_SPEED_SURFACE=1 USE_SPEED_TARGET=0 MAIN_ACC=ScreenSpaceReflectionsAccumulateSmoothSpeedRejectionSourceOnly
+#pragma kernel ScreenSpaceReflectionsAccumulateSmoothSpeedRejectionTargetOnly              SSR_ACCUMULATE WORLD_SPEED_REJECTION SSR_SMOOTH_SPEED_REJECTION USE_SPEED_SURFACE=0 USE_SPEED_TARGET=1 MAIN_ACC=ScreenSpaceReflectionsAccumulateSmoothSpeedRejectionTargetOnly
+#pragma kernel ScreenSpaceReflectionsAccumulateNoWorldSpeedRejectionBothDebug               SSR_ACCUMULATE REJECT_DEBUG_COLOR USE_SPEED_SURFACE=1 USE_SPEED_TARGET=1 MAIN_ACC=ScreenSpaceReflectionsAccumulateNoWorldSpeedRejectionBothDebug
+#pragma kernel ScreenSpaceReflectionsAccumulateNoWorldSpeedRejectionSourceOnlyDebug         SSR_ACCUMULATE REJECT_DEBUG_COLOR USE_SPEED_SURFACE=1 USE_SPEED_TARGET=0 MAIN_ACC=ScreenSpaceReflectionsAccumulateNoWorldSpeedRejectionSourceOnlyDebug
+#pragma kernel ScreenSpaceReflectionsAccumulateNoWorldSpeedRejectionTargetOnlyDebug         SSR_ACCUMULATE REJECT_DEBUG_COLOR USE_SPEED_SURFACE=0 USE_SPEED_TARGET=1 MAIN_ACC=ScreenSpaceReflectionsAccumulateNoWorldSpeedRejectionTargetOnlyDebug
+#pragma kernel ScreenSpaceReflectionsAccumulateHardThresholdSpeedRejectionBothDebug         SSR_ACCUMULATE REJECT_DEBUG_COLOR WORLD_SPEED_REJECTION USE_SPEED_SURFACE=1 USE_SPEED_TARGET=1 MAIN_ACC=ScreenSpaceReflectionsAccumulateHardThresholdSpeedRejectionBothDebug
+#pragma kernel ScreenSpaceReflectionsAccumulateHardThresholdSpeedRejectionSourceOnlyDebug   SSR_ACCUMULATE REJECT_DEBUG_COLOR WORLD_SPEED_REJECTION USE_SPEED_SURFACE=1 USE_SPEED_TARGET=0 MAIN_ACC=ScreenSpaceReflectionsAccumulateHardThresholdSpeedRejectionSourceOnlyDebug
+#pragma kernel ScreenSpaceReflectionsAccumulateHardThresholdSpeedRejectionTargetOnlyDebug   SSR_ACCUMULATE REJECT_DEBUG_COLOR WORLD_SPEED_REJECTION USE_SPEED_SURFACE=0 USE_SPEED_TARGET=1 MAIN_ACC=ScreenSpaceReflectionsAccumulateHardThresholdSpeedRejectionTargetOnlyDebug
+#pragma kernel ScreenSpaceReflectionsAccumulateSmoothSpeedRejectionBothDebug                SSR_ACCUMULATE REJECT_DEBUG_COLOR WORLD_SPEED_REJECTION SSR_SMOOTH_SPEED_REJECTION USE_SPEED_SURFACE=1 USE_SPEED_TARGET=1 MAIN_ACC=ScreenSpaceReflectionsAccumulateSmoothSpeedRejectionBothDebug
+#pragma kernel ScreenSpaceReflectionsAccumulateSmoothSpeedRejectionSourceOnlyDebug          SSR_ACCUMULATE REJECT_DEBUG_COLOR WORLD_SPEED_REJECTION SSR_SMOOTH_SPEED_REJECTION USE_SPEED_SURFACE=1 USE_SPEED_TARGET=0 MAIN_ACC=ScreenSpaceReflectionsAccumulateSmoothSpeedRejectionSourceOnlyDebug
+#pragma kernel ScreenSpaceReflectionsAccumulateSmoothSpeedRejectionTargetOnlyDebug          SSR_ACCUMULATE REJECT_DEBUG_COLOR WORLD_SPEED_REJECTION SSR_SMOOTH_SPEED_REJECTION USE_SPEED_SURFACE=0 USE_SPEED_TARGET=1 MAIN_ACC=ScreenSpaceReflectionsAccumulateSmoothSpeedRejectionTargetOnlyDebug
 #pragma kernel DebugSsrParams
 
 #pragma multi_compile _ SSR_APPROX
@@ -38,7 +54,6 @@
 
 #define SSR_TILE_SIZE 8
 #define _SsrDepthPyramidMaxMip (int)_SsrPyramidParams.y
-#define SSR_TRACE_EPS 0.000488281f
 #define SSR_MISS_SENTINEL 99.0
 #define MIN_GGX_ROUGHNESS 0.00001f
 #define MAX_GGX_ROUGHNESS 0.99999f
@@ -64,8 +79,19 @@ SSGI_TEXTURE2D_FLOAT2(_SsrHitPointTextureRW);
 // Approximation output: rgb = radiance, a = blend weight.
 SSGI_RW_TEXTURE2D_FLOAT4(_SsrOutputTextureRW);
 
-// PBR reprojection output, consumed by the reflection denoiser.
+// PBR reprojection output, consumed by the temporal accumulation kernel.
 SSGI_RW_TEXTURE2D_FLOAT4(_SsrReprojectTextureRW);
+
+#if defined(SSR_ACCUMULATE)
+SSGI_TEXTURE2D_FLOAT2(_SsrHitPointTexture);
+SSGI_TEXTURE2D_FLOAT4(_SsrAccumInput);
+SSGI_TEXTURE2D_FLOAT4(_SsrAccumPrev);
+SSGI_RW_TEXTURE2D_FLOAT4(_SSRAccumTexture);
+SSGI_RW_TEXTURE2D_FLOAT4(_SsrDebugAccumTexture);
+float _SsrAccumulationAmount;
+float _SsrPBRSpeedRejection;
+float _SsrPRBSpeedRejectionScalerFactor;
+#endif
 
 #define _SsrIterLimit (int)_SsrRayMarchingParams.x
 #define _SsrThicknessScale _SsrRayMarchingParams.y
@@ -142,38 +168,6 @@ bool SsrDecodeMaterial(float4 normalSample, out float3 normalWS, out float perce
     float smoothness = _SsrGbufferSmoothness != 0 ? encodedSmoothness : saturate(encodedSmoothness * 2.0 - 1.0);
     perceptualRoughness = 1.0 - smoothness;
     return dot(normalWS, normalWS) > 0.5;
-}
-
-// B6.1: a screen-space hit that lands on (or one texel from) a depth silhouette is the least
-// reliable sample of the set: the reflected ray grazes the object there, so the hit/miss decision
-// flips with sub-pixel motion and the reproduced edge steps. Fading the published coverage near
-// those silhouettes hands the remaining share to the hardware fill / environment probe, which
-// turns the step into a one-texel ramp. Device-depth deltas at a foreground silhouette are an
-// order of magnitude above the smooth-surface gradient, so 0.05 only catches the edge band.
-float SsrHitEdgeConfidence(float2 hitUv)
-{
-    uint2 hitPixel = (uint2)(saturate(hitUv) * _SsrScreenSize.xy);
-    hitPixel = min(hitPixel, (uint2)_SsrScreenSize.xy - 1u);
-    float centerDepth = SSGI_LOAD(_SsrDepthTexture, hitPixel);
-    if (SsgiIsBackgroundDepth(centerDepth))
-        return 1.0;
-
-    float edge = 0.0;
-    [unroll] for (uint i = 0; i < 4; ++i)
-    {
-        int2 offset = i == 0u ? int2(1, 0) : i == 1u ? int2(-1, 0) : i == 2u ? int2(0, 1) : int2(0, -1);
-        int2 neighbour = int2(hitPixel) + offset;
-        if (neighbour.x < 0 || neighbour.y < 0 ||
-            neighbour.x >= (int)_SsrScreenSize.x || neighbour.y >= (int)_SsrScreenSize.y)
-            continue;
-
-        float neighbourDepth = SSGI_LOAD(_SsrDepthTexture, (uint2)neighbour);
-        if (SsgiIsBackgroundDepth(neighbourDepth))
-            edge = 1.0;
-        else
-            edge = max(edge, abs(neighbourDepth - centerDepth) / max(centerDepth, 1e-5));
-    }
-    return saturate(1.0 - edge / 0.05);
 }
 
 float SsrLambdaGGX(float roughness, float cosTheta)
@@ -344,9 +338,8 @@ void ScreenSpaceReflectionsTracing(uint3 dispatchThreadId : SV_DispatchThreadID)
 // Reproject
 //--------------------------------------------------------------------------------------------------
 
-// Approximation hole filling. A single mirror tap leaves one pixel holes wherever the ray misses,
-// which reads as broken reflections on smooth floors. Fill a missed receiver pixel from the same 3x3
-// cross HDRP's PBR reprojection gathers, but only accept neighbours that
+// PBR centre-miss filling. A PBR pixel whose own ray missed borrows from the same 3x3 cross the
+// reprojection gather walks, but only from neighbours that
 // - belong to the same surface (world position within a few pixels and a similar normal), so a
 //   silhouette or a depth step never borrows radiance from the geometry behind it,
 // - are eligible for SSR themselves, so a rough pixel stays below the fade,
@@ -451,22 +444,6 @@ void ScreenSpaceReflectionsReprojection(uint3 dispatchThreadId : SV_DispatchThre
         if (hitUv.x <= 1.0 && hitUv.y >= 0.0)
             color = SsrSamplePreviousColor(hitUv, perceptualRoughness, opacity);
 
-        if (opacity <= 0.0)
-        {
-            float centerDepth = SSGI_LOAD(_SsrDepthTexture, inputCoord);
-            if (!SsgiIsBackgroundDepth(centerDepth))
-            {
-                float3 filledRadiance;
-                float filledOpacity;
-                if (SsrFillMissedPixel(traceCoord, inputCoord, centerDepth, normalWS, perceptualRoughness,
-                        filledRadiance, filledOpacity))
-                {
-                    color = filledRadiance;
-                    opacity = filledOpacity;
-                }
-            }
-        }
-
         if (opacity > 0.0)
             result = float4(color, saturate(opacity));
     }
@@ -556,6 +533,99 @@ void ScreenSpaceReflectionsReprojection(uint3 dispatchThreadId : SV_DispatchThre
 #endif
 
     SSGI_STORE(SSR_APPROX_OUTPUT, traceCoord, result);
+}
+#elif defined(SSR_ACCUMULATE)
+
+float3 SsrColorize(float3 current, float3 color)
+{
+    float3 value = color * current;
+    return value / max(max(max(value.r, value.g), value.b), 1e-6);
+}
+
+[numthreads(SSR_TILE_SIZE, SSR_TILE_SIZE, 1)]
+void MAIN_ACC(uint3 dispatchThreadId : SV_DispatchThreadID)
+{
+    SSGI_ASSIGN_VIEW_INDEX(dispatchThreadId.z);
+    uint2 positionSS = dispatchThreadId.xy;
+    if (any(positionSS >= (uint2)_SsrTraceSize.xy))
+        return;
+
+    uint2 geometryCoord = SsrGetFullResCoord(positionSS);
+    float4 currentSignal = SSGI_LOAD(_SsrAccumInput, positionSS);
+    float4 original = float4(max(currentSignal.rgb, 0.0) * saturate(currentSignal.a), saturate(currentSignal.a));
+    float historyValidity = saturate(_SsrPbrFlags.y);
+    float4 previous = historyValidity > 0.0 ? SSGI_LOAD(_SsrAccumPrev, positionSS) : original;
+
+    float2 hitUv = SSGI_LOAD(_SsrHitPointTexture, positionSS);
+    bool validHit = hitUv.x <= 1.0 && hitUv.y >= 0.0;
+    uint2 hitCoord = min((uint2)(saturate(hitUv) * _SsrScreenSize.xy), (uint2)_SsrScreenSize.xy - 1u);
+    float2 surfaceMotionUV = SSGI_LOAD(_SsrMotionTexture, geometryCoord).xy;
+    float2 hitMotionUV = validHit ? SSGI_LOAD(_SsrMotionTexture, hitCoord).xy : 0.0;
+    float2 surfaceMotionNDC = surfaceMotionUV;
+    float2 hitMotionNDC = hitMotionUV;
+
+    float speed = 0.0;
+#ifdef WORLD_SPEED_REJECTION
+    float surfaceDepth = SSGI_LOAD(_SsrDepthTexture, geometryCoord);
+    float hitDepth = validHit ? SSGI_LOAD(_SsrDepthTexture, hitCoord) : 0.0;
+#if USE_SPEED_SURFACE
+    float4 worldSurfaceMotion = mul(SSL_INV_VIEW_PROJ, float4(surfaceMotionNDC, surfaceDepth, 0.0));
+    worldSurfaceMotion /= max(abs(worldSurfaceMotion.w), 1e-6);
+#endif
+#if USE_SPEED_TARGET
+    float4 worldHitMotion = mul(SSL_INV_VIEW_PROJ, float4(hitMotionNDC, hitDepth, 0.0));
+    worldHitMotion /= max(abs(worldHitMotion.w), 1e-6);
+#endif
+#if USE_SPEED_SURFACE == 1 && USE_SPEED_TARGET == 0
+    float speedDiff = length(worldSurfaceMotion.xyz);
+#elif USE_SPEED_SURFACE == 0 && USE_SPEED_TARGET == 1
+    float speedDiff = length(worldHitMotion.xyz);
+#else
+    float speedDiff = length(worldSurfaceMotion.xyz + worldHitMotion.xyz);
+#endif
+    float speedScale = max(_SsrPRBSpeedRejectionScalerFactor, 1e-6);
+    float usedSpeed = saturate(clamp(speedDiff, 0.0, speedScale) / speedScale);
+#ifdef SSR_SMOOTH_SPEED_REJECTION
+    float rejection = saturate(usedSpeed * _SsrPBRSpeedRejection);
+    float accumulation = lerp(_SsrAccumulationAmount, 1.0, rejection);
+#else
+    float accumulation = usedSpeed >= _SsrPBRSpeedRejection ? 1.0 : _SsrAccumulationAmount;
+#endif
+    speed = usedSpeed;
+#else
+#if USE_SPEED_SURFACE == 1 && USE_SPEED_TARGET == 0
+    float speedUsedLocally = length(surfaceMotionNDC);
+#elif USE_SPEED_SURFACE == 0 && USE_SPEED_TARGET == 1
+    float speedUsedLocally = length(hitMotionNDC);
+#else
+    float speedUsedLocally = length(surfaceMotionNDC) + length(hitMotionNDC);
+#endif
+    speed = saturate(speedUsedLocally * (128.0 / (0.5 * 0.2)) * _SsrPBRSpeedRejection);
+    float accumulation = lerp(_SsrAccumulationAmount, 1.0, speed);
+#endif
+
+    if (historyValidity == 0.0)
+        accumulation = 1.0;
+
+    float4 result = lerp(previous, original, accumulation);
+    result.rgb = all(isfinite(result.rgb)) ? max(result.rgb, 0.0) : 0.0;
+    result.a = isfinite(result.a) ? saturate(result.a) : 0.0;
+    SSGI_STORE(_SSRAccumTexture, positionSS, result);
+    float3 radiance = result.a > 1e-6 ? result.rgb / result.a : 0.0;
+    SSGI_STORE(_SsrOutputTextureRW, positionSS, float4(radiance, result.a));
+
+#ifdef REJECT_DEBUG_COLOR
+#ifdef WORLD_SPEED_REJECTION
+#ifdef SSR_SMOOTH_SPEED_REJECTION
+    float3 debugColor = lerp(float3(0.0, 1.0, 0.0), float3(1.0, 0.0, 0.0), saturate(accumulation));
+#else
+    float3 debugColor = speed >= _SsrPBRSpeedRejection ? float3(1.0, 0.0, 0.0) : float3(0.0, 1.0, 0.0);
+#endif
+#else
+    float3 debugColor = lerp(float3(0.0, 1.0, 0.0), float3(1.0, 0.0, 0.0), saturate(accumulation));
+#endif
+    SSGI_STORE(_SsrDebugAccumTexture, positionSS, float4(SsrColorize(result.rgb, debugColor), result.a));
+#endif
 }
 #endif
 

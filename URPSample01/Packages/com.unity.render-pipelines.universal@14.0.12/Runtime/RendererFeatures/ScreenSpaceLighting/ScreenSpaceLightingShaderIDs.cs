@@ -138,6 +138,8 @@ namespace UnityEngine.Rendering.Universal
 
         // PBR reproject output, consumed by the reflection denoiser.
         internal static readonly int SsrReprojectTextureRW = Shader.PropertyToID("_SsrReprojectTextureRW");
+        internal static readonly int SsrAccumInput = Shader.PropertyToID("_SsrAccumInput");
+        internal static readonly int SsrHitPointTexture = Shader.PropertyToID("_SsrHitPointTexture");
 
         // Ray traced reflections: full-screen N-sample dispatch writes radiance + weight here.
         internal static readonly int SsrRtRadianceRW = Shader.PropertyToID("_SsrRtRadianceRW");
@@ -163,6 +165,12 @@ namespace UnityEngine.Rendering.Universal
         internal static readonly int SsrCameraPositionWS = Shader.PropertyToID("_SsrCameraPositionWS");
         internal static readonly int SsrPbrParams = Shader.PropertyToID("_SsrPbrParams");
         internal static readonly int SsrPbrFlags = Shader.PropertyToID("_SsrPbrFlags");
+        internal static readonly int SsrAccumulationAmount = Shader.PropertyToID("_SsrAccumulationAmount");
+        internal static readonly int SsrPbrSpeedRejection = Shader.PropertyToID("_SsrPBRSpeedRejection");
+        internal static readonly int SsrPbrSpeedRejectionScalerFactor = Shader.PropertyToID("_SsrPRBSpeedRejectionScalerFactor");
+        internal static readonly int SsrAccumPrev = Shader.PropertyToID("_SsrAccumPrev");
+        internal static readonly int SsrAccumTexture = Shader.PropertyToID("_SSRAccumTexture");
+        internal static readonly int SsrDebugAccumTexture = Shader.PropertyToID("_SsrDebugAccumTexture");
         internal static readonly int SsrRayLength = Shader.PropertyToID("_SsrRayLength");
 
         // Material-facing result consumed by the Core GlobalIllumination blend.

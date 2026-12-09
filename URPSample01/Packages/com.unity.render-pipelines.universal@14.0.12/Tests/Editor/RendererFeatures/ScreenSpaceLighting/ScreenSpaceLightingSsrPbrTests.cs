@@ -177,6 +177,38 @@ namespace UnityEditor.Rendering.Universal.Tests
             Assert.AreEqual(320, m_History.ssrPbrWidth);
         }
 
+        [TestCase(true, true, false, "ScreenSpaceReflectionsAccumulateNoWorldSpeedRejectionBoth")]
+        [TestCase(true, false, false, "ScreenSpaceReflectionsAccumulateNoWorldSpeedRejectionSourceOnly")]
+        [TestCase(false, true, false, "ScreenSpaceReflectionsAccumulateNoWorldSpeedRejectionTargetOnly")]
+        [TestCase(true, true, true, "ScreenSpaceReflectionsAccumulateHardThresholdSpeedRejectionBothDebug")]
+        public void AccumulationKernelSelectionMatchesMotionAndDebugModes(
+            bool surface, bool target, bool debug, string expected)
+        {
+            m_Settings.speedSurfaceOnly.value = surface;
+            m_Settings.speedTargetOnly.value = target;
+            m_Settings.enableWorldSpeedRejection.value = debug;
+            m_Settings.speedSmoothReject.value = false;
+
+            Assert.AreEqual(expected,
+                ScreenSpaceLightingSsrPass.GetAccumulationKernelName(m_Settings, debug));
+        }
+
+        [Test]
+        public void SwitchingBetweenScreenAndRayTracingHistoryResetsAccumulationFrames()
+        {
+            m_History.EnsureSsrPbrResources(320, 180, 320, 180, 1, TextureDimension.Tex2D);
+            m_History.SyncSsrTracing(false);
+            m_History.BeginSsrPbrFrame();
+            m_History.SwapSsrPbrBuffers();
+            Assert.AreEqual(1, m_History.ssrPbrAccumulatedFrameCount);
+
+            int resetCount = m_History.ssrPbrResetCount;
+            m_History.SyncSsrTracing(true);
+            Assert.AreEqual(resetCount + 1, m_History.ssrPbrResetCount);
+            Assert.AreEqual(0, m_History.ssrPbrAccumulatedFrameCount);
+            Assert.IsFalse(m_History.ssrPbrHasValidHistory);
+        }
+
         [Test]
         public void CameraResetInvalidatesThePbrAccumulation()
         {
@@ -189,6 +221,85 @@ namespace UnityEditor.Rendering.Universal.Tests
             m_History.Reset(320, 180, 2);
             Assert.IsFalse(m_History.ssrPbrHasValidHistory);
             Assert.AreEqual(resets + 1, m_History.ssrPbrResetCount);
+        }
+
+        static readonly string[] k_AccumulationKernels =
+        {
+            "ScreenSpaceReflectionsAccumulateNoWorldSpeedRejectionBoth",
+            "ScreenSpaceReflectionsAccumulateNoWorldSpeedRejectionSourceOnly",
+            "ScreenSpaceReflectionsAccumulateNoWorldSpeedRejectionTargetOnly",
+            "ScreenSpaceReflectionsAccumulateHardThresholdSpeedRejectionBoth",
+            "ScreenSpaceReflectionsAccumulateHardThresholdSpeedRejectionSourceOnly",
+            "ScreenSpaceReflectionsAccumulateHardThresholdSpeedRejectionTargetOnly",
+            "ScreenSpaceReflectionsAccumulateSmoothSpeedRejectionBoth",
+            "ScreenSpaceReflectionsAccumulateSmoothSpeedRejectionSourceOnly",
+            "ScreenSpaceReflectionsAccumulateSmoothSpeedRejectionTargetOnly",
+            "ScreenSpaceReflectionsAccumulateNoWorldSpeedRejectionBothDebug",
+            "ScreenSpaceReflectionsAccumulateNoWorldSpeedRejectionSourceOnlyDebug",
+            "ScreenSpaceReflectionsAccumulateNoWorldSpeedRejectionTargetOnlyDebug",
+            "ScreenSpaceReflectionsAccumulateHardThresholdSpeedRejectionBothDebug",
+            "ScreenSpaceReflectionsAccumulateHardThresholdSpeedRejectionSourceOnlyDebug",
+            "ScreenSpaceReflectionsAccumulateHardThresholdSpeedRejectionTargetOnlyDebug",
+            "ScreenSpaceReflectionsAccumulateSmoothSpeedRejectionBothDebug",
+            "ScreenSpaceReflectionsAccumulateSmoothSpeedRejectionSourceOnlyDebug",
+            "ScreenSpaceReflectionsAccumulateSmoothSpeedRejectionTargetOnlyDebug",
+        };
+
+        [Test]
+        public void EveryAccumulationVariantCompilesOnTheEditorDevice()
+        {
+            if (!SystemInfo.supportsComputeShaders)
+                Assert.Ignore("the accumulation kernels require a compute-capable editor device");
+
+            string path = UniversalRenderPipelineAsset.packagePath +
+                "/Shaders/Utils/ScreenSpaceLighting/ScreenSpaceReflections.compute";
+            var source = AssetDatabase.LoadAssetAtPath<ComputeShader>(path);
+            Assert.IsNotNull(source, path);
+
+            var shader = UnityEngine.Object.Instantiate(source);
+            try
+            {
+                foreach (var kernel in k_AccumulationKernels)
+                {
+                    Assert.IsTrue(shader.HasKernel(kernel), kernel);
+                    Assert.IsTrue(shader.IsSupported(shader.FindKernel(kernel)), kernel);
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(shader);
+            }
+
+            foreach (var message in ShaderUtil.GetComputeShaderMessages(source))
+            {
+                if (message.severity == ShaderCompilerMessageSeverity.Error)
+                    Assert.Fail($"{message.file}:{message.line}: {message.message} {message.messageDetails}");
+            }
+        }
+
+        [Test]
+        public void EverySettingCombinationSelectsAnExistingAccumulationKernel()
+        {
+            string path = UniversalRenderPipelineAsset.packagePath +
+                "/Shaders/Utils/ScreenSpaceLighting/ScreenSpaceReflections.compute";
+            var source = AssetDatabase.LoadAssetAtPath<ComputeShader>(path);
+            Assert.IsNotNull(source, path);
+
+            foreach (bool world in new[] { false, true })
+            foreach (bool smooth in new[] { false, true })
+            foreach (bool surface in new[] { false, true })
+            foreach (bool target in new[] { false, true })
+            foreach (bool debug in new[] { false, true })
+            {
+                m_Settings.enableWorldSpeedRejection.value = world;
+                m_Settings.speedSmoothReject.value = smooth;
+                m_Settings.speedSurfaceOnly.value = surface;
+                m_Settings.speedTargetOnly.value = target;
+
+                string kernel = ScreenSpaceLightingSsrPass.GetAccumulationKernelName(m_Settings, debug);
+                Assert.IsTrue(source.HasKernel(kernel),
+                    $"world={world} smooth={smooth} surface={surface} target={target} debug={debug} -> {kernel}");
+            }
         }
     }
 }

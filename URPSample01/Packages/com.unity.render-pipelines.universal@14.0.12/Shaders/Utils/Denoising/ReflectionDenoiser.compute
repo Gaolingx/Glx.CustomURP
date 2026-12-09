@@ -1,7 +1,7 @@
-// Reflection denoiser for the opaque PBR screen space reflections.
+// Reflection denoiser for the opaque hardware ray-traced reflections.
 // Ported from HDRP 14.0.12 Runtime/RenderPipeline/Raytracing/Shaders/Denoising/ReflectionDenoiser.compute.
 //
-// URP adaptations (contract frozen in PLAN/Done/02-SSRImprove, T0):
+// URP adaptations for the ray-traced signal:
 // - the history stores (radiance, weight): rgb is the accumulated un-premultiplied radiance and a is
 //   the current frame blend weight, because the material consumes alpha as lerp weight. The temporal
 //   accumulation sample count therefore lives in a separate single channel texture instead of
@@ -330,7 +330,9 @@ void BILATERAL_FILTER(uint3 dispatchThreadId : SV_DispatchThreadID, uint2 groupT
 
         // Normalize the result.
         if (wSum > 0.0)
+        {
             finalColor = colorSum / wSum;
+        }
     }
 
     SSGI_STORE(_DenoiseOutputTextureRW, centerCoord, float4(finalColor, SSGI_LOAD(_DenoiseInputTexture, centerCoord).a));

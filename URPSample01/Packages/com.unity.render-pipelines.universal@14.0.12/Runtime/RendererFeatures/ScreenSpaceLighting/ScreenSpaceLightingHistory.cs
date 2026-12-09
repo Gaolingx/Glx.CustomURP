@@ -535,6 +535,9 @@ namespace UnityEngine.Rendering.Universal
         internal bool ssrPbrHasValidHistory { get; private set; }
         internal int ssrPbrResourceGeneration { get; private set; }
         internal int ssrPbrResetCount { get; private set; }
+        internal int ssrPbrAccumulatedFrameCount { get; private set; }
+        internal bool ssrPbrRayTraced { get; private set; }
+        internal bool ssrPbrTracingInitialized { get; private set; }
         internal ScreenSpaceReflectionAlgorithm ssrPbrAlgorithm { get; private set; }
         internal bool ssrPbrAlgorithmInitialized { get; private set; }
         internal bool ssrPbrResourcesAllocated =>
@@ -656,6 +659,23 @@ namespace UnityEngine.Rendering.Universal
         {
             ssrPbrBufferIndex = ssrPbrWriteSlot;
             ssrPbrHasValidHistory = true;
+            ssrPbrAccumulatedFrameCount++;
+        }
+
+        internal void SyncSsrTracing(bool rayTraced)
+        {
+            if (!ssrPbrTracingInitialized)
+            {
+                ssrPbrTracingInitialized = true;
+                ssrPbrRayTraced = rayTraced;
+                return;
+            }
+
+            if (ssrPbrRayTraced == rayTraced)
+                return;
+
+            ssrPbrRayTraced = rayTraced;
+            ResetSsrPbrHistory();
         }
 
         internal void ResetSsrPbrHistory()
@@ -664,6 +684,7 @@ namespace UnityEngine.Rendering.Universal
             ssrPbrHasValidHistory = false;
             ssrPbrReadSlot = -1;
             ssrPbrWriteSlot = 1;
+            ssrPbrAccumulatedFrameCount = 0;
             ssrPbrResetCount++;
         }
 

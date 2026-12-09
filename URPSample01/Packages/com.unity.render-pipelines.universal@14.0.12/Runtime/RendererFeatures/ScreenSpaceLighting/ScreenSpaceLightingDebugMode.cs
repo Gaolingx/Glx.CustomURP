@@ -44,5 +44,7 @@ namespace UnityEngine.Rendering.Universal
         ProbeIrradianceAtlas = 17,
         /// <summary>Published probe distance-moment atlas (r = mean, g = mean square), one 16x16 tile per probe.</summary>
         ProbeDistanceAtlas = 18,
+        /// <summary>History rejection amount used by opaque screen-space PBR SSR.</summary>
+        SsrSpeedRejection = 19,
     }
 }

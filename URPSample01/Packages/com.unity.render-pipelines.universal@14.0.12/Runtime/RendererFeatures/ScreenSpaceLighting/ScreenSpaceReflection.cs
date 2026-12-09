@@ -133,10 +133,31 @@ namespace UnityEngine.Rendering.Universal
         [Tooltip("Biases the GGX reflection samples. PBR algorithm only.")]
         public ClampedFloatParameter biasFactor = new ClampedFloatParameter(0.5f, 0.0f, 1.0f);
 
+        [Tooltip("Controls the amount of PBR reflection history retained each frame.")]
+        public ClampedFloatParameter accumulationFactor = new ClampedFloatParameter(0.75f, 0.0f, 1.0f);
+
+        [Tooltip("Controls how strongly moving reflecting surfaces or hit objects reject PBR reflection history.")]
+        public ClampedFloatParameter speedRejectionParam = new ClampedFloatParameter(0.5f, 0.0f, 1.0f);
+
+        [Tooltip("World-space motion range used by PBR reflection history rejection.")]
+        public ClampedFloatParameter speedRejectionScalerFactor = new ClampedFloatParameter(0.2f, 0.001f, 1.0f);
+
+        [Tooltip("Smoothly blend PBR reflection history rejection as motion increases instead of using a hard threshold.")]
+        public BoolParameter speedSmoothReject = new BoolParameter(false);
+
+        [Tooltip("Use motion from the reflecting surface in PBR reflection history rejection.")]
+        public BoolParameter speedSurfaceOnly = new BoolParameter(true);
+
+        [Tooltip("Use motion from the reflected hit object in PBR reflection history rejection.")]
+        public BoolParameter speedTargetOnly = new BoolParameter(true);
+
+        [Tooltip("Measure PBR reflection history rejection in world space instead of screen space.")]
+        public BoolParameter enableWorldSpeedRejection = new BoolParameter(false);
+
         /// <summary>
-        /// Runs the reflection denoiser: the temporal accumulation and the bilateral filter. Disable
-        /// it to inspect the raw per-frame trace/reproject/merge signal. Only used by the PBR
-        /// algorithm.
+        /// Enables temporal accumulation and bilateral filtering. Screen-space PBR uses SSR_ACCUMULATE;
+        /// ray-traced PBR retains the sample-count reflection denoiser. Disable it to inspect the raw
+        /// per-frame signal. Only used by the PBR algorithm.
         /// </summary>
         [Tooltip("Runs the reflection denoiser. Disable to inspect the raw per-frame signal. PBR algorithm only.")]
         public BoolParameter denoise = new BoolParameter(true);

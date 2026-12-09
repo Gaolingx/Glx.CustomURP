@@ -21,8 +21,8 @@ namespace UnityEngine.Rendering.Universal
     // texture; at half resolution it is bilaterally upsampled into the full resolution output.
     //
     // Screen-space PBR Accumulation: Trace samples the GGX visible normal distribution, Reproject
-    // gathers the reflected surface and writes the un-accumulated signal, then the reflection
-    // denoiser temporally accumulates it against the history and runs a separable bilateral filter.
+    // gathers the reflected surface and writes the un-accumulated signal. SSR_ACCUMULATE retains
+    // premultiplied radiance and weight in history with HDRP's speed rejection.
     // The material-facing contract is un-premultiplied radiance with the blend weight in alpha, so a
     // miss keeps the reflection probe.
     //
@@ -77,6 +77,7 @@ namespace UnityEngine.Rendering.Universal
         // collapse into anonymous, indistinguishable rows.
         static readonly ProfilingSampler s_Reproject = new ProfilingSampler("SSR Reproject");
         static readonly ProfilingSampler s_DebugParams = new ProfilingSampler("SSR Debug Params");
+        static readonly ProfilingSampler s_Accumulation = new ProfilingSampler("SSR Accumulate");
         static readonly ProfilingSampler s_DenoiseTemporal = new ProfilingSampler("SSR Denoise Temporal");
         static readonly ProfilingSampler s_DenoiseCopyHistory = new ProfilingSampler("SSR Denoise Copy History");
         static readonly ProfilingSampler s_DenoiseBilateralH = new ProfilingSampler("SSR Denoise Bilateral H");
@@ -116,6 +117,7 @@ namespace UnityEngine.Rendering.Universal
         }
         RTHandle m_OutputTexture;
         bool m_ProducedOutput;
+        bool m_ProducedDebugOutput;
         bool m_LoggedMissingResources;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         // ScreenSpaceFirst silently degrades to ray traced only on a frame without the previous
@@ -172,6 +174,7 @@ namespace UnityEngine.Rendering.Universal
             public int traceDispatches;
             public int reprojectDispatches;
             public int hwMergeDispatches;
+            public int accumulationDispatches;
             public int temporalDispatches;
             public int copyHistoryDispatches;
             public int bilateralHDispatches;
@@ -284,7 +287,7 @@ namespace UnityEngine.Rendering.Universal
 
         internal bool producedOutput => m_ProducedOutput;
         internal RTHandle outputTexture => m_ProducedOutput ? m_OutputTexture : null;
-        internal RTHandle debugTexture => m_History != null ? m_History.ssrDebugParams : null;
+        internal RTHandle debugTexture => m_ProducedDebugOutput && m_History != null ? m_History.ssrDebugParams : null;
 
         internal ScreenSpaceLightingSsrPass()
         {
@@ -305,6 +308,7 @@ namespace UnityEngine.Rendering.Universal
             s_EditorExecuteCount++;
 #endif
             m_ProducedOutput = false;
+            m_ProducedDebugOutput = false;
             m_OutputTexture = null;
             m_AdditionalLightCount = renderingData.lightData.additionalLightsCount;
             m_CameraPositionWS = renderingData.cameraData.camera.transform.position;
@@ -346,11 +350,13 @@ namespace UnityEngine.Rendering.Universal
 
             int screenWidth = Mathf.Max(1, descriptor.width);
             int screenHeight = Mathf.Max(1, descriptor.height);
-            // The ray traced path reuses the PBR accumulation resources: both produce an
-            // un-premultiplied radiance + weight signal and share the reflection denoiser. The volume
-            // algorithm only selects the screen space fallback when the device cannot trace.
+            // The ray traced path shares the PBR allocations but stores un-premultiplied history;
+            // screen-space PBR stores premultiplied history. Switching tracing resets these slots.
+            // The volume algorithm selects the fallback when the device cannot trace.
             bool pbr = settings.usedAlgorithm.value == ScreenSpaceReflectionAlgorithm.PBRAccumulation || rayTraced;
             m_History.SyncSsrPbrAlgorithm(pbr ? ScreenSpaceReflectionAlgorithm.PBRAccumulation : ScreenSpaceReflectionAlgorithm.Approximation);
+            if (pbr)
+                m_History.SyncSsrTracing(rayTraced);
 
             // Approximation and PBR share the volume's resolution switch. A half resolution trace
             // writes a trace sized color target and is bilaterally upsampled into the full resolution
@@ -379,8 +385,11 @@ namespace UnityEngine.Rendering.Universal
             bool gbufferNormals = ScreenSpaceLightingSsgiPass.UsesGbufferNormals(cameraData.renderer);
             bool debugParams = pbr && m_Settings != null && m_Settings.debugEnabled &&
                                m_Settings.debugMode == ScreenSpaceLightingDebugMode.SsrPbrParams;
-            if (debugParams)
-                m_History.EnsureSsrDebugResources(screenWidth, screenHeight, viewCount, dimension);
+            bool debugSpeed = !rayTraced && pbr && m_Settings != null && m_Settings.debugEnabled &&
+                              m_Settings.debugMode == ScreenSpaceLightingDebugMode.SsrSpeedRejection;
+            if (debugParams || debugSpeed)
+                m_History.EnsureSsrDebugResources(debugSpeed ? traceWidth : screenWidth,
+                    debugSpeed ? traceHeight : screenHeight, viewCount, dimension);
             if (cameraData.xr.enabled)
                 ScreenSpaceLightingXr.FillViewConstants(cameraData, viewCount, m_XrViews, m_History);
 
@@ -442,7 +451,7 @@ namespace UnityEngine.Rendering.Universal
                 {
                     Dispatch(cmd, ref cameraData, settings, depthTexture, normalTexture, motionTexture,
                         screenWidth, screenHeight, traceWidth, traceHeight, viewCount, useTextureArray,
-                        octNormals, gbufferNormals, pbr, halfResolution, debugParams);
+                        octNormals, gbufferNormals, pbr, halfResolution, debugParams, debugSpeed);
                 }
             }
 
@@ -453,11 +462,11 @@ namespace UnityEngine.Rendering.Universal
             else if (pbr && m_History.ssrPbrHasValidHistory)
                 m_History.ResetSsrPbrHistory();
 
-            // Full resolution PBR writes the filtered result into its trace sized original texture.
-            // Every half resolution path, and the full resolution Approximation path, leaves the
-            // material-facing result in ssrOutput.
+            RTHandle pbrScreenOutput = settings.denoise.value
+                ? m_History.ssrDenoiseIntermediate1
+                : m_History.ssrPbrOriginal;
             m_OutputTexture = pbr && !halfResolution
-                ? m_History.ssrPbrOriginal
+                ? (rayTraced ? m_History.ssrPbrOriginal : pbrScreenOutput)
                 : m_History.ssrOutput;
             m_ProducedOutput = true;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -490,7 +499,8 @@ namespace UnityEngine.Rendering.Universal
             bool gbufferNormals,
             bool pbr,
             bool halfResolution,
-            bool debugParams)
+            bool debugParams,
+            bool debugSpeed)
         {
             var compute = m_Resources.ssrCompute;
             var denoiser = m_Resources.ssrReflectionDenoiserCompute;
@@ -601,6 +611,7 @@ namespace UnityEngine.Rendering.Universal
                     m_History.ssrDebugParams);
                 using (new ProfilingScope(cmd, s_DebugParams))
                     cmd.DispatchCompute(compute, debugKernel, screenGroupsX, screenGroupsY, viewCount);
+                m_ProducedDebugOutput = true;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 s_LastDispatchStats.debugDispatches++;
 #endif
@@ -608,18 +619,20 @@ namespace UnityEngine.Rendering.Universal
 
             if (pbr)
             {
-                // Without the denoiser, ssrPbrOriginal keeps the raw reproject/merge signal and the
-                // upsample below reads it unchanged.
+                // Screen-space PBR uses HDRP-style premultiplied accumulation; the RT branch keeps
+                // its sample-count denoiser path above.
                 if (settings.denoise.value)
                 {
-                    PushDenoiserShaderVariables(cmd, ref cameraData, denoiser, screenWidth, screenHeight, traceWidth, traceHeight, pbrHistoryValid);
-                    DispatchReflectionDenoise(cmd, denoiser, settings, depthTexture, normalTexture, motionTexture,
-                        traceGroupsX, traceGroupsY, viewCount, pbrHistoryValid, halfResolution);
+                    DispatchScreenSpacePbrAccumulation(cmd, compute, settings, depthTexture, motionTexture,
+                        traceGroupsX, traceGroupsY, viewCount, debugSpeed);
                 }
 
                 if (halfResolution)
                 {
-                    DispatchUpsample(cmd, depthTexture, m_History.ssrPbrOriginal, m_History.ssrOutput,
+                    RTHandle pbrOutput = settings.denoise.value
+                        ? m_History.ssrDenoiseIntermediate1
+                        : m_History.ssrPbrOriginal;
+                    DispatchUpsample(cmd, depthTexture, pbrOutput, m_History.ssrOutput,
                         screenWidth, screenHeight, traceWidth, traceHeight, screenGroupsX, screenGroupsY,
                         viewCount, useTextureArray);
                 }
@@ -836,6 +849,51 @@ namespace UnityEngine.Rendering.Universal
 
             using (new ProfilingScope(cmd, s_RayTrace))
                 cmd.DispatchRays(shader, "TraceSsrFullScreen", (uint)traceWidth, (uint)traceHeight, 1, null);
+        }
+
+        internal static string GetAccumulationKernelName(ScreenSpaceReflection settings, bool debug)
+        {
+            string motion = settings.speedSurfaceOnly.value && settings.speedTargetOnly.value ? "Both"
+                : settings.speedTargetOnly.value ? "TargetOnly" : "SourceOnly";
+            string rejection = !settings.enableWorldSpeedRejection.value ? "NoWorldSpeedRejection"
+                : settings.speedSmoothReject.value ? "SmoothSpeedRejection" : "HardThresholdSpeedRejection";
+            return "ScreenSpaceReflectionsAccumulate" + rejection + motion + (debug ? "Debug" : string.Empty);
+        }
+
+        void DispatchScreenSpacePbrAccumulation(
+            CommandBuffer cmd, ComputeShader compute, ScreenSpaceReflection settings,
+            RTHandle depthTexture, RTHandle motionTexture, int groupsX, int groupsY, int viewCount, bool debug)
+        {
+            bool valid = m_History.ssrPbrHasValidHistory;
+            float amount = valid && m_History.ssrPbrAccumulatedFrameCount > 3
+                ? Mathf.Pow(2f, Mathf.Lerp(0f, -7f, settings.accumulationFactor.value)) : 1f;
+            float rejection = settings.enableWorldSpeedRejection.value && !settings.speedSmoothReject.value
+                ? 1f - settings.speedRejectionParam.value : settings.speedRejectionParam.value;
+            int kernel = compute.FindKernel(GetAccumulationKernelName(settings, debug));
+            cmd.SetComputeFloatParam(compute, ScreenSpaceLightingShaderIDs.SsrAccumulationAmount, amount);
+            cmd.SetComputeFloatParam(compute, ScreenSpaceLightingShaderIDs.SsrPbrSpeedRejection, rejection);
+            cmd.SetComputeFloatParam(compute, ScreenSpaceLightingShaderIDs.SsrPbrSpeedRejectionScalerFactor,
+                Mathf.Pow(settings.speedRejectionScalerFactor.value * 0.1f, 2f));
+            cmd.SetComputeTextureParam(compute, kernel, ScreenSpaceLightingShaderIDs.SsrAccumInput, m_History.ssrPbrOriginal);
+            cmd.SetComputeTextureParam(compute, kernel, ScreenSpaceLightingShaderIDs.SsrAccumPrev,
+                valid ? m_History.GetSsrPbrHistory(m_History.ssrPbrReadSlot) : m_History.GetSsrPbrHistory(m_History.ssrPbrWriteSlot ^ 1));
+            cmd.SetComputeTextureParam(compute, kernel, ScreenSpaceLightingShaderIDs.SsrAccumTexture,
+                m_History.GetSsrPbrHistory(m_History.ssrPbrWriteSlot));
+            cmd.SetComputeTextureParam(compute, kernel, ScreenSpaceLightingShaderIDs.SsrOutputTextureRW,
+                m_History.ssrDenoiseIntermediate1);
+            cmd.SetComputeTextureParam(compute, kernel, ScreenSpaceLightingShaderIDs.SsrHitPointTexture, m_History.ssrPbrHitPoint);
+            cmd.SetComputeTextureParam(compute, kernel, ScreenSpaceLightingShaderIDs.SsrDepthTexture, depthTexture);
+            cmd.SetComputeTextureParam(compute, kernel, ScreenSpaceLightingShaderIDs.SsrMotionTexture, motionTexture);
+            if (debug)
+                cmd.SetComputeTextureParam(compute, kernel, ScreenSpaceLightingShaderIDs.SsrDebugAccumTexture, m_History.ssrDebugParams);
+            using (new ProfilingScope(cmd, s_Accumulation))
+                cmd.DispatchCompute(compute, kernel, groupsX, groupsY, viewCount);
+            m_ProducedDebugOutput |= debug;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            s_LastDispatchStats.accumulationDispatches++;
+            if (debug)
+                s_LastDispatchStats.debugDispatches++;
+#endif
         }
 
         // The reflection denoiser reuses the geometry helpers of the SSGI temporal filter, so it reads
