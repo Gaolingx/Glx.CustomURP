@@ -724,11 +724,12 @@ namespace UnityEngine.Rendering.Universal
         int m_SsrPbrSlices;
         TextureDimension m_SsrPbrDimension;
 
-        // Previous frame view projection per XR eye. URP's motion vector history stores a single
-        // matrix that alternates eyes in multipass, so a per-eye entry is required for the SSGI
-        // history validation and the SSR motion reconstruction to compare like with like.
+        // Previous and current view projections per XR eye. Multipass histories are keyed by eye;
+        // single-pass records both views in the same history entry.
         readonly Matrix4x4[] m_PreviousViewProj = new Matrix4x4[ScreenSpaceLightingXr.k_MaxViews];
+        readonly Matrix4x4[] m_CurrentViewProj = new Matrix4x4[ScreenSpaceLightingXr.k_MaxViews];
         readonly bool[] m_HasPreviousViewProj = new bool[ScreenSpaceLightingXr.k_MaxViews];
+        readonly int[] m_ViewProjFrame = new int[ScreenSpaceLightingXr.k_MaxViews];
         readonly RTHandle[] m_HistoryColorPyramids = new RTHandle[k_HistoryBufferCount];
         readonly RTHandle[] m_PreviousDepths = new RTHandle[k_HistoryBufferCount];
         readonly RTHandle[] m_PreviousNormals = new RTHandle[k_HistoryBufferCount];
@@ -784,15 +785,21 @@ namespace UnityEngine.Rendering.Universal
             return true;
         }
 
-        // Recorded by the first Screen Space Lighting pass of the frame so the next frame (or the
-        // other eye in multipass, which owns a different entry) sees this camera's matrices.
-        internal void RecordViewProj(int viewIndex, Matrix4x4 viewProj)
+        // Consumers share one previous-frame snapshot even if the camera renders again this frame.
+        internal void RecordViewProj(int viewIndex, Matrix4x4 viewProj, int frameIndex)
         {
             if (viewIndex < 0 || viewIndex >= m_PreviousViewProj.Length)
                 return;
 
-            m_PreviousViewProj[viewIndex] = viewProj;
-            m_HasPreviousViewProj[viewIndex] = true;
+            if (m_ViewProjFrame[viewIndex] == frameIndex)
+                return;
+
+            bool consecutiveFrame = m_ViewProjFrame[viewIndex] >= 0 &&
+                m_ViewProjFrame[viewIndex] == frameIndex - 1;
+            m_PreviousViewProj[viewIndex] = m_CurrentViewProj[viewIndex];
+            m_HasPreviousViewProj[viewIndex] = consecutiveFrame;
+            m_CurrentViewProj[viewIndex] = viewProj;
+            m_ViewProjFrame[viewIndex] = frameIndex;
         }
 
         public void Reset(int width, int height, int frameIndex)
@@ -813,7 +820,12 @@ namespace UnityEngine.Rendering.Universal
             ResetSsgiHistory();
             ResetSsrPbrHistory();
             for (int i = 0; i < m_HasPreviousViewProj.Length; i++)
+            {
+                m_PreviousViewProj[i] = Matrix4x4.identity;
+                m_CurrentViewProj[i] = Matrix4x4.identity;
                 m_HasPreviousViewProj[i] = false;
+                m_ViewProjFrame[i] = -1;
+            }
         }
 
         // Called by the history capture pass after it recorded the current color and depth.
@@ -978,7 +990,12 @@ namespace UnityEngine.Rendering.Universal
             readPreviousDepth = null;
             readPreviousNormals = null;
             for (int i = 0; i < m_HasPreviousViewProj.Length; i++)
+            {
+                m_PreviousViewProj[i] = Matrix4x4.identity;
+                m_CurrentViewProj[i] = Matrix4x4.identity;
                 m_HasPreviousViewProj[i] = false;
+                m_ViewProjFrame[i] = -1;
+            }
         }
 
         void ReleaseSsgiResources()

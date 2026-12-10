@@ -187,12 +187,11 @@ namespace UnityEngine.Rendering.Universal
                 out _);
             history.BeginFrame();
 
-            // The frame's view projection is recorded here, before the shared depth pyramid and the
-            // consumers run, so the next frame's history validation sees this camera's matrices.
+            // Snapshot XR matrices once before consumers read the previous-frame view.
             if (cameraData.xr.enabled)
             {
                 for (int viewIndex = 0; viewIndex < viewCount; viewIndex++)
-                    history.RecordViewProj(viewIndex, ScreenSpaceLightingXr.GetViewProjection(cameraData, viewIndex));
+                    history.RecordViewProj(viewIndex, ScreenSpaceLightingXr.GetViewProjection(cameraData, viewIndex), frameIndex);
             }
 
             var depthPyramid = ScreenSpaceDepthPyramidSystem.Acquire(

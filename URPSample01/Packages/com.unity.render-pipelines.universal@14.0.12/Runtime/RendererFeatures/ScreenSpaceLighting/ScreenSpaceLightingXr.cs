@@ -53,6 +53,17 @@ namespace UnityEngine.Rendering.Universal
             return cameraData.GetViewMatrix(viewIndex).inverse.GetColumn(3);
         }
 
+        internal static bool HasPreviousViewProjections(ScreenSpaceLightingXrViewConstants[] views, int viewCount)
+        {
+            for (int viewIndex = 0; viewIndex < viewCount; viewIndex++)
+            {
+                if (!views[viewIndex].hasPreviousViewProj)
+                    return false;
+            }
+
+            return true;
+        }
+
         internal static void FillViewConstants(
             in CameraData cameraData,
             int viewCount,

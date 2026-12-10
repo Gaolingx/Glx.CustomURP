@@ -86,6 +86,67 @@ namespace UnityEditor.Rendering.Universal.Tests
         }
 
         [Test]
+        public void ViewProjectionRollsPreviousOncePerConsecutiveFrame()
+        {
+            var first = Matrix4x4.Translate(new Vector3(1f, 0f, 0f));
+            var second = Matrix4x4.Translate(new Vector3(2f, 0f, 0f));
+            var duplicate = Matrix4x4.Translate(new Vector3(3f, 0f, 0f));
+
+            m_History.RecordViewProj(0, first, 10);
+            Assert.IsFalse(m_History.TryGetPreviousViewProj(0, out _));
+
+            m_History.RecordViewProj(0, second, 11);
+            Assert.IsTrue(m_History.TryGetPreviousViewProj(0, out var previous));
+            Assert.AreEqual(first, previous);
+
+            m_History.RecordViewProj(0, duplicate, 11);
+            Assert.IsTrue(m_History.TryGetPreviousViewProj(0, out previous));
+            Assert.AreEqual(first, previous);
+
+            m_History.RecordViewProj(0, duplicate, 13);
+            Assert.IsFalse(m_History.TryGetPreviousViewProj(0, out _));
+        }
+
+        [Test]
+        public void ViewProjectionResetInvalidatesPreviousFrame()
+        {
+            m_History.RecordViewProj(0, Matrix4x4.identity, 10);
+            m_History.RecordViewProj(0, Matrix4x4.Translate(Vector3.right), 11);
+
+            m_History.Reset(320, 180, 12);
+
+            Assert.IsFalse(m_History.TryGetPreviousViewProj(0, out _));
+        }
+
+        [Test]
+        public void ViewProjectionHistoryIsIsolatedPerEye()
+        {
+            m_History.RecordViewProj(0, Matrix4x4.identity, 10);
+            m_History.RecordViewProj(1, Matrix4x4.Translate(Vector3.up), 10);
+            m_History.RecordViewProj(0, Matrix4x4.Translate(Vector3.right), 11);
+
+            Assert.IsTrue(m_History.TryGetPreviousViewProj(0, out var previousLeft));
+            Assert.AreEqual(Matrix4x4.identity, previousLeft);
+            Assert.IsFalse(m_History.TryGetPreviousViewProj(1, out _));
+
+            m_History.RecordViewProj(1, Matrix4x4.Translate(Vector3.up * 2f), 11);
+            Assert.IsTrue(m_History.TryGetPreviousViewProj(1, out var previousRight));
+            Assert.AreEqual(Matrix4x4.Translate(Vector3.up), previousRight);
+        }
+
+        [Test]
+        public void XrHistoryValidityRequiresPreviousMatricesForEveryView()
+        {
+            var views = new ScreenSpaceLightingXrViewConstants[2];
+            views[0].hasPreviousViewProj = true;
+
+            Assert.IsFalse(ScreenSpaceLightingXr.HasPreviousViewProjections(views, 2));
+
+            views[1].hasPreviousViewProj = true;
+            Assert.IsTrue(ScreenSpaceLightingXr.HasPreviousViewProjections(views, 2));
+        }
+
+        [Test]
         public void SameSizeKeepsResourcesAndSizeChangeReallocates()
         {
             m_History.BeginFrame();

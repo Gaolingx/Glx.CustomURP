@@ -438,7 +438,9 @@ namespace UnityEngine.Rendering.Universal
             float thicknessBias = -near / (far - near) * (thickness * thicknessScale);
             // HDRP uses RayTracingFrameIndex(hdCamera, 16) for SSGI, i.e. frameCount % 16.
             int frameIndex = Time.frameCount % 16;
-            float historyValidity = m_History.ssgiHasValidHistory ? 1.0f : 0.0f;
+            bool hasPreviousViewProj = !cameraData.xr.enabled ||
+                ScreenSpaceLightingXr.HasPreviousViewProjections(m_XrViews, viewCount);
+            float historyValidity = m_History.ssgiHasValidHistory && hasPreviousViewProj ? 1.0f : 0.0f;
             int historyReadSlot = m_History.ssgiHasValidHistory ? m_History.ssgiReadSlot : (m_History.ssgiWriteSlot ^ 1);
 
             // Trace + reproject.

@@ -472,7 +472,8 @@ namespace UnityEngine.Rendering.Universal
                             SetKeyword(denoiser, ScreenSpaceLightingShaderIDs.SsgiNormalsOctKeyword, octNormals);
                             cmd.SetComputeIntParam(denoiser, ScreenSpaceLightingShaderIDs.SsrGbufferSmoothnessFlag,
                                 gbufferNormals ? 1 : 0);
-                            bool pbrHistoryValid = m_History.ssrPbrHasValidHistory;
+                            bool pbrHistoryValid = m_History.ssrPbrHasValidHistory &&
+                                (!cameraData.xr.enabled || ScreenSpaceLightingXr.HasPreviousViewProjections(m_XrViews, viewCount));
                             PushDenoiserShaderVariables(cmd, ref cameraData, denoiser, screenWidth, screenHeight,
                                 traceWidth, traceHeight, pbrHistoryValid);
                             DispatchReflectionDenoise(cmd, denoiser, settings, depthTexture, normalTexture,
@@ -609,7 +610,8 @@ namespace UnityEngine.Rendering.Universal
             }
 #endif
 
-            bool pbrHistoryValid = pbr && m_History.ssrPbrHasValidHistory;
+            bool pbrHistoryValid = pbr && m_History.ssrPbrHasValidHistory &&
+                (!cameraData.xr.enabled || ScreenSpaceLightingXr.HasPreviousViewProjections(m_XrViews, viewCount));
             var cb = CreateShaderVariables(ref cameraData, settings, screenWidth, screenHeight, traceWidth, traceHeight, pbrHistoryValid);
             PushShaderVariables(cmd, compute, cb);
             cmd.SetComputeVectorParam(compute, ScreenSpaceLightingShaderIDs.SsrMotionScale,
@@ -688,7 +690,7 @@ namespace UnityEngine.Rendering.Universal
                 if (settings.denoise.value)
                 {
                     DispatchScreenSpacePbrAccumulation(cmd, compute, settings, depthTexture, motionTexture,
-                        traceGroupsX, traceGroupsY, viewCount, debugSpeed);
+                        traceGroupsX, traceGroupsY, viewCount, debugSpeed, pbrHistoryValid);
                 }
 
                 if (halfResolution)
@@ -756,8 +758,10 @@ namespace UnityEngine.Rendering.Universal
             SetKeyword(compute, ScreenSpaceLightingShaderIDs.SsrHalfResKeyword, halfResolution);
             SetKeyword(compute, ScreenSpaceLightingShaderIDs.SsgiBlueNoiseKeyword, m_Resources.hasSsrBlueNoise);
 
+            bool pbrHistoryValid = m_History.ssrPbrHasValidHistory &&
+                (!cameraData.xr.enabled || ScreenSpaceLightingXr.HasPreviousViewProjections(m_XrViews, viewCount));
             var cb = CreateShaderVariables(ref cameraData, settings, screenWidth, screenHeight,
-                traceWidth, traceHeight, m_History.ssrPbrHasValidHistory);
+                traceWidth, traceHeight, pbrHistoryValid);
             // HDRP's mixed march has its own step budget (rayMaxIterationsRT): the pixels it leaves
             // unresolved are handed to hardware rays, so it must not pay the full SSR iteration count.
             cb._SsrRayMarchingParams.x = Mathf.Max(1, settings.mixedRayMaxIterations.value);
@@ -933,9 +937,10 @@ namespace UnityEngine.Rendering.Universal
 
         void DispatchScreenSpacePbrAccumulation(
             CommandBuffer cmd, ComputeShader compute, ScreenSpaceReflection settings,
-            RTHandle depthTexture, RTHandle motionTexture, int groupsX, int groupsY, int viewCount, bool debug)
+            RTHandle depthTexture, RTHandle motionTexture, int groupsX, int groupsY, int viewCount,
+            bool debug, bool historyValid)
         {
-            bool valid = m_History.ssrPbrHasValidHistory;
+            bool valid = historyValid;
             float amount = valid && m_History.ssrPbrAccumulatedFrameCount > 3
                 ? Mathf.Pow(2f, Mathf.Lerp(0f, -7f, settings.accumulationFactor.value)) : 1f;
             float rejection = settings.enableWorldSpeedRejection.value && !settings.speedSmoothReject.value
