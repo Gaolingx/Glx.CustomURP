@@ -52,6 +52,9 @@ namespace UnityEngine.Rendering.Universal
         [SerializeField, Tooltip("Trace opaque reflections against registered scene meshes instead of the screen space march, at full or half resolution. Requires hardware ray tracing support. When enabled, rayTracingSamples rays are traced per pixel per frame and the volume algorithm only selects the screen-space fallback used when the device cannot trace.")]
         internal bool rayTracingReflections = false;
 
+        [SerializeField, Tooltip("Run opaque screen-space reflections on the async compute queue when async compute and graphics fences are supported. Ray tracing and XR use the graphics queue.")]
+        internal bool ssrAsyncCompute = true;
+
         [SerializeField, Range(1, 32), Tooltip("Ray-traced reflection samples per pixel per frame. Every trace pixel is ray traced each frame; the reflection denoiser accumulates the samples across frames.")]
         internal int rayTracingSamples = 1;
 

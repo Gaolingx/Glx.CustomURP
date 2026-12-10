@@ -1,10 +1,4 @@
-// Bilateral upsampling for the half resolution Screen Space Global Illumination result.
-// Ported from HDRP 14.0.12 Runtime/Lighting/ScreenSpaceLighting/BilateralUpsample.compute.
-// The HDRP 6x6 LDS neighbourhood and the precomputed tap tables are replaced by a direct 2x2
-// depth weighted fetch: a full resolution pixel only reads the low resolution texels it overlaps,
-// and the depth term rejects texels that belong to a different surface. The signal is RGBA, where
-// alpha carries the SSGI validity weight, so it is filtered with the same weights.
-// BoxUpSampleColor is the depth-unaware variant selected by the volume's bilateral upsample switch.
+// Adapted from HDRP 14.0.12 BilateralUpSampleColorHalf; alpha retains the SSL replacement coverage.
 #pragma kernel BilateralUpSampleColor
 #pragma kernel BoxUpSampleColor
 
@@ -14,6 +8,7 @@
 
 #define SSGI_UPSAMPLE_TILE_SIZE 8
 #define SSGI_UPSAMPLE_TOLERANCE 1e-5
+#define SSGI_UPSAMPLE_NOISE_FILTER_STRENGTH 0.99999999
 
 SSGI_TEXTURE2D_FLOAT(_SsgiDepthTexture);
 SSGI_TEXTURE2D_FLOAT4(_SsgiLowResolutionTexture);
@@ -22,50 +17,69 @@ SSGI_RW_TEXTURE2D_FLOAT4(_SsgiUpsampledTextureRW);
 #define _SsgiResolutionMultiplier _SsgiTemporalParams.x
 #define _SsgiInvResolutionMultiplier _SsgiTemporalParams.y
 
+static const int2 k_TapOffsets[16] =
+{
+    int2(-1, -1), int2(0, -1), int2(-1, 0), int2(0, 0),
+    int2(0, -1), int2(1, -1), int2(0, 0), int2(1, 0),
+    int2(-1, 0), int2(0, 0), int2(-1, 1), int2(0, 1),
+    int2(0, 0), int2(1, 0), int2(0, 1), int2(1, 1)
+};
+
+static const float4 k_DistanceBasedWeights[4] =
+{
+    float4(0.324652, 0.535261, 0.535261, 0.882497),
+    float4(0.535261, 0.324652, 0.882497, 0.535261),
+    float4(0.535261, 0.882497, 0.324652, 0.535261),
+    float4(0.882497, 0.535261, 0.535261, 0.324652)
+};
+
+groupshared float4 gs_SsgiUpsampleLighting[36];
+groupshared float gs_SsgiUpsampleDepth[36];
+
 [numthreads(SSGI_UPSAMPLE_TILE_SIZE, SSGI_UPSAMPLE_TILE_SIZE, 1)]
-void BilateralUpSampleColor(uint3 dispatchThreadId : SV_DispatchThreadID)
+void BilateralUpSampleColor(uint3 dispatchThreadId : SV_DispatchThreadID,
+    uint groupIndex : SV_GroupIndex, uint2 groupThreadId : SV_GroupThreadID, uint2 groupId : SV_GroupID)
 {
     SSGI_ASSIGN_VIEW_INDEX(dispatchThreadId.z);
+
+    if (groupIndex < 36)
+    {
+        int2 lowCoord = (int2)(groupId * (SSGI_UPSAMPLE_TILE_SIZE / 2)) - 1 +
+            int2(groupIndex % 6, groupIndex / 6);
+        lowCoord = clamp(lowCoord, int2(0, 0), (int2)_SsgiTraceSize.xy - 1);
+        gs_SsgiUpsampleLighting[groupIndex] = SSGI_LOAD(_SsgiLowResolutionTexture, lowCoord);
+        uint2 depthCoord = min((uint2)lowCoord * 2u, (uint2)_SsgiScreenSize.xy - 1u);
+        gs_SsgiUpsampleDepth[groupIndex] = SSGI_LOAD(_SsgiDepthTexture, depthCoord);
+    }
+
+    GroupMemoryBarrierWithGroupSync();
 
     uint2 coord = dispatchThreadId.xy;
     if (any(coord >= (uint2)_SsgiScreenSize.xy))
         return;
 
-    float hiDepth = SSGI_LOAD(_SsgiDepthTexture, coord);
-    float2 lowResPixel = (float2)coord * _SsgiResolutionMultiplier;
-    int2 base = (int2)floor(lowResPixel - 0.5);
-    int2 maxLow = (int2)_SsgiTraceSize.xy - 1;
-
+    float highDepth = SSGI_LOAD(_SsgiDepthTexture, coord);
+    uint subRegion = (coord.x & 1u) + (coord.y & 1u) * 2u;
+    float4 spatialWeights = k_DistanceBasedWeights[subRegion];
     float4 weightedSum = 0.0;
     float weightSum = 0.0;
-
-    [unroll] for (int y = 0; y < 2; y++)
+    [unroll] for (uint tap = 0; tap < 4; ++tap)
     {
-        [unroll] for (int x = 0; x < 2; x++)
-        {
-            int2 lowCoord = clamp(base + int2(x, y), int2(0, 0), maxLow);
-            float4 lowValue = SSGI_LOAD(_SsgiLowResolutionTexture, lowCoord);
-
-            uint2 lowDepthCoord = (uint2)((float2)lowCoord * _SsgiInvResolutionMultiplier);
-            lowDepthCoord = min(lowDepthCoord, (uint2)_SsgiScreenSize.xy - 1u);
-            float lowDepth = SSGI_LOAD(_SsgiDepthTexture, lowDepthCoord);
-
-            float2 lowCenter = ((float2)lowCoord + 0.5) * _SsgiInvResolutionMultiplier;
-            float2 delta = ((float2)coord + 0.5) - lowCenter;
-            float spatialWeight = exp(-dot(delta, delta) * 0.5);
-            float depthWeight = 1.0 / (abs(hiDepth - lowDepth) + SSGI_UPSAMPLE_TOLERANCE);
-
-            float w = spatialWeight * depthWeight;
-            weightedSum += lowValue * w;
-            weightSum += w;
-        }
+        int2 cacheCoord = (int2)(groupThreadId / 2u + 1u) + k_TapOffsets[subRegion * 4u + tap];
+        uint address = (uint)(cacheCoord.x + cacheCoord.y * 6);
+        float weight = spatialWeights[tap] /
+            (abs(highDepth - gs_SsgiUpsampleDepth[address]) + SSGI_UPSAMPLE_TOLERANCE);
+        weightedSum += max(gs_SsgiUpsampleLighting[address], 0.0) * weight;
+        weightSum += weight;
     }
 
-    float4 result = weightSum > 0.0 ? weightedSum / weightSum : float4(0.0, 0.0, 0.0, 0.0);
-    SSGI_STORE(_SsgiUpsampledTextureRW, coord, result);
+    float3 color = (weightedSum.rgb + SSGI_UPSAMPLE_NOISE_FILTER_STRENGTH) /
+        (weightSum + SSGI_UPSAMPLE_NOISE_FILTER_STRENGTH);
+    // HDRP's radiance regularizer must not create coverage on an SSR miss.
+    float coverage = saturate(weightedSum.a / weightSum);
+    SSGI_STORE(_SsgiUpsampledTextureRW, coord, float4(color, coverage));
 }
 
-// Depth-unaware 2x2 box upsample. Selected when the volume disables the bilateral filter.
 [numthreads(SSGI_UPSAMPLE_TILE_SIZE, SSGI_UPSAMPLE_TILE_SIZE, 1)]
 void BoxUpSampleColor(uint3 dispatchThreadId : SV_DispatchThreadID)
 {

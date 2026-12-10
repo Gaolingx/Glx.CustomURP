@@ -151,6 +151,130 @@ namespace UnityEditor.Rendering.Universal.Tests
             Assert.AreEqual(9 * 16 + 1 * 64, System.Runtime.InteropServices.Marshal.SizeOf<ScreenSpaceLightingSsgiShaderVariables>());
         }
 
+        [TestCase(18, 10, false)]
+        [TestCase(17, 9, false)]
+        [TestCase(1, 1, false)]
+        [TestCase(17, 9, true)]
+        public void BilateralUpsampleMatchesHdrpTapsAcrossTileEdges(int width, int height, bool array)
+        {
+            if (!SystemInfo.supportsComputeShaders || !SystemInfo.supportsAsyncGPUReadback ||
+                (array && !SystemInfo.supports2DArrayTextures))
+                Assert.Ignore("GPU compute readback is required.");
+
+            int lowWidth = Mathf.Max(1, width / 2);
+            int lowHeight = Mathf.Max(1, height / 2);
+            int slices = array ? 2 : 1;
+            var lowPixels = new Color[slices][];
+            var depthPixels = new Color[slices][];
+            for (int slice = 0; slice < slices; ++slice)
+            {
+                lowPixels[slice] = new Color[lowWidth * lowHeight];
+                depthPixels[slice] = new Color[width * height];
+                for (int y = 0; y < lowHeight; ++y)
+                for (int x = 0; x < lowWidth; ++x)
+                    lowPixels[slice][y * lowWidth + x] =
+                        new Color(0.2f + x * 0.13f, 0.1f + y * 0.17f, 0.4f + slice, slice == 0 ? 0f : 0.7f);
+                for (int y = 0; y < height; ++y)
+                for (int x = 0; x < width; ++x)
+                    depthPixels[slice][y * width + x] =
+                        new Color(x < width / 2 ? 0.2f : 0.8f, 0, 0, 0);
+            }
+
+            Texture low;
+            Texture depth;
+            if (array)
+            {
+                var lowArray = new Texture2DArray(lowWidth, lowHeight, slices, TextureFormat.RGBAFloat, false, true);
+                var depthArray = new Texture2DArray(width, height, slices, TextureFormat.RFloat, false, true);
+                for (int slice = 0; slice < slices; ++slice)
+                {
+                    lowArray.SetPixels(lowPixels[slice], slice);
+                    depthArray.SetPixels(depthPixels[slice], slice);
+                }
+                lowArray.Apply();
+                depthArray.Apply();
+                low = lowArray;
+                depth = depthArray;
+            }
+            else
+            {
+                var lowTexture = new Texture2D(lowWidth, lowHeight, TextureFormat.RGBAFloat, false, true);
+                var depthTexture = new Texture2D(width, height, TextureFormat.RFloat, false, true);
+                lowTexture.SetPixels(lowPixels[0]);
+                depthTexture.SetPixels(depthPixels[0]);
+                lowTexture.Apply();
+                depthTexture.Apply();
+                low = lowTexture;
+                depth = depthTexture;
+            }
+
+            var descriptor = new RenderTextureDescriptor(width, height, RenderTextureFormat.ARGBFloat, 0)
+            {
+                enableRandomWrite = true,
+                dimension = array ? TextureDimension.Tex2DArray : TextureDimension.Tex2D,
+                volumeDepth = slices
+            };
+            var output = new RenderTexture(descriptor);
+            output.Create();
+            var shader = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<ComputeShader>(
+                UniversalRenderPipelineAsset.packagePath + "/Shaders/Utils/ScreenSpaceCommon/BilateralUpsample.compute"));
+            try
+            {
+                if (array) shader.EnableKeyword("SSL_XR_ARRAY");
+                else shader.DisableKeyword("SSL_XR_ARRAY");
+                int kernel = shader.FindKernel("BilateralUpSampleColor");
+                shader.SetVector("_SsgiScreenSize", new Vector4(width, height, 1f / width, 1f / height));
+                shader.SetVector("_SsgiTraceSize", new Vector4(lowWidth, lowHeight, 1f / lowWidth, 1f / lowHeight));
+                shader.SetTexture(kernel, "_SsgiDepthTexture", depth);
+                shader.SetTexture(kernel, "_SsgiLowResolutionTexture", low);
+                shader.SetTexture(kernel, "_SsgiUpsampledTextureRW", output);
+                shader.Dispatch(kernel, (width + 7) / 8, (height + 7) / 8, slices);
+                var request = AsyncGPUReadback.Request(output, 0, TextureFormat.RGBAFloat);
+                request.WaitForCompletion();
+                Assert.IsFalse(request.hasError);
+                for (int slice = 0; slice < slices; ++slice)
+                {
+                    var actual = request.GetData<Color>(slice);
+                    for (int y = 0; y < height; ++y)
+                    for (int x = 0; x < width; ++x)
+                    {
+                        Color sum = Color.clear;
+                        float weights = 0f;
+                        float highDepth = depthPixels[slice][y * width + x].r;
+                        for (int dy = 0; dy < 2; ++dy)
+                        for (int dx = 0; dx < 2; ++dx)
+                        {
+                            int ox = dx + (x % 2 == 0 ? -1 : 0);
+                            int oy = dy + (y % 2 == 0 ? -1 : 0);
+                            int lx = Mathf.Clamp(x / 2 + ox, 0, lowWidth - 1);
+                            int ly = Mathf.Clamp(y / 2 + oy, 0, lowHeight - 1);
+                            float distanceX = ox - (x % 2 == 0 ? -0.25f : 0.25f);
+                            float distanceY = oy - (y % 2 == 0 ? -0.25f : 0.25f);
+                            float spatial = Mathf.Exp(-distanceX * distanceX - distanceY * distanceY);
+                            float weight = spatial / (Mathf.Abs(highDepth - depthPixels[slice][ly * 2 * width + lx * 2].r) + 1e-5f);
+                            sum += lowPixels[slice][ly * lowWidth + lx] * weight;
+                            weights += weight;
+                        }
+                        Color expected = (sum + new Color(1, 1, 1, 0)) / (weights + 1f);
+                        expected.a = sum.a / weights;
+                        Color pixel = actual[y * width + x];
+                        for (int channel = 0; channel < 4; ++channel)
+                            Assert.AreEqual(expected[channel], pixel[channel], 2e-5f, $"({x},{y}) slice={slice} channel={channel}");
+                    }
+                }
+                foreach (var message in ShaderUtil.GetComputeShaderMessages(shader))
+                    if (message.severity == ShaderCompilerMessageSeverity.Error)
+                        Assert.Fail(message.message);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(shader);
+                UnityEngine.Object.DestroyImmediate(output);
+                UnityEngine.Object.DestroyImmediate(depth);
+                UnityEngine.Object.DestroyImmediate(low);
+            }
+        }
+
         [Test]
         public void FeatureEnqueuesSsgiPassForEveryVolumeToggle()
         {

@@ -189,6 +189,53 @@ namespace Unity.ScreenSpaceLighting.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator OpaqueSsrAsyncMatchesSynchronousOutput([ValueSource(nameof(Modes))] string mode)
+        {
+            if (!SystemInfo.supportsAsyncCompute || !SystemInfo.supportsGraphicsFence)
+                Assert.Ignore("The graphics backend does not support async compute and graphics fences.");
+
+            yield return SetUpRig(mode);
+            var settings = ReadMember(m_Ssl, "settings");
+            var asyncField = settings.GetType().GetField("ssrAsyncCompute", InstanceFlags);
+            bool previousAsync = (bool)asyncField.GetValue(settings);
+            try
+            {
+                SetEffects(false, true, false, false);
+                m_Ssr.enabledTransparent.Override(false);
+                m_Ssr.fullResolution.Override(false);
+                var pass = ReadMember(m_Ssl, "ssrPass");
+                foreach (var algorithm in new[] { ScreenSpaceReflectionAlgorithm.Approximation, ScreenSpaceReflectionAlgorithm.PBRAccumulation })
+                {
+                    m_Ssr.usedAlgorithm.Override(algorithm);
+                    m_Ssr.biasFactor.Override(1f);
+                    m_Ssr.speedRejectionParam.Override(1f);
+                    asyncField.SetValue(settings, false);
+                    m_CameraData.resetHistory = true;
+                    yield return RenderFrames(WarmupFrames);
+                    var reference = ReadPixels();
+                    Assert.IsFalse((bool)ReadMember(pass, "ranAsync"));
+
+                    asyncField.SetValue(settings, true);
+                    m_CameraData.resetHistory = true;
+                    yield return RenderFrames(WarmupFrames);
+                    var actual = ReadPixels();
+                    Assert.AreEqual(SystemInfo.supportsAsyncCompute && SystemInfo.supportsGraphicsFence,
+                        (bool)ReadMember(pass, "ranAsync"));
+                    Assert.AreEqual(0, Count(actual, IsNonFinite));
+                    for (int pixel = 0; pixel < actual.Length; ++pixel)
+                    for (int channel = 0; channel < 3; ++channel)
+                        Assert.AreEqual(reference[pixel][channel], actual[pixel][channel], 0.002f,
+                            $"{mode} {algorithm} pixel={pixel} channel={channel}");
+                }
+            }
+            finally
+            {
+                asyncField.SetValue(settings, previousAsync);
+                TearDownRig();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SameFrameGeometryChangeRebuildsDepth([ValueSource(nameof(Modes))] string mode)
         {
             yield return SetUpRig(mode);

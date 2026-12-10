@@ -91,6 +91,21 @@ namespace UnityEditor.Rendering.Universal.Tests
         }
 
         [Test]
+        public void AsyncComputeRequiresSupportedQueuesAndScreenSpaceMono()
+        {
+            for (int mask = 0; mask < 32; ++mask)
+            {
+                bool requested = (mask & 1) != 0;
+                bool compute = (mask & 2) != 0;
+                bool fence = (mask & 4) != 0;
+                bool rt = (mask & 8) != 0;
+                bool xr = (mask & 16) != 0;
+                Assert.AreEqual(mask == 7,
+                    ScreenSpaceLightingSsrPass.CanRunAsync(requested, compute, fence, rt, xr), $"mask={mask}");
+            }
+        }
+
+        [Test]
         public void SsrTracingModeDefaultsToRayTracedOnly()
         {
             var settings = new ScreenSpaceLightingSettings();

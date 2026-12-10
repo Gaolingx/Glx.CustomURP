@@ -32,6 +32,7 @@ namespace UnityEngine.Rendering.Universal
         public override void Execute(ScriptableRenderContext context, ref RenderingData renderingData)
         {
             var cmd = renderingData.commandBuffer;
+            m_SsrPass?.WaitForCompletion(cmd);
             using (new ProfilingScope(cmd, s_ProfilingSampler))
             {
                 var stack = VolumeManager.instance != null ? VolumeManager.instance.stack : null;

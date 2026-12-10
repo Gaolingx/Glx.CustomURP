@@ -96,6 +96,25 @@ namespace UnityEngine.Rendering.Universal
             m_Scene != null && m_Snapshot != null && m_Resources != null &&
             m_Resources.rayTracingSsr != null && m_Settings != null && m_Settings.rayTracingSamples > 0;
 
+        GraphicsFence m_AsyncFence;
+        bool m_AsyncPending;
+        internal bool ranAsync { get; private set; }
+
+        internal static bool CanRunAsync(bool requested, bool supportsAsyncCompute, bool supportsGraphicsFence,
+            bool rayTraced, bool xr)
+        {
+            return requested && supportsAsyncCompute && supportsGraphicsFence && !rayTraced && !xr;
+        }
+
+        internal void WaitForCompletion(CommandBuffer cmd)
+        {
+            if (!m_AsyncPending)
+                return;
+
+            cmd.WaitOnAsyncGraphicsFence(m_AsyncFence, SynchronisationStageFlags.AllGPUOperations);
+            m_AsyncPending = false;
+        }
+
         // The hit shading reads one irradiance value, so publish the SH average as irradiance
         // (SH * PI) once per camera. Only the ray traced path consumes it.
         void PushHitAmbient(CommandBuffer cmd)
@@ -307,6 +326,8 @@ namespace UnityEngine.Rendering.Universal
 #if UNITY_EDITOR
             s_EditorExecuteCount++;
 #endif
+            WaitForCompletion(renderingData.commandBuffer);
+            ranAsync = false;
             m_ProducedOutput = false;
             m_ProducedDebugOutput = false;
             m_OutputTexture = null;
@@ -403,60 +424,95 @@ namespace UnityEngine.Rendering.Universal
             bool denoiseFrame = pbr && settings.denoise.value && motionTexture != null;
 
             var cmd = renderingData.commandBuffer;
-            // P1 ambient: GlxHitLowFrequencyIrradiance reads _GlxHitAmbientIrradiance, which nothing
-            // published, so reflection hits were shaded without the ambient the raster path has.
-            // SampleSH returns the clamped-cosine convolution already divided by PI; the hit kernel
-            // divides by PI again, so feed it the irradiance (SH * PI). One omnidirectional value is
-            // the P1 low-frequency stand-in; P2 replaces it with the probe/sky hierarchy.
-            PushHitAmbient(cmd);
-            using (new ProfilingScope(cmd, s_ProfilingSampler))
+            bool useAsync = CanRunAsync(m_Settings != null && m_Settings.ssrAsyncCompute,
+                SystemInfo.supportsAsyncCompute, SystemInfo.supportsGraphicsFence, rayTraced, cameraData.xr.enabled);
+            CommandBuffer asyncCmd = null;
+            if (useAsync)
             {
-                if (rayTraced)
+                var inputsReady = cmd.CreateGraphicsFence(GraphicsFenceType.AsyncQueueSynchronisation,
+                    SynchronisationStageFlags.AllGPUOperations);
+                context.ExecuteCommandBuffer(cmd);
+                cmd.Clear();
+                asyncCmd = CommandBufferPool.Get("Opaque SSR Async");
+                asyncCmd.SetExecutionFlags(CommandBufferExecutionFlags.AsyncCompute);
+                asyncCmd.WaitOnAsyncGraphicsFence(inputsReady, SynchronisationStageFlags.ComputeProcessing);
+                cmd = asyncCmd;
+            }
+
+            try
+            {
+                // P1 ambient: GlxHitLowFrequencyIrradiance reads _GlxHitAmbientIrradiance, which nothing
+                // published, so reflection hits were shaded without the ambient the raster path has.
+                // SampleSH returns the clamped-cosine convolution already divided by PI; the hit kernel
+                // divides by PI again, so feed it the irradiance (SH * PI). One omnidirectional value is
+                // the P1 low-frequency stand-in; P2 replaces it with the probe/sky hierarchy.
+                PushHitAmbient(cmd);
+                using (new ProfilingScope(cmd, s_ProfilingSampler))
                 {
-                    bool screenSpaceFirst = ResolveScreenSpaceFirst(motionTexture);
-                    if (screenSpaceFirst)
-                        DispatchScreenSpaceFirstTrace(cmd, ref cameraData, settings, depthTexture,
-                            normalTexture, screenWidth, screenHeight, traceWidth, traceHeight, viewCount,
-                            useTextureArray, octNormals, gbufferNormals, halfResolution);
-                    DispatchRayTraced(cmd, ref cameraData, settings, depthTexture, normalTexture,
-                        screenWidth, screenHeight, traceWidth, traceHeight, octNormals, gbufferNormals,
-                        screenSpaceFirst, m_History.readColorPyramid, motionTexture);
+                    if (rayTraced)
+                    {
+                        bool screenSpaceFirst = ResolveScreenSpaceFirst(motionTexture);
+                        if (screenSpaceFirst)
+                            DispatchScreenSpaceFirstTrace(cmd, ref cameraData, settings, depthTexture,
+                                normalTexture, screenWidth, screenHeight, traceWidth, traceHeight, viewCount,
+                                useTextureArray, octNormals, gbufferNormals, halfResolution);
+                        DispatchRayTraced(cmd, ref cameraData, settings, depthTexture, normalTexture,
+                            screenWidth, screenHeight, traceWidth, traceHeight, octNormals, gbufferNormals,
+                            screenSpaceFirst, m_History.readColorPyramid, motionTexture);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-                    LogTracingMode(screenSpaceFirst);
+                        LogTracingMode(screenSpaceFirst);
 #endif
 
-                    if (denoiseFrame)
-                    {
-                        var denoiser = m_Resources.ssrReflectionDenoiserCompute;
-                        // The raygen selects its octahedron branch with a reflected integer flag, but
-                        // the denoiser is a compute kernel and still uses the keyword, like the screen
-                        // space Dispatch path.
-                        SetKeyword(denoiser, ScreenSpaceLightingShaderIDs.SsgiNormalsOctKeyword, octNormals);
-                        cmd.SetComputeIntParam(denoiser, ScreenSpaceLightingShaderIDs.SsrGbufferSmoothnessFlag,
-                            gbufferNormals ? 1 : 0);
-                        bool pbrHistoryValid = m_History.ssrPbrHasValidHistory;
-                        PushDenoiserShaderVariables(cmd, ref cameraData, denoiser, screenWidth, screenHeight,
-                            traceWidth, traceHeight, pbrHistoryValid);
-                        DispatchReflectionDenoise(cmd, denoiser, settings, depthTexture, normalTexture,
-                            motionTexture, ScreenSpaceLightingRenderUtils.DivideRoundUp(traceWidth, k_TileSize),
-                            ScreenSpaceLightingRenderUtils.DivideRoundUp(traceHeight, k_TileSize), viewCount,
-                            pbrHistoryValid, halfResolution);
-                    }
+                        if (denoiseFrame)
+                        {
+                            var denoiser = m_Resources.ssrReflectionDenoiserCompute;
+                            // The raygen selects its octahedron branch with a reflected integer flag, but
+                            // the denoiser is a compute kernel and still uses the keyword, like the screen
+                            // space Dispatch path.
+                            SetKeyword(denoiser, ScreenSpaceLightingShaderIDs.SsgiNormalsOctKeyword, octNormals);
+                            cmd.SetComputeIntParam(denoiser, ScreenSpaceLightingShaderIDs.SsrGbufferSmoothnessFlag,
+                                gbufferNormals ? 1 : 0);
+                            bool pbrHistoryValid = m_History.ssrPbrHasValidHistory;
+                            PushDenoiserShaderVariables(cmd, ref cameraData, denoiser, screenWidth, screenHeight,
+                                traceWidth, traceHeight, pbrHistoryValid);
+                            DispatchReflectionDenoise(cmd, denoiser, settings, depthTexture, normalTexture,
+                                motionTexture, ScreenSpaceLightingRenderUtils.DivideRoundUp(traceWidth, k_TileSize),
+                                ScreenSpaceLightingRenderUtils.DivideRoundUp(traceHeight, k_TileSize), viewCount,
+                                pbrHistoryValid, halfResolution);
+                        }
 
-                    if (halfResolution)
+                        if (halfResolution)
+                        {
+                            DispatchUpsample(cmd, depthTexture, m_History.ssrPbrOriginal, m_History.ssrOutput,
+                                screenWidth, screenHeight, traceWidth, traceHeight,
+                                ScreenSpaceLightingRenderUtils.DivideRoundUp(screenWidth, k_TileSize),
+                                ScreenSpaceLightingRenderUtils.DivideRoundUp(screenHeight, k_TileSize),
+                                viewCount, useTextureArray);
+                        }
+                    }
+                    else
                     {
-                        DispatchUpsample(cmd, depthTexture, m_History.ssrPbrOriginal, m_History.ssrOutput,
-                            screenWidth, screenHeight, traceWidth, traceHeight,
-                            ScreenSpaceLightingRenderUtils.DivideRoundUp(screenWidth, k_TileSize),
-                            ScreenSpaceLightingRenderUtils.DivideRoundUp(screenHeight, k_TileSize),
-                            viewCount, useTextureArray);
+                        Dispatch(cmd, ref cameraData, settings, depthTexture, normalTexture, motionTexture,
+                            screenWidth, screenHeight, traceWidth, traceHeight, viewCount, useTextureArray,
+                            octNormals, gbufferNormals, pbr, halfResolution, debugParams, debugSpeed);
                     }
                 }
-                else
+
+                if (useAsync)
                 {
-                    Dispatch(cmd, ref cameraData, settings, depthTexture, normalTexture, motionTexture,
-                        screenWidth, screenHeight, traceWidth, traceHeight, viewCount, useTextureArray,
-                        octNormals, gbufferNormals, pbr, halfResolution, debugParams, debugSpeed);
+                    m_AsyncFence = cmd.CreateGraphicsFence(GraphicsFenceType.AsyncQueueSynchronisation,
+                        SynchronisationStageFlags.ComputeProcessing);
+                    context.ExecuteCommandBufferAsync(cmd, ComputeQueueType.Background);
+                    m_AsyncPending = true;
+                    ranAsync = true;
+                }
+            }
+            finally
+            {
+                if (asyncCmd != null)
+                {
+                    asyncCmd.SetExecutionFlags(CommandBufferExecutionFlags.None);
+                    CommandBufferPool.Release(asyncCmd);
                 }
             }
 

@@ -101,6 +101,83 @@ namespace UnityEditor.Rendering.Universal.Tests
         }
 
         [Test]
+        public void PbrMissKeepsZeroCoverageEvenWhenItsNeighboursHit()
+        {
+            if (!SystemInfo.supportsComputeShaders || !SystemInfo.supportsAsyncGPUReadback)
+                Assert.Ignore("GPU compute readback is required.");
+
+            const int size = 5;
+            var source = AssetDatabase.LoadAssetAtPath<ComputeShader>(UniversalRenderPipelineAsset.packagePath +
+                "/Shaders/Utils/ScreenSpaceLighting/ScreenSpaceReflections.compute");
+            var shader = UnityEngine.Object.Instantiate(source);
+            var hits = new Texture2D(size, size, TextureFormat.RGFloat, false, true);
+            var depth = new Texture2D(size, size, TextureFormat.RFloat, false, true);
+            var normals = new Texture2D(size, size, TextureFormat.RGBAFloat, false, true);
+            var motion = new Texture2D(size, size, TextureFormat.RGFloat, false, true);
+            var pyramid = new Texture2D(size, size, TextureFormat.RGBAFloat, false, true);
+            var hitPixels = new Color[size * size];
+            var depthPixels = new Color[size * size];
+            var normalPixels = new Color[size * size];
+            var colorPixels = new Color[size * size];
+            for (int i = 0; i < size * size; ++i)
+            {
+                hitPixels[i] = new Color(0.5f, 0.5f, 0, 0);
+                depthPixels[i] = new Color(0.5f, 0, 0, 0);
+                normalPixels[i] = new Color(0, 0, 1, 1);
+                colorPixels[i] = new Color(2, 1, 0.5f, 1);
+            }
+            hitPixels[12] = Color.clear;
+            hits.SetPixels(hitPixels); hits.Apply();
+            depth.SetPixels(depthPixels); depth.Apply();
+            normals.SetPixels(normalPixels); normals.Apply();
+            motion.SetPixels(new Color[size * size]); motion.Apply();
+            pyramid.SetPixels(colorPixels); pyramid.Apply();
+            var output = new RenderTexture(size, size, 0, RenderTextureFormat.ARGBFloat) { enableRandomWrite = true };
+            output.Create();
+            try
+            {
+                shader.DisableKeyword("SSL_XR_ARRAY");
+                shader.DisableKeyword("SSR_APPROX");
+                shader.DisableKeyword("SSR_HALF_RES");
+                shader.DisableKeyword("SSR_NORMALS_OCT");
+                shader.SetInt("_SsrSkipInvalidPixels", 0);
+                shader.SetInt("_SsrGbufferSmoothness", 0);
+                shader.SetVector("_SsrScreenSize", new Vector4(size, size, 1f / size, 1f / size));
+                shader.SetVector("_SsrTraceSize", new Vector4(size, size, 1f / size, 1f / size));
+                shader.SetVector("_SsrMotionScale", Vector4.one);
+                shader.SetVector("_SsrRoughnessFadeParams", new Vector4(0, 1, 1, 10));
+                shader.SetVector("_SsrColorPyramidScaleAndLimitPrev", Vector4.one);
+                shader.SetVector("_SsrCameraPositionWS", new Vector4(0, 0, 10, 1));
+                shader.SetMatrix("unity_MatrixInvVP", Matrix4x4.identity);
+                int kernel = shader.FindKernel("ScreenSpaceReflectionsReprojection");
+                shader.SetTexture(kernel, "_SsrHitPointTextureRW", hits);
+                shader.SetTexture(kernel, "_SsrDepthTexture", depth);
+                shader.SetTexture(kernel, "_SsrNormalTexture", normals);
+                shader.SetTexture(kernel, "_SsrMotionTexture", motion);
+                shader.SetTexture(kernel, "_SsrColorPyramid", pyramid);
+                shader.SetTexture(kernel, "_SsrReprojectTextureRW", output);
+                shader.Dispatch(kernel, 1, 1, 1);
+                var request = AsyncGPUReadback.Request(output, 0, TextureFormat.RGBAFloat);
+                request.WaitForCompletion();
+                Assert.IsFalse(request.hasError);
+                var pixels = request.GetData<Color>();
+                Assert.AreEqual(Color.clear, pixels[12], "A centre miss must not borrow neighbours' reflections.");
+                Assert.Greater(pixels[11].a, 0.9f, "The neighbour hit must still produce reflection coverage.");
+                Assert.Greater(pixels[11].r, 1f);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(shader);
+                UnityEngine.Object.DestroyImmediate(hits);
+                UnityEngine.Object.DestroyImmediate(depth);
+                UnityEngine.Object.DestroyImmediate(normals);
+                UnityEngine.Object.DestroyImmediate(motion);
+                UnityEngine.Object.DestroyImmediate(pyramid);
+                UnityEngine.Object.DestroyImmediate(output);
+            }
+        }
+
+        [Test]
         public void PbrResourcesCarryTheDenoiseIntermediatesAndSampleCounts()
         {
             Assert.IsFalse(m_History.ssrPbrResourcesAllocated);

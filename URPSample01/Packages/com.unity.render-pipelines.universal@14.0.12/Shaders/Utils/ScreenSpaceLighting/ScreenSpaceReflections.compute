@@ -400,87 +400,6 @@ void TRACE_KERNEL(uint3 dispatchThreadId : SV_DispatchThreadID, uint3 groupId : 
 // Reproject
 //--------------------------------------------------------------------------------------------------
 
-// PBR centre-miss filling. A PBR pixel whose own ray missed borrows from the same 3x3 cross the
-// reprojection gather walks, but only from neighbours that
-// - belong to the same surface (world position within a few pixels and a similar normal), so a
-//   silhouette or a depth step never borrows radiance from the geometry behind it,
-// - are eligible for SSR themselves, so a rough pixel stays below the fade,
-// - produced their own valid hit.
-// The filled weight is the accepted coverage times the neighbours' fade, so a filled hole stays
-// partial and a region where every ray misses still keeps the reflection probe. The neighbourhood is
-// walked in trace space; at half resolution one neighbour step equals two full resolution pixels.
-bool SsrFillMissedPixel(uint2 traceCoord, uint2 centerCoord, float centerDepth, float3 centerNormalWS, float centerRoughness,
-    out float3 radiance, out float opacity)
-{
-    radiance = 0.0;
-    opacity = 0.0;
-
-    float3 centerWS = SsrReconstructPositionWS((float2)centerCoord, centerDepth);
-    float viewDistance = length(centerWS - SSL_SSR_CAMERA_POSITION_WS);
-    float positionTolerance = 0.01 * viewDistance;
-
-    float3 outputs = 0.0;
-    float weightSum = 0.0;
-    float opacitySum = 0.0;
-
-    for (int y = -SSR_BLOCK_SAMPLE_RADIUS; y <= SSR_BLOCK_SAMPLE_RADIUS; ++y)
-    {
-        for (int x = -SSR_BLOCK_SAMPLE_RADIUS; x <= SSR_BLOCK_SAMPLE_RADIUS; ++x)
-        {
-            if (abs(x) == abs(y) && abs(x) == 1)
-                continue;
-
-            // The hit point texture follows the trace resolution, so the neighbourhood is walked in
-            // trace space. A half resolution neighbour maps to the top-left full resolution pixel
-            // of its 2x2 group for the surface acceptance tests.
-            int2 neighborTrace = int2(traceCoord) + int2(x, y);
-            if (neighborTrace.x < 0 || neighborTrace.y < 0 ||
-                neighborTrace.x >= (int)_SsrTraceSize.x || neighborTrace.y >= (int)_SsrTraceSize.y)
-                continue;
-
-            uint2 neighborTraceSS = (uint2)neighborTrace;
-            float2 neighborHit = SSGI_LOAD(_SsrHitPointTextureRW, neighborTraceSS);
-            if (!SsrIsValidHitPoint(neighborHit))
-                continue;
-
-            uint2 neighborSS = SsrGetFullResCoord(neighborTraceSS);
-            float3 neighborN;
-            float neighborRoughness;
-            if (!SsrDecodeMaterial(SSGI_LOAD(_SsrNormalTexture, neighborSS), neighborN, neighborRoughness))
-                continue;
-            if (neighborRoughness > _SsrRoughnessFadeEnd)
-                continue;
-            if (dot(neighborN, centerNormalWS) < 0.9)
-                continue;
-
-            float neighborDepth = SSGI_LOAD(_SsrDepthTexture, neighborSS);
-            if (SsgiIsBackgroundDepth(neighborDepth))
-                continue;
-
-            float3 neighborWS = SsrReconstructPositionWS((float2)neighborSS, neighborDepth);
-            if (length(neighborWS - centerWS) > positionTolerance)
-                continue;
-
-            float sampleOpacity;
-            float3 color = SsrSamplePreviousColor(neighborHit, neighborRoughness, sampleOpacity);
-            if (sampleOpacity <= 0.0)
-                continue;
-
-            outputs += color * sampleOpacity;
-            weightSum += sampleOpacity;
-            opacitySum += sampleOpacity;
-        }
-    }
-
-    if (weightSum <= 0.0)
-        return false;
-
-    radiance = outputs / weightSum;
-    // Four accepted neighbours mean the hole is fully surrounded by valid hits.
-    opacity = saturate(opacitySum * (1.0 / 4.0));
-    return true;
-}
-
 [numthreads(SSR_TILE_SIZE, SSR_TILE_SIZE, 1)]
 void REPROJECT_KERNEL(uint3 dispatchThreadId : SV_DispatchThreadID, uint3 groupId : SV_GroupID)
 {
@@ -587,18 +506,6 @@ void REPROJECT_KERNEL(uint3 dispatchThreadId : SV_DispatchThreadID, uint3 groupI
         }
     }
 
-    if (materialValid && centerOpacity <= 0.0)
-    {
-        float centerDepth = SSGI_LOAD(_SsrDepthTexture, inputCoord);
-        if (!SsgiIsBackgroundDepth(centerDepth))
-        {
-            float3 filledRadiance;
-            float filledOpacity;
-            if (SsrFillMissedPixel(traceCoord, inputCoord, centerDepth, normalWS, perceptualRoughness,
-                    filledRadiance, filledOpacity))
-                result = float4(filledRadiance, saturate(filledOpacity));
-        }
-    }
 #endif
 
     SSGI_STORE(SSR_APPROX_OUTPUT, traceCoord, result);
