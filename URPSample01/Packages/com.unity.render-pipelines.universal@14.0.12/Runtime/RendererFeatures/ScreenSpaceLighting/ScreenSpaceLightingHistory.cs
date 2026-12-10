@@ -49,6 +49,8 @@ namespace UnityEngine.Rendering.Universal
         // Screen Space Global Illumination
         // ---------------------------------------------------------------------------------------
 
+        internal const int k_SsgiPointDistributionCount = 64;
+
         internal int ssgiTraceWidth { get; private set; }
         internal int ssgiTraceHeight { get; private set; }
         internal int ssgiReadSlot { get; private set; }
@@ -67,6 +69,12 @@ namespace UnityEngine.Rendering.Universal
         internal RTHandle ssgiDenoiseIntermediate { get; private set; }
         internal RTHandle ssgiFinal { get; private set; }
         internal ComputeBuffer ssgiPointDistribution { get; private set; }
+        internal bool ssgiPointDistributionInitialized { get; private set; }
+
+        internal void MarkSsgiPointDistributionInitialized()
+        {
+            ssgiPointDistributionInitialized = true;
+        }
 
         internal RTHandle GetSsgiHistoryHF(int slot)
         {
@@ -187,7 +195,8 @@ namespace UnityEngine.Rendering.Universal
 
             ssgiDenoiseIntermediate = AllocSsgiColor(traceWidth, traceHeight, resourceDimension, viewCount, "SslSsgiDenoiseIntermediate");
 
-            ssgiPointDistribution = new ComputeBuffer(64, sizeof(float) * 2);
+            ssgiPointDistribution = new ComputeBuffer(k_SsgiPointDistributionCount, sizeof(float) * 2);
+            ssgiPointDistributionInitialized = false;
 
             ssgiResourceGeneration++;
             ResetSsgiHistory();
@@ -1034,6 +1043,7 @@ namespace UnityEngine.Rendering.Universal
                 ssgiPointDistribution.Release();
                 ssgiPointDistribution = null;
             }
+            ssgiPointDistributionInitialized = false;
 
             ssgiTraceWidth = 0;
             ssgiTraceHeight = 0;

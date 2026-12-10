@@ -101,6 +101,22 @@ namespace UnityEditor.Rendering.Universal.Tests
         }
 
         [Test]
+        public void WorldSpeedRejectionUsesCameraRelativeMotion()
+        {
+            string path = UniversalRenderPipelineAsset.packagePath +
+                "/Shaders/Utils/ScreenSpaceLighting/ScreenSpaceReflections.compute";
+            string source = File.ReadAllText(path);
+            StringAssert.Contains("float4 centerPosition = mul(SSL_INV_VIEW_PROJ, float4(0.0, 0.0, deviceDepth, 0.0));", source);
+            StringAssert.Contains("return motionPosition.xyz / motionW - centerPosition.xyz / centerW;", source);
+            StringAssert.DoesNotContain(
+                "float4 worldSurfaceMotion = mul(SSL_INV_VIEW_PROJ, float4(surfaceMotionNDC, surfaceDepth, 0.0));",
+                source);
+            StringAssert.DoesNotContain(
+                "float4 worldHitMotion = mul(SSL_INV_VIEW_PROJ, float4(hitMotionNDC, hitDepth, 0.0));",
+                source);
+        }
+
+        [Test]
         public void PbrMissKeepsZeroCoverageEvenWhenItsNeighboursHit()
         {
             if (!SystemInfo.supportsComputeShaders || !SystemInfo.supportsAsyncGPUReadback)

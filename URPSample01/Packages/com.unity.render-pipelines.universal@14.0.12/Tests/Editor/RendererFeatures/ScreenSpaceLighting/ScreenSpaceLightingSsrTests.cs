@@ -106,6 +106,18 @@ namespace UnityEditor.Rendering.Universal.Tests
         }
 
         [Test]
+        public void DeferredReceiverRoutingIsClearedDuringCleanup()
+        {
+            string setup = ReadPackageFile(
+                "Runtime/RendererFeatures/ScreenSpaceLighting/Passes/ScreenSpaceLightingSetupPass.cs");
+            string cleanup = setup.Substring(setup.IndexOf("internal sealed class ScreenSpaceLightingCleanupPass", System.StringComparison.Ordinal));
+
+            StringAssert.Contains("cmd.SetGlobalFloat(ScreenSpaceLightingShaderIDs.GlxSsrAfterGbuffer, 0f);", cleanup);
+            const string reset = "cmd.SetGlobalFloat(ScreenSpaceLightingShaderIDs.GlxSsrAfterGbuffer, 0f);";
+            Assert.AreEqual(2, cleanup.Split(new[] { reset }, System.StringSplitOptions.None).Length - 1);
+        }
+
+        [Test]
         public void SsrTracingModeDefaultsToRayTracedOnly()
         {
             var settings = new ScreenSpaceLightingSettings();

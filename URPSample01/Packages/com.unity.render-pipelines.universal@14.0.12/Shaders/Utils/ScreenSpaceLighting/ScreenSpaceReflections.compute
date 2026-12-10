@@ -519,6 +519,15 @@ float3 SsrColorize(float3 current, float3 color)
     return value / max(max(max(value.r, value.g), value.b), 1e-6);
 }
 
+float3 SsrWorldRelativeMotion(float2 motionNdc, float deviceDepth)
+{
+    float4 motionPosition = mul(SSL_INV_VIEW_PROJ, float4(motionNdc, deviceDepth, 0.0));
+    float4 centerPosition = mul(SSL_INV_VIEW_PROJ, float4(0.0, 0.0, deviceDepth, 0.0));
+    float motionW = abs(motionPosition.w) > 1e-6 ? motionPosition.w : (motionPosition.w < 0.0 ? -1e-6 : 1e-6);
+    float centerW = abs(centerPosition.w) > 1e-6 ? centerPosition.w : (centerPosition.w < 0.0 ? -1e-6 : 1e-6);
+    return motionPosition.xyz / motionW - centerPosition.xyz / centerW;
+}
+
 [numthreads(SSR_TILE_SIZE, SSR_TILE_SIZE, 1)]
 void MAIN_ACC(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
@@ -546,12 +555,10 @@ void MAIN_ACC(uint3 dispatchThreadId : SV_DispatchThreadID)
     float surfaceDepth = SSGI_LOAD(_SsrDepthTexture, geometryCoord);
     float hitDepth = validHit ? SSGI_LOAD(_SsrDepthTexture, hitCoord) : 0.0;
 #if USE_SPEED_SURFACE
-    float4 worldSurfaceMotion = mul(SSL_INV_VIEW_PROJ, float4(surfaceMotionNDC, surfaceDepth, 0.0));
-    worldSurfaceMotion /= max(abs(worldSurfaceMotion.w), 1e-6);
+    float3 worldSurfaceMotion = SsrWorldRelativeMotion(surfaceMotionNDC, surfaceDepth);
 #endif
 #if USE_SPEED_TARGET
-    float4 worldHitMotion = mul(SSL_INV_VIEW_PROJ, float4(hitMotionNDC, hitDepth, 0.0));
-    worldHitMotion /= max(abs(worldHitMotion.w), 1e-6);
+    float3 worldHitMotion = SsrWorldRelativeMotion(hitMotionNDC, hitDepth);
 #endif
 #if USE_SPEED_SURFACE == 1 && USE_SPEED_TARGET == 0
     float speedDiff = length(worldSurfaceMotion.xyz);

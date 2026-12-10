@@ -33,7 +33,6 @@ namespace UnityEngine.Rendering.Universal
         static readonly ProfilingSampler s_PointDistribution = new ProfilingSampler("SSGI Point Distribution");
 
         const int k_TileSize = 8;
-        const int k_PointDistributionCount = 64;
 
         ScreenSpaceLightingHistory m_History;
         ScreenSpaceLightingResources m_Resources;
@@ -42,7 +41,6 @@ namespace UnityEngine.Rendering.Universal
         bool m_HistoryWritten;
         int m_SettingsStamp;
         int m_SettingsResetCount;
-        int m_PointDistributionGeneration = -1;
         bool m_LoggedMissingResources;
         ScreenSpaceLightingSsgiShaderVariables m_ShaderVariables;
         // XR per-view matrices and eye centres. The arrays stay unbound unless XR single-pass needs
@@ -827,21 +825,20 @@ namespace UnityEngine.Rendering.Universal
 
         void DispatchPointDistribution(CommandBuffer cmd, ComputeShader denoiserCompute)
         {
-            bool generate = m_PointDistributionGeneration != m_History.ssgiResourceGeneration;
             var filterKernel = denoiserCompute.FindKernel("BilateralFilterColor");
             cmd.SetComputeBufferParam(denoiserCompute, filterKernel, ScreenSpaceLightingShaderIDs.PointDistribution, m_History.ssgiPointDistribution);
 
-            if (!generate)
+            if (m_History.ssgiPointDistributionInitialized)
                 return;
 
-            m_PointDistributionGeneration = m_History.ssgiResourceGeneration;
             var kernel = denoiserCompute.FindKernel("GeneratePointDistribution");
             cmd.SetComputeBufferParam(denoiserCompute, kernel, ScreenSpaceLightingShaderIDs.PointDistributionRW, m_History.ssgiPointDistribution);
             BindSsgiBlueNoise(cmd, denoiserCompute, kernel, kernel);
-            DispatchCompute(cmd, denoiserCompute, kernel, k_PointDistributionCount, 1, 1, s_PointDistribution);
+            DispatchCompute(cmd, denoiserCompute, kernel, 1, 1, 1, s_PointDistribution);
+            m_History.MarkSsgiPointDistributionInitialized();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             s_LastDispatchStats.pointDistributionDispatches++;
-            s_LastDispatchStats.pointDistributionGroupsX = k_PointDistributionCount;
+            s_LastDispatchStats.pointDistributionGroupsX = 1;
             s_LastDispatchStats.pointDistributionGroupsY = 1;
 #endif
 #if UNITY_EDITOR

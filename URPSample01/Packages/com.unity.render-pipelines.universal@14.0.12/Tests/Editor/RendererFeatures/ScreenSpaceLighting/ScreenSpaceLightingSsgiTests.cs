@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
@@ -114,6 +115,49 @@ namespace UnityEditor.Rendering.Universal.Tests
             Assert.AreEqual(generation + 1, m_History.ssgiResourceGeneration);
             Assert.AreEqual(320, m_History.ssgiTraceWidth);
             Assert.AreEqual(180, m_History.ssgiTraceHeight);
+        }
+
+        [Test]
+        public void PointDistributionInitializationIsOwnedByEachHistoryBuffer()
+        {
+            var secondHistory = new ScreenSpaceLightingHistory();
+            try
+            {
+                m_History.EnsureSsgiResources(320, 180, 320, 180, 1, TextureDimension.Tex2D);
+                secondHistory.EnsureSsgiResources(320, 180, 320, 180, 1, TextureDimension.Tex2D);
+
+                Assert.AreNotSame(m_History.ssgiPointDistribution, secondHistory.ssgiPointDistribution);
+                Assert.IsFalse(m_History.ssgiPointDistributionInitialized);
+                Assert.IsFalse(secondHistory.ssgiPointDistributionInitialized);
+
+                m_History.MarkSsgiPointDistributionInitialized();
+                Assert.IsTrue(m_History.ssgiPointDistributionInitialized);
+                Assert.IsFalse(secondHistory.ssgiPointDistributionInitialized);
+
+                m_History.EnsureSsgiResources(640, 360, 640, 360, 1, TextureDimension.Tex2D);
+                Assert.IsFalse(m_History.ssgiPointDistributionInitialized);
+            }
+            finally
+            {
+                secondHistory.Dispose();
+            }
+        }
+
+        [Test]
+        public void PointDistributionDispatchMatchesTheBufferLength()
+        {
+            string packageRoot = Path.Combine(
+                Path.GetDirectoryName(Application.dataPath),
+                "Packages",
+                "com.unity.render-pipelines.universal@14.0.12");
+            string pass = File.ReadAllText(Path.Combine(packageRoot,
+                "Runtime/RendererFeatures/ScreenSpaceLighting/Passes/SsgiPass.cs"));
+            string compute = File.ReadAllText(Path.Combine(packageRoot,
+                "Shaders/Utils/Denoising/DiffuseDenoiser.compute"));
+
+            StringAssert.Contains("DispatchCompute(cmd, denoiserCompute, kernel, 1, 1, 1, s_PointDistribution)", pass);
+            StringAssert.Contains("[numthreads(SSGI_POINT_DISTRIBUTION_COUNT, 1, 1)]", compute);
+            Assert.AreEqual(64, ScreenSpaceLightingHistory.k_SsgiPointDistributionCount);
         }
 
         [Test]
