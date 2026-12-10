@@ -57,9 +57,13 @@
     float4 _GtaoXrViewRow0[2];
     float4 _GtaoXrViewRow1[2];
     float4 _GtaoXrViewRow2[2];
+    float4 _GtaoXrDepthToViewParams[2];
+    float4 _GtaoXrOrthoHalfSize[2];
     #define GTAO_VIEW_ROW0 (_GtaoXrViewRow0[GTAO_SLICE])
     #define GTAO_VIEW_ROW1 (_GtaoXrViewRow1[GTAO_SLICE])
     #define GTAO_VIEW_ROW2 (_GtaoXrViewRow2[GTAO_SLICE])
+    #define GTAO_DEPTH_TO_VIEW_PARAMS (_GtaoXrDepthToViewParams[GTAO_SLICE])
+    #define GTAO_ORTHO_HALF_SIZE (_GtaoXrOrthoHalfSize[GTAO_SLICE])
 #else
     #define GTAO_ASSIGN_VIEW_INDEX(idx)
     #define GTAO_SLICE 0
@@ -73,6 +77,8 @@
     #define GTAO_VIEW_ROW0 _GtaoViewRow0
     #define GTAO_VIEW_ROW1 _GtaoViewRow1
     #define GTAO_VIEW_ROW2 _GtaoViewRow2
+    #define GTAO_DEPTH_TO_VIEW_PARAMS _GtaoDepthToViewParams
+    #define GTAO_ORTHO_HALF_SIZE _GtaoOrthoHalfSize
 #endif
 
 // Private packed depth pyramid of this feature. It never aliases the Screen Space Lighting pyramid.
@@ -122,9 +128,10 @@ float3 GTAOGetPositionVS(float2 positionSS, float rawDepth)
     float linearDepth = GTAOLinearDepth(rawDepth);
 #ifdef GTAO_ORTHO
     float2 ndc = positionSS * _GtaoBufferSize.zw * 2.0 - 1.0;
-    return float3(ndc.x * _GtaoOrthoHalfSize.x, ndc.y * _GtaoOrthoHalfSize.y, linearDepth);
+    float2 position = ndc * GTAO_ORTHO_HALF_SIZE.xy + GTAO_ORTHO_HALF_SIZE.zw;
+    return float3(position, linearDepth);
 #else
-    return float3((positionSS * _GtaoDepthToViewParams.xy - _GtaoDepthToViewParams.zw) * linearDepth, linearDepth);
+    return float3((positionSS * GTAO_DEPTH_TO_VIEW_PARAMS.xy - GTAO_DEPTH_TO_VIEW_PARAMS.zw) * linearDepth, linearDepth);
 #endif
 }
 

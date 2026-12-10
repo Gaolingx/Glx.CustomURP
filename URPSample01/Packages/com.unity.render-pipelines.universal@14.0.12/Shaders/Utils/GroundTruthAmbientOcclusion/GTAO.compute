@@ -151,11 +151,12 @@ void GTAOMain(uint3 dispatchThreadId : SV_DispatchThreadID)
     // Orthographic projection has no perspective divide: a world-space radius always covers the same
     // number of AO pixels regardless of depth.
     float fovCorrectedradiusSS = clamp(
-        _GtaoRadiusInWorld * _GtaoBufferSize.y / (2.0 * _GtaoOrthoHalfSize.y),
+        _GtaoRadiusInWorld * _GtaoBufferSize.y / (2.0 * GTAO_ORTHO_HALF_SIZE.y),
         (float)_GtaoStepCount,
         (float)_GtaoMaxRadiusInPixels);
 #else
-    float fovCorrectedradiusSS = clamp(_GtaoRadiusInWorld * _GtaoFOVCorrection * rcp(positionVS.z), (float)_GtaoStepCount, (float)_GtaoMaxRadiusInPixels);
+    float invHalfTanFOV = 2.0 / (GTAO_DEPTH_TO_VIEW_PARAMS.y * _GtaoBufferSize.y);
+    float fovCorrectedradiusSS = clamp(_GtaoRadiusInWorld * invHalfTanFOV * rcp(positionVS.z), (float)_GtaoStepCount, (float)_GtaoMaxRadiusInPixels);
 #endif
     float step = max(1, fovCorrectedradiusSS * _GtaoInvStepCountPlusOne);
 

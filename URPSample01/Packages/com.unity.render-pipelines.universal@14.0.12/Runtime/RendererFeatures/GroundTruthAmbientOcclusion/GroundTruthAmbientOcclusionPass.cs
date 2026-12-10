@@ -29,6 +29,8 @@ namespace UnityEngine.Rendering.Universal
         readonly Vector4[] m_XrViewRow0 = new Vector4[ScreenSpaceLightingXr.k_MaxViews];
         readonly Vector4[] m_XrViewRow1 = new Vector4[ScreenSpaceLightingXr.k_MaxViews];
         readonly Vector4[] m_XrViewRow2 = new Vector4[ScreenSpaceLightingXr.k_MaxViews];
+        readonly Vector4[] m_XrDepthToViewParams = new Vector4[ScreenSpaceLightingXr.k_MaxViews];
+        readonly Vector4[] m_XrOrthoHalfSize = new Vector4[ScreenSpaceLightingXr.k_MaxViews];
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         // DEV-only snapshot of the last executed frame. The validation player reads it to assert the
@@ -159,7 +161,7 @@ namespace UnityEngine.Rendering.Universal
             if (!m_History.resourcesAllocated)
                 return;
 
-            ComputeShaderVariables(ref cameraData, out var cb);
+            ComputeShaderVariables(ref cameraData, viewCount, out var cb);
             bool temporal = m_Settings.temporalAccumulation && motionTexture != null;
             bool octNormals = UseOctEncodedNormals(cameraData.renderer);
             bool useTextureArray = dimension == TextureDimension.Tex2DArray;
@@ -258,6 +260,8 @@ namespace UnityEngine.Rendering.Universal
                 cmd.SetComputeVectorArrayParam(gtao, GroundTruthAmbientOcclusionShaderIDs.XrViewRow0, m_XrViewRow0);
                 cmd.SetComputeVectorArrayParam(gtao, GroundTruthAmbientOcclusionShaderIDs.XrViewRow1, m_XrViewRow1);
                 cmd.SetComputeVectorArrayParam(gtao, GroundTruthAmbientOcclusionShaderIDs.XrViewRow2, m_XrViewRow2);
+                cmd.SetComputeVectorArrayParam(gtao, GroundTruthAmbientOcclusionShaderIDs.XrDepthToViewParams, m_XrDepthToViewParams);
+                cmd.SetComputeVectorArrayParam(gtao, GroundTruthAmbientOcclusionShaderIDs.XrOrthoHalfSize, m_XrOrthoHalfSize);
             }
             cmd.SetComputeTextureParam(gtao, gtaoKernel, GroundTruthAmbientOcclusionShaderIDs.NormalTexture, normalTexture);
             cmd.SetComputeTextureParam(gtao, gtaoKernel, GroundTruthAmbientOcclusionShaderIDs.DepthPyramid, m_History.depthPyramid);
@@ -414,7 +418,10 @@ namespace UnityEngine.Rendering.Universal
 #endif
         }
 
-        internal void ComputeShaderVariables(ref CameraData cameraData, out GroundTruthAmbientOcclusionShaderVariables cb)
+        internal void ComputeShaderVariables(
+            ref CameraData cameraData,
+            int viewCount,
+            out GroundTruthAmbientOcclusionShaderVariables cb)
         {
             var camera = cameraData.camera;
             int aoWidth = Mathf.Max(1, m_History.aoWidth);
@@ -424,15 +431,17 @@ namespace UnityEngine.Rendering.Universal
             bool fullResolution = m_Settings.fullResolution;
             m_Orthographic = camera.orthographic;
 
-            float invHalfTanFOV = Mathf.Abs(camera.projectionMatrix.m11);
-            if (invHalfTanFOV < 1e-4f)
-                invHalfTanFOV = 1f;
-            // Dynamic resolution can scale width and height independently without touching the
-            // projection, so derive the aspect from the projection instead of the AO raster.
-            float aspectRatio = Mathf.Abs(camera.projectionMatrix.m00) > 1e-4f
-                ? invHalfTanFOV / Mathf.Abs(camera.projectionMatrix.m00)
-                : camera.aspect;
-            float aspect = 1f / Mathf.Max(1e-4f, aspectRatio);
+            for (int viewIndex = 0; viewIndex < m_XrDepthToViewParams.Length; viewIndex++)
+            {
+                Matrix4x4 projection = cameraData.xr.enabled
+                    ? cameraData.GetProjectionMatrixNoJitter(Mathf.Min(viewIndex, viewCount - 1))
+                    : camera.projectionMatrix;
+                m_XrDepthToViewParams[viewIndex] = ComputeDepthToViewParams(projection, aoWidth, aoHeight);
+                m_XrOrthoHalfSize[viewIndex] = ComputeOrthoHalfSize(projection);
+            }
+            var projectionParams = m_XrDepthToViewParams[0];
+
+            float invHalfTanFOV = 2f / (projectionParams.y * aoHeight);
 
             float radius = Mathf.Max(0.01f, m_Settings.radius);
             float stepCount = Mathf.Max(1, m_Settings.stepCount);
@@ -488,20 +497,37 @@ namespace UnityEngine.Rendering.Universal
                 minUpperNudgeLimit,
                 m_Settings.spatialBilateralAggressiveness * 15f);
             cb._GtaoFirstTwoDepthMipOffsets = new Vector4(mip1.x, mip1.y, mip2.x, mip2.y);
-            cb._GtaoDepthToViewParams = new Vector4(
-                2f / (invHalfTanFOV * aspect * aoWidth),
-                2f / (invHalfTanFOV * aoHeight),
-                1f / (invHalfTanFOV * aspect),
-                1f / invHalfTanFOV);
+            cb._GtaoDepthToViewParams = projectionParams;
             cb._GtaoZBufferParams = ComputeZBufferParams(camera.nearClipPlane, camera.farClipPlane);
             cb._GtaoOrthoDepthParams = ComputeOrthoDepthParams(
                 camera.nearClipPlane, camera.farClipPlane, SystemInfo.usesReversedZBuffer);
-            float halfHeight = camera.orthographicSize;
-            cb._GtaoOrthoHalfSize = new Vector4(halfHeight * camera.aspect, halfHeight, 0f, 0f);
+            cb._GtaoOrthoHalfSize = m_XrOrthoHalfSize[0];
             var worldToView = camera.worldToCameraMatrix;
             cb._GtaoViewRow0 = worldToView.GetRow(0);
             cb._GtaoViewRow1 = worldToView.GetRow(1);
             cb._GtaoViewRow2 = worldToView.GetRow(2);
+        }
+
+        internal static Vector4 ComputeDepthToViewParams(Matrix4x4 projection, int width, int height)
+        {
+            float scaleX = Mathf.Max(1e-4f, Mathf.Abs(projection.m00));
+            float scaleY = Mathf.Max(1e-4f, Mathf.Abs(projection.m11));
+            return new Vector4(
+                2f / (scaleX * Mathf.Max(1, width)),
+                2f / (scaleY * Mathf.Max(1, height)),
+                (1f - projection.m02) / scaleX,
+                (1f - projection.m12) / scaleY);
+        }
+
+        internal static Vector4 ComputeOrthoHalfSize(Matrix4x4 projection)
+        {
+            float scaleX = Mathf.Max(1e-4f, Mathf.Abs(projection.m00));
+            float scaleY = Mathf.Max(1e-4f, Mathf.Abs(projection.m11));
+            return new Vector4(
+                1f / scaleX,
+                1f / scaleY,
+                -projection.m03 / scaleX,
+                -projection.m13 / scaleY);
         }
 
         bool UseOctEncodedNormals(ScriptableRenderer renderer)

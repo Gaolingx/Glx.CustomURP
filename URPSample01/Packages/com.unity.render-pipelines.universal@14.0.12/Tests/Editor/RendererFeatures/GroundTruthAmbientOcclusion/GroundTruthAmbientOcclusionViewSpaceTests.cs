@@ -59,19 +59,39 @@ namespace UnityEditor.Rendering.Universal.Tests
             var pass = new GroundTruthAmbientOcclusionPass();
             pass.Setup(m_History, new GroundTruthAmbientOcclusionSettings(), null);
             var cameraData = new CameraData { camera = camera };
-            pass.ComputeShaderVariables(ref cameraData, out var cb);
+            pass.ComputeShaderVariables(ref cameraData, 1, out var cb);
 
-            float invHalfTanFov = Mathf.Abs(camera.projectionMatrix.m11);
-            float invAspect = Mathf.Abs(camera.projectionMatrix.m00 / camera.projectionMatrix.m11);
-            float expectedX = 2f / (invHalfTanFov * invAspect * areaWidth);
-            float expectedZ = 1f / (invHalfTanFov * invAspect);
-
-            Assert.That(cb._GtaoDepthToViewParams.x, Is.EqualTo(expectedX).Within(expectedX * 1e-4f));
-            Assert.That(cb._GtaoDepthToViewParams.z, Is.EqualTo(expectedZ).Within(expectedZ * 1e-4f));
+            var expected = GroundTruthAmbientOcclusionPass.ComputeDepthToViewParams(
+                camera.projectionMatrix, areaWidth, areaHeight);
+            Assert.That(cb._GtaoDepthToViewParams.x, Is.EqualTo(expected.x).Within(expected.x * 1e-4f));
+            Assert.That(cb._GtaoDepthToViewParams.z, Is.EqualTo(expected.z).Within(expected.z * 1e-4f));
 
             // The raster-derived ratio would report this; make sure it is not what was uploaded.
             float rasterInvAspect = areaHeight / (float)areaWidth;
-            Assert.AreNotEqual(rasterInvAspect, invAspect, "Test input must expose a non-uniform scale.");
+            float projectionInvAspect = Mathf.Abs(camera.projectionMatrix.m00 / camera.projectionMatrix.m11);
+            Assert.AreNotEqual(rasterInvAspect, projectionInvAspect, "Test input must expose a non-uniform scale.");
+        }
+
+        [Test]
+        public void ProjectionOffsetsAreIncludedInViewReconstruction()
+        {
+            var perspective = Matrix4x4.identity;
+            perspective.m00 = 2f;
+            perspective.m11 = 4f;
+            perspective.m02 = 0.2f;
+            perspective.m12 = -0.1f;
+            var perspectiveParams = GroundTruthAmbientOcclusionPass.ComputeDepthToViewParams(perspective, 200, 100);
+
+            Assert.AreEqual(new Vector4(0.005f, 0.005f, 0.4f, 0.275f), perspectiveParams);
+
+            var orthographic = Matrix4x4.identity;
+            orthographic.m00 = 0.5f;
+            orthographic.m11 = 0.25f;
+            orthographic.m03 = 0.2f;
+            orthographic.m13 = -0.1f;
+            var orthoParams = GroundTruthAmbientOcclusionPass.ComputeOrthoHalfSize(orthographic);
+
+            Assert.AreEqual(new Vector4(2f, 4f, -0.4f, 0.4f), orthoParams);
         }
     }
 }

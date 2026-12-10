@@ -41,6 +41,8 @@ namespace UnityEngine.Rendering.Universal
         internal static readonly int XrViewRow0 = Shader.PropertyToID("_GtaoXrViewRow0");
         internal static readonly int XrViewRow1 = Shader.PropertyToID("_GtaoXrViewRow1");
         internal static readonly int XrViewRow2 = Shader.PropertyToID("_GtaoXrViewRow2");
+        internal static readonly int XrDepthToViewParams = Shader.PropertyToID("_GtaoXrDepthToViewParams");
+        internal static readonly int XrOrthoHalfSize = Shader.PropertyToID("_GtaoXrOrthoHalfSize");
 
         // Final material-facing AO input shared with the built-in URP AO contract.
         internal static readonly int ScreenSpaceOcclusionTexture = Shader.PropertyToID("_ScreenSpaceOcclusionTexture");
