@@ -41,6 +41,7 @@ namespace UnityEngine.Rendering.Universal
                 new Vector2(ScalableBufferManager.widthScaleFactor, ScalableBufferManager.heightScaleFactor));
         }
 
+        // Maps normalized viewport UVs into the active portion of a texture that may have a larger backing allocation.
         internal static Vector4 GetViewportScale(int width, int height, RTHandle target)
         {
             var size = GetRenderTargetSize(target);

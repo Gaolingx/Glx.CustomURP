@@ -843,8 +843,12 @@ namespace UnityEngine.Rendering.Universal
                 cmd.SetRayTracingTextureParam(shader, ScreenSpaceLightingShaderIDs.SsrColorPyramid, Texture2D.blackTexture);
                 cmd.SetRayTracingTextureParam(shader, ScreenSpaceLightingShaderIDs.SsrMotionTexture, Texture2D.blackTexture);
             }
-            cmd.SetRayTracingVectorParam(shader, ScreenSpaceLightingShaderIDs.SsrMotionScale,
-                screenSpaceFirst ? ScreenSpaceLightingRenderUtils.GetViewportScale(screenWidth, screenHeight, motionTexture) : Vector4.one);
+            // The RT-only raygen still binds a black motion placeholder, but never samples it.
+            // Keep its UV transform as identity; only the screen-space-first path needs viewport mapping.
+            Vector4 motionUvScale = screenSpaceFirst
+                ? ScreenSpaceLightingRenderUtils.GetViewportScale(screenWidth, screenHeight, motionTexture)
+                : Vector4.one;
+            cmd.SetRayTracingVectorParam(shader, ScreenSpaceLightingShaderIDs.SsrMotionScale, motionUvScale);
             cmd.SetRayTracingIntParam(shader, ScreenSpaceLightingShaderIDs.SsrScreenSpaceFirst, screenSpaceFirst ? 1 : 0);
             // The raygen samples the previous color pyramid with the roughness mip, so it needs the
             // same top mip and reprojection limits the compute reprojection uses.

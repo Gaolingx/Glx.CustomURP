@@ -164,6 +164,7 @@ float SsrEdgeOfScreenFade(float2 coordNDC, float fadeRcpLength)
 float3 SsrReadNdcHit(float2 hitNdc, float perceptualRoughness, out float opacity)
 {
     opacity = 0.0;
+    // This path runs only for screen-space-first; motion UVs share the compute pass viewport mapping.
     float2 halfTexel = 0.5 * _SsrScreenSize.zw;
     float2 motion = _SsrMotionTexture.SampleLevel(s_ssr_color_pyramid_linear_clamp_sampler,
         clamp(hitNdc, halfTexel, 1.0 - halfTexel) * _SsrMotionScale.xy, 0).xy;

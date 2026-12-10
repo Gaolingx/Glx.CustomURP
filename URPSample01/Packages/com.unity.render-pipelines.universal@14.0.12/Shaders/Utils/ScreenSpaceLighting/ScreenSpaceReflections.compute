@@ -234,6 +234,7 @@ bool SsrIsValidHitPoint(float2 hitPositionNDC)
 
 float2 SsrSampleMotion(float2 uv)
 {
+    // Restrict sampling to this viewport's active region when the RTHandle backing is larger.
     float2 halfTexel = 0.5 * _SsrScreenSize.zw;
     return SSGI_SAMPLE_LOD(_SsrMotionTexture, s_ssgi_linear_clamp_sampler,
         clamp(uv, halfTexel, 1.0 - halfTexel) * _SsrMotionScale.xy, 0).xy;

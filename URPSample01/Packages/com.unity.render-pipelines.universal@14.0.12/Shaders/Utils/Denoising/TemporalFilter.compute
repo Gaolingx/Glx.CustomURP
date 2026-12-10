@@ -187,7 +187,7 @@ void TemporalAccumulationColor(uint3 dispatchThreadId : SV_DispatchThreadID)
     if (_ReceiverMotionRejection == 0)
         validation = validation & ~(uint)SSGI_HISTORYREJECTION_MOTION;
 
-    bool historyInvalid = validation != 0 || _HistoryValidity < 1.0;
+    bool historyInvalid = validation != 0;
 
     float accumulationFactor = 0.0;
     if (historyInvalid || sampleCount == 0.0 || movingIntersection > 0.0)

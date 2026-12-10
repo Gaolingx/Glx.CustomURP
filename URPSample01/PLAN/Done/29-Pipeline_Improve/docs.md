@@ -1,8 +1,8 @@
 # 29-Pipeline_Improve 实施记录
 
-> 基线：`13d4342`（上一轮 SSR/SSGI 分析后的最后提交）。
-> 本轮实施提交：`3eaecef`；最新五笔提交的完整 difference / bug 状态与修正后的证据边界见 [TODO.md](./TODO.md)，本页保留实施过程和历史测试记录。
-> 本轮：完成上一轮列出的六项差距（clear coat SSR、Hi-Z 动态失效、透明 SSR 粗剔除、SSR hit motion 双线性、DRS、SSR trace epsilon），并追加两处 DRS 一致性收尾（GTAO 投影宽高比、Contact Shadows 物理视口）。全部改动未提交前已通过 EditMode D3D11/D3D12 与 PlayMode D3D12 验证。
+> 当前源码基线：`8fb65d4`；本轮六项实施提交：`3eaecef`，后续 SSR miss/上采样/async 调度提交：`8fb65d4`。完整 difference / bug 状态与证据边界见 [TODO.md](./TODO.md)，本页保留实施过程和分提交测试记录。
+> `0027314` 为两次提交之间的文档重整，不改变运行时代码。
+> 本轮完成六项差距及两处 DRS 一致性收尾；随后 `8fb65d4` 移除 PBR 中心 miss 邻域补洞、对齐 HDRP 双边上采样并加入能力门控的 opaque SSR async 调度。async 实际执行尚未验证。
 
 ## 0. 结论摘要
 
@@ -11,6 +11,7 @@
 - 本轮新增的“每相机渲染 serial”使共享深度金字塔在相机静止、物体移动时也会重建；代价是静态场景每帧一次金字塔构建（正确性优先，尚无 GPU 耗时数据）。
 - 透明 SSR 使用 8×8 tile mask 早退，属于粗粒度剔除，不是 HDRP 的 stencil/HTile 级剔除。
 - DRS 尺寸契约统一为“光栅目标用名义尺寸 + `useDynamicScale`，计算目标用物理视口尺寸”，并在 D3D12 下以 0.5×0.75 非等比缩放实测（D3D11 后端忽略硬件 DRS，用例主动 Skip）。
+- `8fb65d4` 后，opaque SSR 的零覆盖 miss 保留材质已有环境反射；半分辨率上采样复用 HDRP 14 双边模式，且增加非 RT/XR 路径的能力门控 async 调度。async GPU 队列实际执行尚无设备证据。
 
 ## 1. 本轮实施清单
 
@@ -54,7 +55,7 @@ URP 只有一条共享的屏幕空间 trace，因此 coat 的正确性落在**�
 ### 2.4 SSR hit motion 双线性
 
 - compute 与 DXR 共用 `SsrSampleMotion`：半纹素 clamp + 双线性采样（[compute:235](file:///E:/GitHub/Glx.CustomURP/URPSample01/Packages/com.unity.render-pipelines.universal@14.0.12/Shaders/Utils/ScreenSpaceLighting/ScreenSpaceReflections.compute#L235)）。
-- 新增 `_SsrMotionScale`：把物理视口 UV 映射到 motion 纹理的 compact 尺寸；DXR 在 `screenSpaceFirst == false` 时绑定单位缩放（[SsrPass.cs:790](file:///E:/GitHub/Glx.CustomURP/URPSample01/Packages/com.unity.render-pipelines.universal@14.0.12/Runtime/RendererFeatures/ScreenSpaceLighting/Passes/SsrPass.cs#L790)）。
+- 新增 `_SsrMotionScale`：把归一化 viewport UV 映射到 motion RT 当前有效区域；当 viewport 与纹理有效尺寸一致时为单位缩放。DXR 纯光追分支绑定黑色占位 motion 纹理且不会采样，因此使用单位变换；仅 ScreenSpaceFirst 路径需要 viewport 映射（[SsrPass.cs:851](file:///E:/GitHub/Glx.CustomURP/URPSample01/Packages/com.unity.render-pipelines.universal@14.0.12/Runtime/RendererFeatures/ScreenSpaceLighting/Passes/SsrPass.cs#L851)）。
 - ScreenSpaceFirst 路径已同时绑定 motion 与 color pyramid（原“未绑定 motion”的脆弱耦合已消除）。
 
 ### 2.5 动态分辨率（DRS）
@@ -81,6 +82,14 @@ URP 只有一条共享的屏幕空间 trace，因此 coat 的正确性落在**�
 - **GTAO**：原 `aspect = aoHeight / aoWidth` 取自 AO 光栅；非等比 DRS 下光栅比例不再等于投影比例，视空间重建被剪切。现改为由投影矩阵 `m11/m00` 推导，回退 `camera.aspect`（[GroundTruthAmbientOcclusionPass.cs:427](file:///E:/GitHub/Glx.CustomURP/URPSample01/Packages/com.unity.render-pipelines.universal@14.0.12/Runtime/RendererFeatures/GroundTruthAmbientOcclusion/GroundTruthAmbientOcclusionPass.cs#L427)）。
 - **Contact Shadows**：history 与打包掩码原按 `cameraTargetDescriptor`（名义尺寸）分配，与 compact 深度 atlas 及材质 `Load(pixel)` 的物理像素错位。现改用 `GetViewportSize`（[ScreenSpaceContactShadowsRendererFeature.cs:79](file:///E:/GitHub/Glx.CustomURP/URPSample01/Packages/com.unity.render-pipelines.universal@14.0.12/Runtime/RendererFeatures/ContactShadows/ScreenSpaceContactShadowsRendererFeature.cs#L79)）。
 
+### 2.8 最新 SSR 同步与整理
+
+- `8fb65d4` 删除 PBR 中心 miss 的邻域 radiance 补洞。无有效 SSR 覆盖时 alpha 保持为 0，材质 blend 保留原 reflection probe / sky 分量；避免借用邻居反射填满本应由环境反射负责的 miss。
+- 半分辨率 SSGI 与 opaque SSR 复用双边上采样 kernel：每组缓存 6×6 个低分辨率照明/深度样本，每个输出像素取 4 个深度加权 tap；SSR 的 alpha coverage 同权过滤，HDRP 的辐射正则项不会在 miss 处制造覆盖。
+- opaque SSR async 仅在请求开启、支持 async compute 与 graphics fence、且非 RT / 非 XR 时提交背景队列；`SsrBindPass` 等待 fence 后才绑定/消费输出。提交记录指出当前编辑器不支持相应队列能力，真实 async 执行和性能仍未验证。
+- `_SsrMotionScale` 注释统一为归一化 viewport UV 到 RT 有效区域的映射；RT-only DXR 分支绑定黑色占位 motion 纹理并用 identity，`SsrReadNdcHit` 仅由 ScreenSpaceFirst 分支调用。
+- TemporalFilter 在 `_HistoryValidity < 1` 时已提前返回；移除了后续不可达的重复 validity 条件，不改变累积行为。
+
 ## 3. 逐 pass / feature 当前状态
 
 | 模块 | 当前 URP 状态 | 与 HDRP 差异 |
@@ -89,9 +98,10 @@ URP 只有一条共享的屏幕空间 trace，因此 coat 的正确性落在**�
 | SSGI Reproject | 命中点 motion、previous depth、颜色 pyramid、radiance clamp | 输出 `radiance + weight`；HDRP 主要输出 RGB |
 | SSGI Temporal | validation、位置/法线拒绝、8 样本累计、HF/LF 双历史；冷启动按当前帧直出 | URP 关闭 HDRP exposure control |
 | SSGI Diffuse Denoise | 64 点、16/4 tap、jitter、双边滤波、半分辨率 gather | 零法线近似 unlit stencil |
-| SSGI Upsample | 2×2 双边上采样 | HDRP 6×6 LDS/预算权重，质量不等价 |
+| SSGI / SSR Upsample | 共享 HDRP 14 风格双边 kernel：6×6 groupshared cache、每像素 4 tap 深度权重；SSR alpha coverage 使用同一权重过滤 | 结构已对齐；HDRP 的 6×6 是缓存覆盖范围，不是每输出 36 tap；边缘画质仍待 A/B |
 | Opaque SSR Trace | Hi-Z march、GGX/VNDF、PBR 3×3 gather；**coat 粗糙度已编码**；epsilon `2^-11` | 无 stencil/HTile 剔除；无独立 coat mask 纹理 |
-| Opaque SSR Reproject | **hit motion 双线性 + `_SsrMotionScale`**；PBR gather 用 mip 0，Approximation 用 roughness mip | motion 与 mip 选择已对齐；linear/trilinear sampler 的后端状态与视觉差异仍待验证 |
+| Opaque SSR Reproject | **hit motion 双线性 + `_SsrMotionScale`**；零覆盖 miss 不再借邻居补洞，由材质保留环境反射；PBR gather 用 mip 0，Approximation 用 roughness mip | motion 与 miss 权重契约已明确；linear/trilinear sampler 的后端状态与视觉差异仍待验证 |
+| SSR Async 调度 | 设置、async compute 与 graphics fence 均支持，且非 RT、非 XR 时才提交背景队列；`SsrBindPass` 等待 fence | 当前编辑器不支持该队列能力，未验证实际异步执行、资源排序或 GPU 收益 |
 | SSR Accumulate | 18 内核、速度拒绝、PBR 累积、color-pyramid 有效性检查 | 基本对齐 |
 | ReflectionDenoiser | running average/AABB clamp/bilateral H/V，仅 RT 分支 | URP 额外屏幕空间法线历史拒绝；RT 下也执行 |
 | Transparent prepass | 私有 depth/normal + opt-in clip | HDRP 原地写主深度 + stencil |
@@ -138,11 +148,12 @@ URP 只有一条共享的屏幕空间 trace，因此 coat 的正确性落在**�
 
 | 套件 | 后端 | 结果 | 产物 |
 |---|---|---|---|
-| EditMode（全量） | D3D11 | **646 / 646 通过**，0 编译错误 | `Temp/GtaoContactDrsEditD3D11.xml` |
-| EditMode（全量） | D3D12 | **645 / 646**；唯一失败为已知开放项 `RayTracingT2Tests.ManualSceneKnownVectors`（`expected=(4,71,254) gpu=(0,0,0)`，与本轮改动无关，T2 门禁仍 OPEN） | `Temp/GtaoContactDrsEditD3D12.xml` |
-| PlayMode（全量） | D3D12 | **85 / 85 通过**；含 `SameFrameGeometryChangeRebuildsDepth`、`DynamicResolutionChangesTheWholeLightingViewport` 各 3 种渲染模式 | `TestResults/PlayModeD3D12.xml` |
+| EditMode（全量，`3eaecef` 基线） | D3D11 | **646 / 646 通过**，0 编译错误 | `Temp/GtaoContactDrsEditD3D11.xml` |
+| EditMode（全量，`3eaecef` 基线） | D3D12 | **645 / 646**；唯一失败为已知开放项 `RayTracingT2Tests.ManualSceneKnownVectors`（`expected=(4,71,254) gpu=(0,0,0)`，T2 门禁仍 OPEN） | `Temp/GtaoContactDrsEditD3D12.xml` |
+| PlayMode（全量，`3eaecef` 基线） | D3D12 | **85 / 85 通过**；含 Hi-Z 重建与 DRS 往返用例，各 3 种渲染模式 | `TestResults/PlayModeD3D12.xml` |
+| EditMode（全量，`8fb65d4` HEAD） | D3D12 | **651 / 652**；唯一失败仍为上述 T2 开放项，0 C# 编译错误；含最新 SSR 回归测试 | `Temp/HeadReviewEditD3D12.xml` |
 
-补充：两份 EditMode 日志与 PlayMode 日志均无 `temporary render texture not found` 警告，无 C#/shader 编译错误。
+`8fb65d4` 后未重跑 PlayMode。async queue 实际执行未获得设备证据；提交记录说明当前编辑器未报告可用的队列能力。上述文件名记录历史产物，不保证仍保留在工作区。
 
 ### 5.2 本轮新增/更新的测试
 
@@ -152,19 +163,20 @@ URP 只有一条共享的屏幕空间 trace，因此 coat 的正确性落在**�
 - `ScreenSpaceLightingMaterialTests`：SG pass 生成契约、GBuffer smoothness 全局开关、coat 编码、include 链。
 - `GroundTruthAmbientOcclusionViewSpaceTests`（新增）：非等比光栅下 `_GtaoDepthToViewParams` 仍随投影。
 - `ContactShadowDynamicResolutionTests`（新增）：Contact Shadows history 按物理视口分配。
-- PlayMode：`SameFrameGeometryChangeRebuildsDepth`（3 模式）、`DynamicResolutionChangesTheWholeLightingViewport`（0.5×0.75 与 1.0 往返，校验 history/ssr/transparent/ssgiTrace 尺寸）。
+- PlayMode（`3eaecef` 基线）：`SameFrameGeometryChangeRebuildsDepth`（3 模式）、`DynamicResolutionChangesTheWholeLightingViewport`（0.5×0.75 与 1.0 往返，校验 history/ssr/transparent/ssgiTrace 尺寸）。
+- `8fb65d4`：`PbrMissKeepsZeroCoverageEvenWhenItsNeighboursHit`、`BilateralUpsampleMatchesHdrpTapsAcrossTileEdges`、`AsyncComputeRequiresSupportedQueuesAndScreenSpaceMono`；HEAD EditMode 本次复核 651/652，T2 失败保持 OPEN。
 
 ### 5.3 证据边界
 
-1. 无本轮独立 Player / RenderDoc / GPU ms 证据；已有编辑器 compute 回读和 PlayMode 渲染/像素检查，不能称为完全没有 GPU 执行或像素证据，但不等于 HDRP 画质与性能签收。
-2. D3D11 后端忽略硬件 DRS，DRS 用例在该后端主动 Skip；非等比缩放的实测只在 D3D12 取得。
+1. 无本轮独立 Player / RenderDoc / GPU ms 证据；已有编辑器 compute 回读和 PlayMode 渲染/像素检查，不能称为完全没有 GPU 执行或像素证据，但不等于 HDRP 画质与性能签收。`8fb65d4` 的 async 调度尚未在支持队列的设备上验证。
+2. D3D11 后端忽略硬件 DRS，DRS 用例在该后端主动 Skip；非等比缩放的实测只在 D3D12 取得。PlayMode 85/85 是 `3eaecef` 基线记录，未在 `8fb65d4` 后重跑。
 3. T2 `ManualSceneKnownVectors` 是先前记录的 OPEN 门禁（实例进入 TLAS 但射线全 miss），本轮未改变其状态；任何 probe/SSR 的 Player A/B 结论仍需带此标注。
 4. Clear coat 用编码深度法线粗糙度近似 HDRP 的独立 coat mask 纹理；未见真实 GPU 下的 coat 边界 A/B。
 5. 每帧重建金字塔、tile 早退、双线性 motion 的实际 GPU 收益/代价均未测量。
 
 ## 6. 后续优先级
 
-1. **P1-07**：为本轮六项取 Player + RenderDoc 证据（coat 反射、动态物体 Hi-Z、透明 SSR tile 收益、motion 边界、DRS 非等比、4K epsilon）。
+1. **P1-07**：为本轮六项及 `8fb65d4` 的 miss 回退/双边上采样取 Player + RenderDoc 证据（coat 反射、动态物体 Hi-Z、透明 SSR tile 收益、motion 边界、DRS 非等比、4K epsilon、SSR miss 环境反射及半分辨率边界）；async 另需支持队列的设备验收。
 2. **P1-06**：补半分辨率命中坐标验证。
 3. **P2**：GPU 成本（金字塔每帧重建、tile classify、双链颜色金字塔）、unlit stencil、camera-cut 启发式、共享金字塔生命周期。
 4. **T2 门禁**：在 `f916303..HEAD` 的 RT 提交上 bisect 实例级 miss，解除对 probe/SSR 结论的阻塞。
