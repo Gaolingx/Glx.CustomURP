@@ -236,7 +236,12 @@ FragmentOutput LitGBufferPassFragment(Varyings input)
             inputData.positionWS, inputData.normalWS, inputData.viewDirectionWS, inputData.normalizedScreenSpaceUV);
     }
 
-    return BRDFDataToGbuffer(brdfData, inputData, surfaceData.smoothness, surfaceData.emission + color, surfaceData.occlusion);
+    half gbufferSmoothness = surfaceData.smoothness;
+#if defined(_CLEARCOAT) || defined(_CLEARCOATMAP)
+    if (surfaceData.clearCoatMask > 0.0h)
+        gbufferSmoothness = 1.0h - CLEAR_COAT_SSR_PERCEPTUAL_ROUGHNESS;
+#endif
+    return BRDFDataToGbuffer(brdfData, inputData, gbufferSmoothness, surfaceData.emission + color, surfaceData.occlusion);
 }
 
 #endif
