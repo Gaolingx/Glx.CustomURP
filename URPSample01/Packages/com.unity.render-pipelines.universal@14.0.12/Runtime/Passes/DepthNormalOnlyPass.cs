@@ -22,7 +22,6 @@ namespace UnityEngine.Rendering.Universal.Internal
         private static readonly List<ShaderTagId> k_DepthNormals = new List<ShaderTagId> { new ShaderTagId("DepthNormals"), new ShaderTagId("DepthNormalsOnly") };
         private static readonly RTHandle[] k_ColorAttachment1 = new RTHandle[1];
         private static readonly RTHandle[] k_ColorAttachment2 = new RTHandle[2];
-        private static readonly int k_GbufferSmoothnessId = Shader.PropertyToID("_GlxDepthNormalsGbufferSmoothness");
 
         /// <summary>
         /// Creates a new <c>DepthNormalOnlyPass</c> instance.
@@ -127,22 +126,11 @@ namespace UnityEngine.Rendering.Universal.Internal
                     cmd.Clear();
                 }
 
-                // GBuffer2 stores raw smoothness, while the standalone normals texture reserves zero
-                // and remaps supported smoothness to [0.5, 1]. Scope this flag to this draw so later
-                // transparent depth-normal passes keep the standalone encoding.
-                cmd.SetGlobalInt(k_GbufferSmoothnessId, passData.gbufferSmoothness ? 1 : 0);
-                context.ExecuteCommandBuffer(cmd);
-                cmd.Clear();
-
                 // Draw
                 var sortFlags = renderingData.cameraData.defaultOpaqueSortFlags;
                 var drawSettings = RenderingUtils.CreateDrawingSettings(shaderTagIds, ref renderingData, sortFlags);
                 drawSettings.perObjectData = PerObjectData.None;
                 context.DrawRenderers(renderingData.cullResults, ref drawSettings, ref filteringSettings);
-
-                cmd.SetGlobalInt(k_GbufferSmoothnessId, 0);
-                context.ExecuteCommandBuffer(cmd);
-                cmd.Clear();
 
                 // Clean up
                 if (passData.enableRenderingLayers)
@@ -160,15 +148,6 @@ namespace UnityEngine.Rendering.Universal.Internal
             m_PassData.shaderTagIds = this.shaderTagIds;
             m_PassData.filteringSettings = m_FilteringSettings;
             m_PassData.enableRenderingLayers = enableRenderingLayers;
-            var renderer = renderingData.cameraData.renderer as UniversalRenderer;
-            var deferredLights = renderer != null ? renderer.deferredLights : null;
-            m_PassData.gbufferSmoothness = renderer != null &&
-                renderer.renderingModeActual == RenderingMode.Deferred &&
-                deferredLights != null &&
-                deferredLights.GbufferAttachments != null &&
-                deferredLights.GBufferNormalSmoothnessIndex < deferredLights.GbufferAttachments.Length &&
-                normalHandle != null &&
-                normalHandle == deferredLights.GbufferAttachments[deferredLights.GBufferNormalSmoothnessIndex];
             ExecutePass(context, m_PassData, ref renderingData);
         }
 
@@ -195,7 +174,6 @@ namespace UnityEngine.Rendering.Universal.Internal
             internal List<ShaderTagId> shaderTagIds;
             internal FilteringSettings filteringSettings;
             internal bool enableRenderingLayers;
-            internal bool gbufferSmoothness;
         }
 
         internal void Render(RenderGraph renderGraph, out TextureHandle cameraNormalsTexture, out TextureHandle cameraDepthTexture, ref RenderingData renderingData)
@@ -231,8 +209,6 @@ namespace UnityEngine.Rendering.Universal.Internal
                 passData.shaderTagIds = this.shaderTagIds;
                 passData.filteringSettings = m_FilteringSettings;
                 passData.enableRenderingLayers = enableRenderingLayers;
-                // RenderGraph currently renders into its standalone CameraNormalsTexture.
-                passData.gbufferSmoothness = false;
 
                 //  TODO RENDERGRAPH: culling? force culling off for testing
                 builder.AllowPassCulling(false);

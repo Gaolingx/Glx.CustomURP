@@ -26,16 +26,15 @@ namespace UnityEngine.Rendering.Universal
     // The material-facing contract is un-premultiplied radiance with the blend weight in alpha, so a
     // miss keeps the reflection probe.
     //
-    // Runs at 221, after the Decal GBuffer pass (220), and the material binding moves to 222, so the
-    // deferred receiver takes the 225 composite instead of the material blend while Forward opaque
-    // geometry (250) still consumes the material binding.
+    // Runs after the private receiver-normal pass and the Decal GBuffer pass, and the material
+    // binding moves after it so deferred and forward receivers observe the completed result. The
+    // deferred receiver takes the later composite instead of the material blend while Forward opaque
+    // geometry still consumes the material binding.
     internal sealed class ScreenSpaceLightingSsrPass : ScriptableRenderPass
     {
-        // Opaque SSR runs after the GBuffer pass so screen-space hits can read the current frame's
-        // GBuffer. This sits at +1 because the Decal GBuffer pass also injects at
-        // AfterRenderingGbuffer (220): a distinct event makes "SSR after decals" deterministic
-        // instead of depending on the renderer-feature injection order.
-        internal const RenderPassEvent k_RenderPassEvent = (RenderPassEvent)((int)RenderPassEvent.AfterRenderingGbuffer + 1);
+        // The receiver pass occupies +1 after the GBuffer; SSR follows at +2 so it always reads the
+        // private receiver texture produced from the current opaque depth.
+        internal const RenderPassEvent k_RenderPassEvent = (RenderPassEvent)((int)RenderPassEvent.AfterRenderingGbuffer + 2);
         internal const string k_ProfilingSamplerName = "Screen Space Reflections";
 
         static readonly ProfilingSampler s_ProfilingSampler = new ProfilingSampler(k_ProfilingSamplerName);
@@ -362,7 +361,7 @@ namespace UnityEngine.Rendering.Universal
             TextureDimension dimension = ScreenSpaceLightingXr.GetResourceDimension(cameraData);
 
             var depthTexture = ScreenSpaceRenderUtils.GetCameraDepthTexture(cameraData.renderer);
-            var normalTexture = ScreenSpaceLightingRenderUtils.GetNormalTexture(cameraData.renderer);
+            var normalTexture = m_History.ssrReceiverNormals;
             var motionTexture = ScreenSpaceLightingRenderUtils.GetMotionTexture(cameraData.renderer);
             cold |= motionTexture == null;
             if (depthTexture == null || normalTexture == null)
@@ -405,10 +404,10 @@ namespace UnityEngine.Rendering.Universal
             }
 
             bool useTextureArray = dimension == TextureDimension.Tex2DArray;
-            bool octNormals = ScreenSpaceLightingSsgiPass.UseOctEncodedNormals(cameraData.renderer);
-            // From the GBuffer pass onward the deferred normal source is GBuffer2, whose alpha holds
-            // the raw material smoothness instead of the depth-normals prepass 0.5 + 0.5 encoding.
-            bool gbufferNormals = ScreenSpaceLightingSsgiPass.UsesGbufferNormals(cameraData.renderer);
+            // The private receiver pass always writes regular world-space normals and the standalone
+            // 0.5 + 0.5 smoothness encoding, regardless of the renderer's GBuffer layout.
+            bool octNormals = false;
+            bool gbufferNormals = false;
             bool debugParams = pbr && m_Settings != null && m_Settings.debugEnabled &&
                                m_Settings.debugMode == ScreenSpaceLightingDebugMode.SsrPbrParams;
             bool debugSpeed = !rayTraced && pbr && m_Settings != null && m_Settings.debugEnabled &&
@@ -1065,7 +1064,7 @@ namespace UnityEngine.Rendering.Universal
             cmd.SetComputeTextureParam(denoiser, temporalKernel, ScreenSpaceLightingShaderIDs.HistoryDepthTexture,
                 m_History.readPreviousDepth != null ? m_History.readPreviousDepth : depthTexture);
             cmd.SetComputeTextureParam(denoiser, temporalKernel, ScreenSpaceLightingShaderIDs.HistoryNormalTexture,
-                m_History.readPreviousNormals != null ? m_History.readPreviousNormals : normalTexture);
+                m_History.ssrReceiverPreviousNormals != null ? m_History.ssrReceiverPreviousNormals : normalTexture);
             cmd.SetComputeTextureParam(denoiser, temporalKernel, ScreenSpaceLightingShaderIDs.HistoryBuffer, m_History.GetSsrPbrHistory(readSlot));
             cmd.SetComputeTextureParam(denoiser, temporalKernel, ScreenSpaceLightingShaderIDs.HistorySampleCountTexture, m_History.GetSsrPbrSampleCount(readSlot));
             cmd.SetComputeTextureParam(denoiser, temporalKernel, ScreenSpaceLightingShaderIDs.DenoiseOutputTextureRW, m_History.ssrDenoiseIntermediate0);

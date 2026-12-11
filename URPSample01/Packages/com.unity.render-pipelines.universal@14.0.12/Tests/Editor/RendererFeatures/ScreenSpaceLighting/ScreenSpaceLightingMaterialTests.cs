@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -69,7 +68,7 @@ namespace UnityEditor.Rendering.Universal.Tests
 
         [TestCase(false)]
         [TestCase(true)]
-        public void ShaderGraphGeneratedPassesKeepComplexLitForwardOnly(bool complexLit)
+        public void ShaderGraphGeneratedPassesKeepComplexLitForwardAndGbufferContract(bool complexLit)
         {
             // Inspect the actual generation descriptors without adding a ShaderGraph assembly
             // reference to the test assembly or creating a temporary shader asset.
@@ -91,60 +90,46 @@ namespace UnityEditor.Rendering.Universal.Tests
                 lightModes.Add((string)pass.GetType().GetField("lightMode").GetValue(pass));
             }
 
-            Assert.AreEqual(!complexLit, lightModes.Contains("UniversalGBuffer"));
+            Assert.IsTrue(lightModes.Contains("UniversalGBuffer"));
             CollectionAssert.Contains(lightModes, complexLit ? "UniversalForwardOnly" : "UniversalForward");
             CollectionAssert.Contains(lightModes, complexLit ? "DepthNormalsOnly" : "DepthNormals");
             CollectionAssert.Contains(lightModes, "UniversalTransparentDepthNormals");
         }
 
-        [Test]
-        public void DepthNormalsSmoothnessEncodingMatchesTheActualAttachmentAndResetsAfterDrawing()
-        {
-            string pass = ReadPackageFile("Runtime/Passes/DepthNormalOnlyPass.cs");
-            AssertContains(pass, "Shader.PropertyToID(\"_GlxDepthNormalsGbufferSmoothness\")", "Core-owned prepass uniform");
-            AssertContains(pass, "internal bool gbufferSmoothness;", "prepass data");
-            AssertContains(pass, "renderer.renderingModeActual == RenderingMode.Deferred", "actual rendering mode guard");
-            AssertContains(pass, "normalHandle != null", "valid normals attachment guard");
-            AssertContains(pass, "normalHandle == deferredLights.GbufferAttachments[deferredLights.GBufferNormalSmoothnessIndex]", "shared GBuffer2 guard");
-
-            int set = pass.IndexOf("cmd.SetGlobalInt(k_GbufferSmoothnessId, passData.gbufferSmoothness ? 1 : 0);", StringComparison.Ordinal);
-            int draw = pass.IndexOf("context.DrawRenderers(", StringComparison.Ordinal);
-            int reset = pass.IndexOf("cmd.SetGlobalInt(k_GbufferSmoothnessId, 0);", StringComparison.Ordinal);
-            Assert.GreaterOrEqual(set, 0);
-            Assert.Greater(draw, set);
-            Assert.Greater(reset, draw);
-            AssertContains(pass.Substring(set, draw - set), "context.ExecuteCommandBuffer(cmd);", "flush encoding before draw");
-            int execute = pass.IndexOf("public override void Execute(", StringComparison.Ordinal);
-            AssertContains(pass.Substring(reset, execute - reset), "context.ExecuteCommandBuffer(cmd);", "flush reset before later transparent prepasses");
-
-            string graph = pass.Substring(pass.IndexOf("internal void Render(", StringComparison.Ordinal));
-            AssertContains(graph, "passData.gbufferSmoothness = false;", "standalone RenderGraph normals");
-            AssertContains(graph, "ExecutePass(context.renderContext, data, ref data.renderingData);", "shared RenderGraph draw and reset");
-        }
-
-        [TestCase("Shaders/LitDepthNormalsPass.hlsl", "materialSmoothness")]
-        [TestCase("Editor/ShaderGraph/Includes/DepthNormalsOnlyPass.hlsl", "smoothness")]
-        public void DepthNormalsEncodeRawGbufferAndRemappedStandaloneSmoothness(string path, string smoothness)
+        [TestCase("Shaders/LitDepthNormalsPass.hlsl")]
+        [TestCase("Editor/ShaderGraph/Includes/DepthNormalsOnlyPass.hlsl")]
+        public void DepthNormalsEncodeRemappedStandaloneSmoothness(string path)
         {
             string pass = ReadPackageFile(path);
-            StringAssert.IsMatch(@"half encodedSmoothness = _GlxDepthNormalsGbufferSmoothness != 0\s*\? " + smoothness + @"\s*: 0\.5h \+ 0\.5h \* " + smoothness + ";", pass);
-            AssertContains(pass, smoothness + " = 1.0h - CLEAR_COAT_SSR_PERCEPTUAL_ROUGHNESS;", "visible coat trace smoothness");
-            StringAssert.IsMatch(@"if \((?:coatMask|saturate\(surfaceDescription.CoatMask\)) > 0\.0h\)\s*" + smoothness + " =", pass);
+            string encoding = path.StartsWith("Shaders/")
+                ? "half encodedSmoothness = 0.5h + 0.5h * saturate(SampleMetallicSpecGloss"
+                : "half encodedSmoothness = 0.5h + 0.5h * smoothness;";
+            AssertContains(pass, encoding, "standalone smoothness encoding");
+            AssertContains(pass, path.StartsWith("Shaders/")
+                ? "encodedSmoothness = 0.5h + 0.5h * (1.0h - CLEAR_COAT_SSR_PERCEPTUAL_ROUGHNESS);"
+                : "smoothness = 1.0h;", "visible coat trace smoothness");
+            StringAssert.IsMatch(path.StartsWith("Shaders/")
+                ? @"if \(coatMask > 0\.0h\)\s*encodedSmoothness ="
+                : @"if \(saturate\(surfaceDescription.CoatMask\) > 0\.0h\)\s*smoothness =", pass);
             AssertContains(pass, "half4(packedNormalWS, encodedSmoothness)", "oct normals alpha");
             AssertContains(pass, "half4(NormalizeNormalPerPixel(normalWS), encodedSmoothness)", "world normals alpha");
-            StringAssert.DoesNotContain("int _GlxDepthNormalsGbufferSmoothness;", pass, "The uniform must have a single Core-owned declaration.");
         }
 
         [Test]
-        public void DepthNormalsEncodingUniformIsProvidedByLightingIncludeChain()
+        public void SsrUsesPrivateReceiverNormalsInsteadOfCoreGbufferEncoding()
         {
-            string input = ReadPackageFile("ShaderLibrary/ScreenSpaceLighting/ScreenSpaceLightingInput.hlsl");
-            Assert.AreEqual(1, Regex.Matches(input, @"\bint _GlxDepthNormalsGbufferSmoothness;").Count);
-            AssertContains(input, "#ifndef UNIVERSAL_SCREEN_SPACE_LIGHTING_INPUT_INCLUDED", "uniform include guard");
-            AssertContains(ReadPackageFile("ShaderLibrary/Lighting.hlsl"), "ShaderLibrary/GlobalIllumination.hlsl", "Lighting include chain");
-            AssertContains(ReadPackageFile("ShaderLibrary/GlobalIllumination.hlsl"), "ScreenSpaceLighting/ScreenSpaceLightingBlend.hlsl", "GI include chain");
-            AssertContains(ReadPackageFile("ShaderLibrary/ScreenSpaceLighting/ScreenSpaceLightingBlend.hlsl"), "ScreenSpaceLighting/ScreenSpaceLightingInput.hlsl", "blend include chain");
-            AssertContains(ReadPackageFile("Editor/ShaderGraph/Targets/UniversalTarget.cs"), "{ kLighting, IncludeLocation.Pregraph }", "ShaderGraph Lighting include");
+            string pass = ReadPackageFile("Runtime/RendererFeatures/ScreenSpaceLighting/Passes/SsrReceiverNormalsPass.cs");
+            AssertContains(pass, "EnsureSsrReceiverResources", "private receiver allocation");
+            AssertContains(pass, "m_History.ssrReceiverDepth", "private depth occlusion target");
+            AssertContains(pass, "RenderQueueRange.opaque", "opaque receiver filtering");
+            AssertContains(pass, "DepthNormalsOnly", "material depth-normal pass");
+
+            string history = ReadPackageFile("Runtime/RendererFeatures/ScreenSpaceLighting/ScreenSpaceLightingHistory.cs");
+            AssertContains(history, "SslSsrReceiverNormals", "private receiver texture");
+
+            string ssr = ReadPackageFile("Runtime/RendererFeatures/ScreenSpaceLighting/Passes/SsrPass.cs");
+            AssertContains(ssr, "m_History.ssrReceiverNormals", "SSR receiver binding");
+            AssertContains(ssr, "internal const RenderPassEvent k_RenderPassEvent = (RenderPassEvent)((int)RenderPassEvent.AfterRenderingGbuffer + 2);", "receiver pass ordering");
         }
 
         [Test]

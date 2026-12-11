@@ -5,13 +5,13 @@ namespace UnityEngine.Rendering.Universal
 {
     // Bind the opaque SSR result for the material-side blend once it exists.
     //
-    // The SSR pass runs at 221, after the GBuffer and the Decal GBuffer pass (220), so the deferred
-    // receiver no longer reads the material blend (the 225 composite does) but forward opaque
-    // receivers (250) still do. This pass rebinds the texture and keyword between the SSR pass (221)
-    // and the forward opaques, leaving the Setup pass's SSGI/probe binding at 207 untouched.
+    // The receiver pass runs at 221 and SSR at 222, after the GBuffer and Decal GBuffer pass (220),
+    // so the deferred receiver no longer reads the material blend (the 225 composite does) but forward
+    // opaque receivers (250) still do. This pass rebinds the texture and keyword after SSR, leaving the
+    // Setup pass's SSGI/probe binding at 207 untouched.
     internal sealed class ScreenSpaceLightingSsrBindPass : ScriptableRenderPass
     {
-        internal const RenderPassEvent k_RenderPassEvent = (RenderPassEvent)((int)RenderPassEvent.AfterRenderingGbuffer + 2);
+        internal const RenderPassEvent k_RenderPassEvent = (RenderPassEvent)((int)RenderPassEvent.AfterRenderingGbuffer + 3);
         internal const string k_ProfilingSamplerName = "SSR Material Binding";
 
         static readonly ProfilingSampler s_ProfilingSampler = new ProfilingSampler(k_ProfilingSamplerName);

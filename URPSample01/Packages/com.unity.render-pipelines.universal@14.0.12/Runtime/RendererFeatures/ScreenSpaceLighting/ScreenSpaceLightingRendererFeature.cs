@@ -14,6 +14,7 @@ namespace UnityEngine.Rendering.Universal
 
         ScreenSpaceLightingSetupPass m_SetupPass;
         ScreenSpaceLightingSsgiPass m_SsgiPass;
+        ScreenSpaceLightingSsrReceiverNormalsPass m_SsrReceiverNormalsPass;
         ScreenSpaceLightingSsrPass m_SsrPass;
         ScreenSpaceLightingSsrIndirectSpecularPass m_SsrIndirectSpecularPass;
         ScreenSpaceLightingSsrBindPass m_SsrBindPass;
@@ -100,6 +101,7 @@ namespace UnityEngine.Rendering.Universal
             m_CameraViews.Clear();
             m_SetupPass = new ScreenSpaceLightingSetupPass();
             m_SsgiPass = new ScreenSpaceLightingSsgiPass();
+            m_SsrReceiverNormalsPass = new ScreenSpaceLightingSsrReceiverNormalsPass();
             m_SsrPass = new ScreenSpaceLightingSsrPass();
             m_SsrIndirectSpecularPass = new ScreenSpaceLightingSsrIndirectSpecularPass();
             m_SsrBindPass = new ScreenSpaceLightingSsrBindPass();
@@ -221,6 +223,7 @@ namespace UnityEngine.Rendering.Universal
 
             m_SsgiPass.SetDdgiOnly(m_Settings.giTracingMode == GiTracingMode.DDGIOnly);
             m_SsgiPass.Setup(history, m_Settings.resources);
+            m_SsrReceiverNormalsPass.Setup(history, m_Settings.resources);
             m_SsrPass.Setup(history, m_Settings.resources, m_Settings);
             m_SsrIndirectSpecularPass.Setup(history, m_Settings.resources, m_Settings, m_SsrPass);
             m_SsrBindPass.Setup(m_SsrPass);
@@ -252,6 +255,7 @@ namespace UnityEngine.Rendering.Universal
 
             renderer.EnqueuePass(m_SetupPass);
             renderer.EnqueuePass(m_SsgiPass);
+            renderer.EnqueuePass(m_SsrReceiverNormalsPass);
             renderer.EnqueuePass(m_SsrPass);
             renderer.EnqueuePass(m_SsrBindPass);
             renderer.EnqueuePass(m_SsrIndirectSpecularPass);

@@ -249,6 +249,14 @@ namespace UnityEngine.Rendering.Universal
 
         internal RTHandle ssrHitPoint { get; private set; }
         internal RTHandle ssrOutput { get; private set; }
+        // Current-frame receiver data for SSR. It is deliberately separate from URP's camera normals
+        // and GBuffer so the screen-space trace does not change core material buffer semantics.
+        internal RTHandle ssrReceiverDepth { get; private set; }
+        internal RTHandle ssrReceiverNormals { get; private set; }
+        internal RTHandle ssrReceiverPreviousNormals { get; private set; }
+        internal int ssrReceiverWidth { get; private set; }
+        internal int ssrReceiverHeight { get; private set; }
+        internal int ssrReceiverFrame { get; private set; } = -1;
         // Indirect-specular composite written by SsrIndirectSpecular (225) and added by the
         // deferred light kernel. Full resolution; sampled only on frames the receiver is routed.
         internal RTHandle ssrIndirectSpecular { get; private set; }
@@ -261,6 +269,58 @@ namespace UnityEngine.Rendering.Universal
         internal int ssrTraceHeight { get; private set; }
         internal int ssrResourceGeneration { get; private set; }
         internal bool ssrResourcesAllocated => ssrHitPoint != null && ssrOutput != null;
+
+        internal void EnsureSsrReceiverResources(int width, int height, int viewCount, TextureDimension resourceDimension)
+        {
+            width = Mathf.Max(1, width);
+            height = Mathf.Max(1, height);
+            viewCount = Mathf.Max(1, viewCount);
+
+            if (ssrReceiverNormals != null &&
+                ssrReceiverWidth == width &&
+                ssrReceiverHeight == height &&
+                m_SsrReceiverSlices == viewCount &&
+                m_SsrReceiverDimension == resourceDimension)
+                return;
+
+            ReleaseSsrReceiverResources();
+            ssrReceiverWidth = width;
+            ssrReceiverHeight = height;
+            m_SsrReceiverSlices = viewCount;
+            m_SsrReceiverDimension = resourceDimension;
+            ssrReceiverDepth = RTHandles.Alloc(
+                width, height,
+                slices: viewCount,
+                depthBufferBits: DepthBits.Depth32,
+                colorFormat: GraphicsFormat.None,
+                filterMode: FilterMode.Point,
+                wrapMode: TextureWrapMode.Clamp,
+                dimension: resourceDimension,
+                enableRandomWrite: false,
+                useMipMap: false,
+                autoGenerateMips: false,
+                name: "SslSsrReceiverDepth");
+            ssrReceiverNormals = RTHandles.Alloc(
+                width, height,
+                TextureWrapMode.Clamp, TextureWrapMode.Clamp,
+                slices: viewCount,
+                colorFormat: GraphicsFormat.R16G16B16A16_SFloat,
+                filterMode: FilterMode.Point,
+                dimension: resourceDimension,
+                useMipMap: false,
+                autoGenerateMips: false,
+                name: "SslSsrReceiverNormals");
+            ssrReceiverPreviousNormals = RTHandles.Alloc(
+                width, height,
+                TextureWrapMode.Clamp, TextureWrapMode.Clamp,
+                slices: viewCount,
+                colorFormat: GraphicsFormat.R16G16B16A16_SFloat,
+                filterMode: FilterMode.Point,
+                dimension: resourceDimension,
+                useMipMap: false,
+                autoGenerateMips: false,
+                name: "SslSsrReceiverPreviousNormals");
+        }
 
         internal void EnsureSsrResources(int width, int height, int viewCount, TextureDimension resourceDimension)
         {
@@ -357,6 +417,8 @@ namespace UnityEngine.Rendering.Universal
             ssrResourceGeneration++;
         }
 
+        int m_SsrReceiverSlices;
+        TextureDimension m_SsrReceiverDimension;
         int m_SsrWidth;
         int m_SsrHeight;
         int m_SsrTraceWidth;
@@ -764,6 +826,21 @@ namespace UnityEngine.Rendering.Universal
             return slot >= 0 && slot < k_HistoryBufferCount ? m_PreviousNormals[slot] : null;
         }
 
+        internal void MarkSsrReceiverFrame(int frameIndex)
+        {
+            ssrReceiverFrame = frameIndex;
+        }
+
+        internal void SwapSsrReceiverNormals(int frameIndex)
+        {
+            if (ssrReceiverFrame != frameIndex || ssrReceiverNormals == null || ssrReceiverPreviousNormals == null)
+                return;
+
+            var current = ssrReceiverNormals;
+            ssrReceiverNormals = ssrReceiverPreviousNormals;
+            ssrReceiverPreviousNormals = current;
+        }
+
         internal bool resourcesAllocated => depthPyramid != null && writeColorPyramid != null;
 
         public void BeginFrame()
@@ -826,6 +903,7 @@ namespace UnityEngine.Rendering.Universal
             readPreviousDepth = null;
             readPreviousNormals = null;
             ssrTransparentOutputProduced = false;
+            ssrReceiverFrame = -1;
             ResetSsgiHistory();
             ResetSsrPbrHistory();
             for (int i = 0; i < m_HasPreviousViewProj.Length; i++)
@@ -986,6 +1064,7 @@ namespace UnityEngine.Rendering.Universal
         {
             ReleaseSsgiResources();
             ReleaseSsrResources();
+            ReleaseSsrReceiverResources();
             ReleaseTransparentResources();
             ReleaseResources();
             width = 0;
@@ -1053,6 +1132,21 @@ namespace UnityEngine.Rendering.Universal
             m_SsgiTraceHeight = 0;
             m_SsgiSlices = 0;
             ResetSsgiHistory();
+        }
+
+        void ReleaseSsrReceiverResources()
+        {
+            RTHandles.Release(ssrReceiverDepth);
+            ssrReceiverDepth = null;
+            RTHandles.Release(ssrReceiverNormals);
+            ssrReceiverNormals = null;
+            RTHandles.Release(ssrReceiverPreviousNormals);
+            ssrReceiverPreviousNormals = null;
+            ssrReceiverWidth = 0;
+            ssrReceiverHeight = 0;
+            ssrReceiverFrame = -1;
+            m_SsrReceiverSlices = 0;
+            m_SsrReceiverDimension = TextureDimension.Unknown;
         }
 
         void ReleaseSsrResources()
