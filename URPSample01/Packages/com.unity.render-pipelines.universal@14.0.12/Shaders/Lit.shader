@@ -397,9 +397,6 @@ Shader "Universal Render Pipeline/Lit"
             #pragma shader_feature_local _PARALLAXMAP
             #pragma shader_feature_local _ _DETAIL_MULX2 _DETAIL_SCALED
             #pragma shader_feature_local _ALPHATEST_ON
-            #pragma shader_feature_local_fragment _METALLICSPECGLOSSMAP
-            #pragma shader_feature_local_fragment _SPECULAR_SETUP
-            #pragma shader_feature_local_fragment _SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A
 
             // -------------------------------------
             // Unity defined keywords
@@ -421,6 +418,33 @@ Shader "Universal Render Pipeline/Lit"
             // Includes
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitDepthNormalsPass.hlsl"
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ScreenSpaceLightingReceiver"
+            Tags { "LightMode" = "ScreenSpaceLightingReceiver" }
+
+            ZWrite On
+            Cull[_Cull]
+
+            HLSLPROGRAM
+            #pragma target 2.0
+            #pragma vertex SsrReceiverVertex
+            #pragma fragment SsrReceiverFragment
+            #pragma shader_feature_local _NORMALMAP
+            #pragma shader_feature_local _PARALLAXMAP
+            #pragma shader_feature_local _ _DETAIL_MULX2 _DETAIL_SCALED
+            #pragma shader_feature_local _ALPHATEST_ON
+            #pragma shader_feature_local_fragment _METALLICSPECGLOSSMAP
+            #pragma shader_feature_local_fragment _SPECULAR_SETUP
+            #pragma shader_feature_local_fragment _SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A
+            #pragma multi_compile_fragment _ LOD_FADE_CROSSFADE
+            #pragma multi_compile_instancing
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DOTS.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/Utils/ScreenSpaceLighting/SsrReceiverPass.hlsl"
             ENDHLSL
         }
 
@@ -446,8 +470,8 @@ Shader "Universal Render Pipeline/Lit"
 
             // -------------------------------------
             // Shader Stages
-            #pragma vertex TransparentDepthNormalsVertex
-            #pragma fragment TransparentDepthNormalsFragment
+            #pragma vertex SsrReceiverVertex
+            #pragma fragment SsrReceiverFragment
 
             // -------------------------------------
             // Material Keywords
@@ -472,7 +496,8 @@ Shader "Universal Render Pipeline/Lit"
             // -------------------------------------
             // Includes
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
-            #include "Packages/com.unity.render-pipelines.universal/Shaders/Utils/TransparentDepthNormalsPass.hlsl"
+            #define URP_TRANSPARENT_DEPTH_NORMALS 1
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/Utils/ScreenSpaceLighting/SsrReceiverPass.hlsl"
             ENDHLSL
         }
 

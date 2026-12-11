@@ -310,7 +310,7 @@ namespace UnityEngine.Rendering.Universal
         internal ScreenSpaceLightingSsrPass()
         {
             renderPassEvent = k_RenderPassEvent;
-            ConfigureInput(ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Normal | ScriptableRenderPassInput.Motion);
+            ConfigureInput(ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Motion);
         }
 
         internal void Setup(ScreenSpaceLightingHistory history, ScreenSpaceLightingResources resources, ScreenSpaceLightingSettings settings)

@@ -19,7 +19,7 @@
 #define REQUIRES_WORLD_SPACE_TANGENT_INTERPOLATOR
 #endif
 
-#if defined(_ALPHATEST_ON) || defined(_PARALLAXMAP) || defined(_NORMALMAP) || defined(_DETAIL) || defined(_METALLICSPECGLOSSMAP) || defined(_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A) || defined(_CLEARCOATMAP)
+#if defined(_ALPHATEST_ON) || defined(_PARALLAXMAP) || defined(_NORMALMAP) || defined(_DETAIL)
 #define REQUIRES_UV_INTERPOLATOR
 #endif
 
@@ -108,35 +108,12 @@ void DepthNormalsFragment(
         LODFadeCrossFade(input.positionCS);
     #endif
 
-    // DepthNormals alpha carries the material smoothness for screen-space lighting.
-    // 0 is reserved for "smoothness unsupported", so supported materials encode at least 0.5.
-    // The uv interpolator only exists when a keyword needs it; the smoothness helpers ignore uv otherwise.
-    half albedoAlpha = 1.0h;
-    float2 smoothnessUV = 0.0;
-    #if defined(REQUIRES_UV_INTERPOLATOR)
-        smoothnessUV = input.uv;
-    #endif
-    #if defined(_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A)
-        albedoAlpha = SampleAlbedoAlpha(input.uv, TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap)).a;
-    #endif
-    half encodedSmoothness = 0.5h + 0.5h * saturate(SampleMetallicSpecGloss(smoothnessUV, albedoAlpha).a);
-
-    // Clear coat is traced at the coat roughness (HDRP writes CLEAR_COAT_SSR_PERCEPTUAL_ROUGHNESS in
-    // its depth prepass), so the shared screen-space trace is not limited by the base layer. The coat
-    // mask gates the encoding: pixels without a visible coat keep the base smoothness. The material
-    // side still applies the independent coat mask and coat smoothness to the reflection probes.
-    #if defined(_CLEARCOAT) || defined(_CLEARCOATMAP)
-        half coatMask = SampleClearCoat(smoothnessUV).r;
-        if (coatMask > 0.0h)
-            encodedSmoothness = 0.5h + 0.5h * (1.0h - CLEAR_COAT_SSR_PERCEPTUAL_ROUGHNESS);
-    #endif
-
     #if defined(_GBUFFER_NORMALS_OCT)
         float3 normalWS = normalize(input.normalWS);
         float2 octNormalWS = PackNormalOctQuadEncode(normalWS);           // values between [-1, +1], must use fp32 on some platforms
         float2 remappedOctNormalWS = saturate(octNormalWS * 0.5 + 0.5);   // values between [ 0,  1]
         half3 packedNormalWS = PackFloat2To888(remappedOctNormalWS);      // values between [ 0,  1]
-        outNormalWS = half4(packedNormalWS, encodedSmoothness);
+        outNormalWS = half4(packedNormalWS, 0.0);
     #else
         #if defined(_PARALLAXMAP)
             #if defined(REQUIRES_TANGENT_SPACE_VIEW_DIR_INTERPOLATOR)
@@ -163,7 +140,7 @@ void DepthNormalsFragment(
             float3 normalWS = input.normalWS;
         #endif
 
-        outNormalWS = half4(NormalizeNormalPerPixel(normalWS), encodedSmoothness);
+        outNormalWS = half4(NormalizeNormalPerPixel(normalWS), 0.0);
     #endif
 
     #ifdef _WRITE_RENDERING_LAYERS

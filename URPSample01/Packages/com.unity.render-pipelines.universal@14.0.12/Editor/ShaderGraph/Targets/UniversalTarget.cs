@@ -1245,10 +1245,6 @@ namespace UnityEditor.Rendering.Universal.ShaderGraph
             BlockFields.SurfaceDescription.NormalOS,
             BlockFields.SurfaceDescription.NormalTS,
             BlockFields.SurfaceDescription.NormalWS,
-            // Smoothness is encoded into the depth normals alpha for screen-space lighting.
-            BlockFields.SurfaceDescription.Smoothness,
-            BlockFields.SurfaceDescription.CoatMask,
-            BlockFields.SurfaceDescription.CoatSmoothness,
             BlockFields.SurfaceDescription.Alpha,
             BlockFields.SurfaceDescription.AlphaClipThreshold,
         };

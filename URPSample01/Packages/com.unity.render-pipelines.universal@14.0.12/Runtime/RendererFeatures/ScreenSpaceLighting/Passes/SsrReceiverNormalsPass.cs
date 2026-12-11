@@ -14,8 +14,7 @@ namespace UnityEngine.Rendering.Universal
         static readonly ProfilingSampler s_ProfilingSampler = new ProfilingSampler(k_ProfilingSamplerName);
         static readonly List<ShaderTagId> s_ShaderTagIds = new List<ShaderTagId>
         {
-            new ShaderTagId("DepthNormals"),
-            new ShaderTagId("DepthNormalsOnly")
+            new ShaderTagId("ScreenSpaceLightingReceiver")
         };
 
         ScreenSpaceLightingHistory m_History;

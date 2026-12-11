@@ -119,6 +119,88 @@ namespace Unity.ScreenSpaceLighting.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator PrivateReceiverPreservesLitAndCoatMaterialData([ValueSource(nameof(Modes))] string mode)
+        {
+            yield return SetUpRig(mode);
+            try
+            {
+                SetEffects(false, true, false, false);
+                m_Ssr.enabledTransparent.Override(false);
+                var position = m_Camera.transform.position + m_Camera.transform.forward * 3f;
+                foreach (var shaderName in new[] { "Universal Render Pipeline/Lit", "Universal Render Pipeline/Complex Lit" })
+                {
+                    var material = Track(CreateLitMaterial(Shader.Find(shaderName), "Private Receiver", Color.white, 0f, 0.26f));
+                    var receiver = AddBox(m_Root, material, "Private Receiver", position, Vector3.one);
+                    receiver.transform.rotation = m_Camera.transform.rotation;
+                    yield return RenderFrames(2);
+                    AssertReceiverAlpha(0.63f);
+
+                    if (shaderName.EndsWith("Complex Lit"))
+                    {
+                        material.EnableKeyword("_CLEARCOAT");
+                        material.SetFloat("_ClearCoatMask", 1f);
+                        yield return RenderFrames(2);
+                        AssertReceiverAlpha(1f);
+                        material.SetFloat("_ClearCoatMask", 0f);
+                        yield return RenderFrames(2);
+                        AssertReceiverAlpha(0.63f);
+                    }
+
+                    material.EnableKeyword("_ALPHATEST_ON");
+                    material.SetFloat("_Cutoff", 0.5f);
+                    material.SetColor("_BaseColor", new Color(1f, 1f, 1f, 0f));
+                    yield return RenderFrames(2);
+                    Assert.IsTrue(TryGetHistory(m_Camera, out var history));
+                    var data = (RTHandle)ReadMember(history, "ssrReceiverNormals");
+                    var clipped = ReadReceiverCenter(data);
+                    receiver.SetActive(false);
+                    yield return RenderFrames(2);
+                    var uncovered = ReadReceiverCenter(data);
+                    Assert.AreEqual(uncovered.a, clipped.a, 0.002f, mode + ": alpha clip changed receiver coverage.");
+                    Assert.AreEqual(uncovered.r, clipped.r, 0.002f);
+                    Assert.AreEqual(uncovered.g, clipped.g, 0.002f);
+                    Assert.AreEqual(uncovered.b, clipped.b, 0.002f);
+                    Object.Destroy(receiver);
+                }
+
+                foreach (var graphName in new[] { "SslT9Lit", "SslT9ComplexLit" })
+                {
+                    var material = Track(LoadMaterial(MaterialRoot + "/" + graphName + "T14.mat"));
+                    Assert.IsTrue(material.shader.isSupported, graphName + ": shader is not supported.");
+                    Assert.GreaterOrEqual(material.FindPass("ScreenSpaceLightingReceiver"), 0);
+                    var receiver = AddBox(m_Root, material, graphName, position, Vector3.one);
+                    receiver.transform.rotation = m_Camera.transform.rotation;
+                    yield return RenderFrames(2);
+                    AssertReceiverAlpha(graphName == "SslT9ComplexLit" ? 1f : 0.75f);
+                    receiver.SetActive(false);
+                    Object.Destroy(receiver);
+                }
+            }
+            finally
+            {
+                TearDownRig();
+            }
+        }
+
+        void AssertReceiverAlpha(float expected)
+        {
+            Assert.IsTrue(TryGetHistory(m_Camera, out var history));
+            var data = (RTHandle)ReadMember(history, "ssrReceiverNormals");
+            Assert.IsNotNull(data);
+            var sample = ReadReceiverCenter(data);
+            Assert.AreEqual(expected, sample.a, 0.002f, "Private receiver smoothness encoding.");
+            Assert.AreEqual(1f, new Vector3(sample.r, sample.g, sample.b).magnitude, 0.01f);
+        }
+
+        static Color ReadReceiverCenter(RTHandle data)
+        {
+            var request = AsyncGPUReadback.Request(data.rt, 0, TextureFormat.RGBAFloat);
+            request.WaitForCompletion();
+            Assert.IsFalse(request.hasError, "Private receiver readback failed.");
+            return request.GetData<Color>()[data.rt.height / 2 * data.rt.width + data.rt.width / 2];
+        }
+
+        [UnityTest]
         public IEnumerator RuntimeControlsAndCameraLifetime([ValueSource(nameof(Modes))] string mode)
         {
             yield return SetUpRig(mode);
