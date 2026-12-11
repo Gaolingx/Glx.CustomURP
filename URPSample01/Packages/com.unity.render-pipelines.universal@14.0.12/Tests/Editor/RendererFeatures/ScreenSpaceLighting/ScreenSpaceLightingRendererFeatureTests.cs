@@ -199,44 +199,43 @@ namespace UnityEditor.Rendering.Universal.Tests
             Assert.IsNull(m_Feature.historyStore);
         }
 
-        // X1: a camera that never runs the feature (preview / reflection / overlay / missing
-        // resources) must not inherit the previous camera's result textures either. The player
-        // evidence is in validation/P4-2; this guards the per-camera clear wiring.
         [Test]
-        public void PerCameraClearResetsTheMaterialBindings()
+        public void SslMaterialBindingsAreOwnedByTheFeature()
         {
             var projectRoot = Path.GetDirectoryName(Application.dataPath);
-            var path = Path.Combine(
+            var rendererPath = Path.Combine(
                 projectRoot, "Packages", "com.unity.render-pipelines.universal@14.0.12",
                 "Runtime", "ScriptableRenderer.cs");
-            Assert.IsTrue(File.Exists(path), $"URP renderer source not found at {path}.");
+            var featurePath = Path.Combine(
+                projectRoot, "Packages", "com.unity.render-pipelines.universal@14.0.12",
+                "Runtime", "RendererFeatures", "ScreenSpaceLighting", "ScreenSpaceLightingRendererFeature.cs");
+            var passPath = Path.Combine(
+                projectRoot, "Packages", "com.unity.render-pipelines.universal@14.0.12",
+                "Runtime", "RendererFeatures", "ScreenSpaceLighting", "Passes", "ScreenSpaceLightingSetupPass.cs");
+            Assert.IsTrue(File.Exists(rendererPath), $"URP renderer source not found at {rendererPath}.");
+            Assert.IsTrue(File.Exists(featurePath), $"SSL feature source not found at {featurePath}.");
+            Assert.IsTrue(File.Exists(passPath), $"SSL state pass source not found at {passPath}.");
 
-            var source = File.ReadAllText(path);
-            int start = source.IndexOf("static void ClearRenderingState(CommandBuffer cmd)", System.StringComparison.Ordinal);
-            Assert.GreaterOrEqual(start, 0, "ClearRenderingState is missing.");
-            int end = source.IndexOf("internal void Clear(CameraRenderType cameraType)", start, System.StringComparison.Ordinal);
-            Assert.Greater(end, start, "ClearRenderingState end marker is missing.");
-            var body = source.Substring(start, end - start);
+            var renderer = File.ReadAllText(rendererPath);
+            StringAssert.DoesNotContain("_ScreenSpaceGiTexture", renderer);
+            StringAssert.DoesNotContain("_ScreenSpaceSsrTexture", renderer);
+            StringAssert.DoesNotContain("_SslRefraction", renderer);
+            StringAssert.Contains("s_ScreenSpaceOcclusionTextureID", renderer);
+            StringAssert.Contains("ShaderKeywordStrings.ScreenSpaceOcclusion", renderer);
 
-            StringAssert.Contains("cmd.DisableShaderKeyword(ShaderKeywordStrings.ScreenSpaceGI);", body);
-            StringAssert.Contains("cmd.DisableShaderKeyword(ShaderKeywordStrings.ScreenSpaceSSR);", body);
-            StringAssert.Contains("cmd.DisableShaderKeyword(ShaderKeywordStrings.ScreenSpaceTransparentSSR);", body);
-            StringAssert.Contains("cmd.DisableShaderKeyword(ShaderKeywordStrings.ScreenSpaceOcclusion);", body);
-            StringAssert.Contains("s_SsgiTextureID", body);
-            StringAssert.Contains("s_SsgiParamsID", body);
-            StringAssert.Contains("s_SsrTextureID", body);
-            StringAssert.Contains("s_SsrParamsID", body);
-            StringAssert.Contains("s_TransparentSsrTextureID", body);
-            StringAssert.Contains("s_TransparentSsrParamsID", body);
-            StringAssert.Contains("s_ScreenSpaceOcclusionTextureID", body);
+            var feature = File.ReadAllText(featurePath);
+            int enqueue = feature.IndexOf("renderer.EnqueuePass(m_GlobalStateResetPass);", System.StringComparison.Ordinal);
+            int earlyReturn = feature.IndexOf("if (!ScreenSpaceCapability.EvaluatePlatform().supported)", System.StringComparison.Ordinal);
+            Assert.GreaterOrEqual(enqueue, 0, "SSL must enqueue its reset pass for every camera.");
+            Assert.Greater(earlyReturn, enqueue, "SSL reset must be enqueued before capability early returns.");
+            StringAssert.Contains("renderer.EnqueuePass(m_GlobalStateCleanupPass);", feature);
 
-            StringAssert.Contains("Shader.PropertyToID(\"_ScreenSpaceGiTexture\")", source);
-            StringAssert.Contains("Shader.PropertyToID(\"_ScreenSpaceGiParams\")", source);
-            StringAssert.Contains("Shader.PropertyToID(\"_ScreenSpaceSsrTexture\")", source);
-            StringAssert.Contains("Shader.PropertyToID(\"_ScreenSpaceSsrParams\")", source);
-            StringAssert.Contains("Shader.PropertyToID(\"_ScreenSpaceTransparentSsrTexture\")", source);
-            StringAssert.Contains("Shader.PropertyToID(\"_ScreenSpaceTransparentSsrParams\")", source);
-            StringAssert.Contains("Shader.PropertyToID(\"_ScreenSpaceOcclusionTexture\")", source);
+            var pass = File.ReadAllText(passPath);
+            StringAssert.Contains("ScreenSpaceGlobalIlluminationKeyword", pass);
+            StringAssert.Contains("ScreenSpaceReflectionKeyword", pass);
+            StringAssert.Contains("ScreenSpaceTransparentReflectionKeyword", pass);
+            StringAssert.Contains("ScreenSpaceRefractionKeyword", pass);
+            StringAssert.Contains("RefractionProbeCount", pass);
         }
     }
 }

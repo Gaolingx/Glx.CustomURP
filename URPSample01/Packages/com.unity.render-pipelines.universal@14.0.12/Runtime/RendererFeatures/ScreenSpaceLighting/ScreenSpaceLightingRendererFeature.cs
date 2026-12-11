@@ -13,6 +13,8 @@ namespace UnityEngine.Rendering.Universal
         [SerializeField] ScreenSpaceLightingSettings m_Settings = new ScreenSpaceLightingSettings();
 
         ScreenSpaceLightingSetupPass m_SetupPass;
+        ScreenSpaceLightingGlobalStatePass m_GlobalStateResetPass;
+        ScreenSpaceLightingGlobalStatePass m_GlobalStateCleanupPass;
         ScreenSpaceLightingSsgiPass m_SsgiPass;
         ScreenSpaceLightingSsrReceiverNormalsPass m_SsrReceiverNormalsPass;
         ScreenSpaceLightingSsrPass m_SsrPass;
@@ -100,6 +102,9 @@ namespace UnityEngine.Rendering.Universal
             m_HistoryStore = new CameraHistoryStore<ScreenSpaceLightingHistory>();
             m_CameraViews.Clear();
             m_SetupPass = new ScreenSpaceLightingSetupPass();
+            m_GlobalStateResetPass = new ScreenSpaceLightingGlobalStatePass(RenderPassEvent.BeforeRendering);
+            m_GlobalStateCleanupPass = new ScreenSpaceLightingGlobalStatePass(
+                (RenderPassEvent)((int)RenderPassEvent.AfterRendering + 10));
             m_SsgiPass = new ScreenSpaceLightingSsgiPass();
             m_SsrReceiverNormalsPass = new ScreenSpaceLightingSsrReceiverNormalsPass();
             m_SsrPass = new ScreenSpaceLightingSsrPass();
@@ -122,6 +127,9 @@ namespace UnityEngine.Rendering.Universal
         /// <inheritdoc/>
         public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
         {
+            renderer.EnqueuePass(m_GlobalStateResetPass);
+            renderer.EnqueuePass(m_GlobalStateCleanupPass);
+
             // Core URP must not reference the plugin, so the non-Forward+ probe atlas toggle is
             // pushed here; AddRenderPasses runs before SetupLights for this camera.
             if (renderer is UniversalRenderer universalRenderer)

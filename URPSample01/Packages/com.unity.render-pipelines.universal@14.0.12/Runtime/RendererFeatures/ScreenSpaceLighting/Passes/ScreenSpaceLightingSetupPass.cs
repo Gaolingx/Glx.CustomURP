@@ -2,6 +2,43 @@ using UnityEngine;
 
 namespace UnityEngine.Rendering.Universal
 {
+    internal sealed class ScreenSpaceLightingGlobalStatePass : ScriptableRenderPass
+    {
+        static readonly ProfilingSampler s_ProfilingSampler = new ProfilingSampler("SSL Global State");
+
+        internal ScreenSpaceLightingGlobalStatePass(RenderPassEvent passEvent)
+        {
+            renderPassEvent = passEvent;
+            ConfigureInput(ScriptableRenderPassInput.None);
+        }
+
+        public override void Execute(ScriptableRenderContext context, ref RenderingData renderingData)
+        {
+            var cmd = renderingData.commandBuffer;
+            using (new ProfilingScope(cmd, s_ProfilingSampler))
+            {
+                cmd.DisableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceGlobalIlluminationKeyword);
+                cmd.DisableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceGlobalIlluminationProbeKeyword);
+                cmd.DisableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceReflectionKeyword);
+                cmd.DisableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceTransparentReflectionKeyword);
+                cmd.DisableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceRefractionKeyword);
+                cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.ScreenSpaceGlobalIlluminationTexture, Texture2D.blackTexture);
+                cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.ScreenSpaceGlobalIlluminationParams, Vector4.zero);
+                cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.ScreenSpaceGlobalIlluminationProbeParams, Vector4.zero);
+                cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.ScreenSpaceReflectionTexture, Texture2D.blackTexture);
+                cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.ScreenSpaceReflectionParams, Vector4.zero);
+                cmd.SetGlobalFloat(ScreenSpaceLightingShaderIDs.GlxSsrAfterGbuffer, 0f);
+                cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.ScreenSpaceTransparentReflectionTexture, Texture2D.blackTexture);
+                cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.ScreenSpaceTransparentReflectionParams, Vector4.zero);
+                cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.RefractionColorPyramid, Texture2D.blackTexture);
+                cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.RefractionDepthTexture, Texture2D.blackTexture);
+                cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.RefractionColorPyramidScaleAndLimit, Vector4.zero);
+                cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.RefractionParams, Vector4.zero);
+                cmd.SetGlobalInt(ScreenSpaceLightingShaderIDs.RefractionProbeCount, 0);
+            }
+        }
+    }
+
     internal sealed class ScreenSpaceLightingSetupPass : ScriptableRenderPass
     {
         // Material binding/debug slot from the pass order table, after SSGI (205), before the
