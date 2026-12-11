@@ -23,6 +23,21 @@ namespace UnityEditor.Rendering.Universal.Tests
         }
 
         [Test]
+        public void PreRefractionSplitIsPerCameraAndUsesOnlyTheCompatibilityPath()
+        {
+            Assert.IsFalse(UniversalRenderer.ShouldUsePreRefractionSplit(false, false, false));
+            Assert.IsTrue(UniversalRenderer.ShouldUsePreRefractionSplit(true, false, false));
+            Assert.IsFalse(UniversalRenderer.ShouldUsePreRefractionSplit(true, true, false));
+            Assert.IsFalse(UniversalRenderer.ShouldUsePreRefractionSplit(true, false, true));
+            Assert.Less(
+                (int)UniversalRenderer.ResolveTransparentSettingsPassEvent(true),
+                (int)UniversalTransparentPassEvents.k_TransparentDepthNormals);
+            Assert.AreEqual(
+                RenderPassEvent.BeforeRenderingTransparents,
+                UniversalRenderer.ResolveTransparentSettingsPassEvent(false));
+        }
+
+        [Test]
         public void EarlyMotionEventFitsBetweenDepthCopyAndGbuffer()
         {
             Assert.Greater(UniversalRenderer.k_EarlyMotionVectorRenderPassEvent, RenderPassEvent.AfterRenderingPrePasses,

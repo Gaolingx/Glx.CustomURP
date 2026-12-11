@@ -55,12 +55,37 @@ namespace UnityEditor.Rendering.Universal.Tests
             var lights = new ForwardLights(CreateInitParams(false, false));
             Assert.IsFalse(lights.publishProbeAtlas);
 
-            lights.SetProbeAtlasEnabled(true);
+            lights.SetProbeAtlasRequest(true);
             Assert.IsTrue(lights.publishProbeAtlas);
 
-            lights.SetProbeAtlasEnabled(false);
+            lights.SetProbeAtlasRequest(false);
             Assert.IsFalse(lights.publishProbeAtlas);
 
+            lights.Cleanup();
+        }
+
+        [Test]
+        public void CameraBoundaryClearsUnrefreshedFeatureRequest()
+        {
+            var lights = new ForwardLights(CreateInitParams(false, false));
+            lights.SetProbeAtlasRequest(true);
+            Assert.IsTrue(lights.publishProbeAtlas);
+
+            lights.ResetProbeAtlasRequest();
+
+            Assert.IsFalse(lights.publishProbeAtlas);
+            Assert.IsFalse(ForwardLights.ShouldPublishProbeAtlas(false, lights.publishProbeAtlas));
+            lights.Cleanup();
+        }
+
+        [Test]
+        public void ForwardPlusPublishesWithoutFeatureRequest()
+        {
+            var lights = new ForwardLights(CreateInitParams(true, false));
+            lights.ResetProbeAtlasRequest();
+
+            Assert.IsFalse(lights.publishProbeAtlas);
+            Assert.IsTrue(ForwardLights.ShouldPublishProbeAtlas(true, lights.publishProbeAtlas));
             lights.Cleanup();
         }
 
@@ -72,7 +97,7 @@ namespace UnityEditor.Rendering.Universal.Tests
             Assert.IsFalse(lights.reflectionProbeManager.isCreated);
             Assert.IsFalse(lights.publishProbeAtlas);
 
-            lights.SetProbeAtlasEnabled(true);
+            lights.SetProbeAtlasRequest(true);
 
             Assert.IsTrue(lights.publishProbeAtlas);
             Assert.IsFalse(lights.reflectionProbeManager.isCreated);

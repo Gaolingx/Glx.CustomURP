@@ -148,6 +148,31 @@ namespace UnityEditor.Rendering.Universal.Tests
     class ClusteredDeferredModeGateTests
     {
         [Test]
+        public void IndirectSpecularPublicationIsInstanceScopedConsumedOnceAndResettable()
+        {
+            var first = new DeferredLights();
+            var second = new DeferredLights();
+            var texture = RTHandles.Alloc(4, 4, colorFormat: GraphicsFormat.R16G16B16A16_SFloat,
+                name: "Deferred indirect specular test");
+            try
+            {
+                first.PublishIndirectSpecular(texture);
+
+                Assert.AreSame(texture, first.ConsumeIndirectSpecular());
+                Assert.IsNull(first.ConsumeIndirectSpecular());
+                Assert.IsNull(second.ConsumeIndirectSpecular());
+
+                first.PublishIndirectSpecular(texture);
+                first.ResetIndirectSpecular();
+                Assert.IsNull(first.ConsumeIndirectSpecular());
+            }
+            finally
+            {
+                RTHandles.Release(texture);
+            }
+        }
+
+        [Test]
         public void LinearCameraTargetRequiresSampleableStencilAndWritableColor()
         {
             const GraphicsFormat color = GraphicsFormat.R16G16B16A16_SFloat;

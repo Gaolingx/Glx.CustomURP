@@ -84,9 +84,30 @@ namespace UnityEngine.Rendering.Universal
         RTHandle m_DeferredColorSource;
         internal RTHandle deferredColorDestination { get; private set; }
         readonly HashSet<string> m_ClusterWarnings = new HashSet<string>();
+        bool m_PreRefractionRequested;
+        internal bool usesRenderGraph { get; private set; }
+
+        internal static bool ShouldUsePreRefractionSplit(bool requested, bool renderGraph, bool offscreenDepthCamera) =>
+            requested && !renderGraph && !offscreenDepthCamera;
+
+        internal static RenderPassEvent ResolveTransparentSettingsPassEvent(bool split) =>
+            split
+                ? UniversalTransparentPassEvents.k_TransparentDepthNormals - 1
+                : RenderPassEvent.BeforeRenderingTransparents;
+
+        internal bool RequestPreRefractionPass(in CameraData cameraData)
+        {
+            m_PreRefractionRequested = ShouldUsePreRefractionSplit(
+                true, usesRenderGraph, IsOffscreenDepthTexture(in cameraData));
+            return m_PreRefractionRequested;
+        }
 
         internal void UpdateCameraRenderingMode(ref CameraData cameraData, bool useRenderGraph)
         {
+            m_PreRefractionRequested = false;
+            usesRenderGraph = useRenderGraph;
+            m_DeferredLights?.ResetIndirectSpecular();
+            m_ForwardLights.ResetProbeAtlasRequest();
             renderingModeActual = renderingModeRequested;
             bool forwardPlus = renderingModeRequested == RenderingMode.ForwardPlus;
             if (forwardPlus || renderingModeRequested == RenderingMode.Deferred)
@@ -174,6 +195,7 @@ namespace UnityEngine.Rendering.Universal
         TransparentSettingsPass m_TransparentSettingsPass;
         DrawObjectsPass m_RenderPreRefractionForwardPass;
         DrawObjectsPass m_RenderTransparentForwardPassLow;
+        DrawObjectsPass m_RenderTransparentForwardPassHigh;
         DrawObjectsPass m_RenderTransparentForwardPass;
         InvokeOnRenderObjectCallbackPass m_OnRenderObjectCallbackPass;
         FinalBlitPass m_FinalBlitPass;
@@ -246,7 +268,7 @@ namespace UnityEngine.Rendering.Universal
         internal PostProcessPass finalPostProcessPass { get => m_PostProcessPasses.finalPostProcessPass; }
         internal DrawObjectsPass preRefractionForwardPass => m_RenderPreRefractionForwardPass;
         internal DrawObjectsPass transparentForwardPassLow => m_RenderTransparentForwardPassLow;
-        internal DrawObjectsPass transparentForwardPassHigh => m_RenderTransparentForwardPass;
+        internal DrawObjectsPass transparentForwardPassHigh => m_RenderTransparentForwardPassHigh;
         internal RTHandle colorGradingLut { get => m_PostProcessPasses.colorGradingLut; }
         internal DeferredLights deferredLights { get => m_DeferredLights; }
 
@@ -255,6 +277,7 @@ namespace UnityEngine.Rendering.Universal
         // Renderer features that draw their own transparent geometry (for example the transparent SSR
         // prepass) must use the same layer filter as the built-in transparent pass.
         internal int transparentLayerMask { get; private set; }
+        internal int opaqueLayerMask { get; private set; }
 
         /// <summary>
         /// Constructor for the Universal Renderer.
@@ -275,6 +298,7 @@ namespace UnityEngine.Rendering.Universal
             m_CameraMotionVecMaterial = CoreUtils.CreateEngineMaterial(data.shaders.cameraMotionVector);
             m_ObjectMotionVecMaterial = CoreUtils.CreateEngineMaterial(data.shaders.objectMotionVector);
             transparentLayerMask = data.transparentLayerMask.value;
+            opaqueLayerMask = data.opaqueLayerMask.value;
 
             StencilStateData stencilData = data.defaultStencilState;
             m_DefaultStencilState = StencilState.defaultValue;
@@ -400,11 +424,10 @@ namespace UnityEngine.Rendering.Universal
 #endif
             {
                 m_TransparentSettingsPass = new TransparentSettingsPass(RenderPassEvent.BeforeRenderingTransparents, data.shadowTransparentReceive);
-                // HDRP's Before Refraction band is drawn before the SSL color pyramid; the rest of the
-                // transparent range is split around it because RenderQueueRange has no hole.
                 m_RenderPreRefractionForwardPass = new DrawObjectsPass("Render Pre-Refraction Objects", false, UniversalTransparentPassEvents.k_PreRefractionTransparent, UniversalTransparentQueue.preRefraction, data.transparentLayerMask, m_DefaultStencilState, stencilData.stencilReference);
                 m_RenderTransparentForwardPassLow = new DrawObjectsPass("Render Transparent Objects Below Pre-Refraction", false, UniversalTransparentPassEvents.k_MainTransparent, UniversalTransparentQueue.mainBelowPreRefraction, data.transparentLayerMask, m_DefaultStencilState, stencilData.stencilReference);
-                m_RenderTransparentForwardPass = new DrawObjectsPass(URPProfileId.DrawTransparentObjects, false, UniversalTransparentPassEvents.k_MainTransparent, UniversalTransparentQueue.mainAbovePreRefraction, data.transparentLayerMask, m_DefaultStencilState, stencilData.stencilReference);
+                m_RenderTransparentForwardPassHigh = new DrawObjectsPass("Render Transparent Objects Above Pre-Refraction", false, UniversalTransparentPassEvents.k_MainTransparent, UniversalTransparentQueue.mainAbovePreRefraction, data.transparentLayerMask, m_DefaultStencilState, stencilData.stencilReference);
+                m_RenderTransparentForwardPass = new DrawObjectsPass(URPProfileId.DrawTransparentObjects, false, RenderPassEvent.BeforeRenderingTransparents, RenderQueueRange.transparent, data.transparentLayerMask, m_DefaultStencilState, stencilData.stencilReference);
             }
             m_OnRenderObjectCallbackPass = new InvokeOnRenderObjectCallbackPass(RenderPassEvent.BeforeRenderingPostProcessing);
 
@@ -692,8 +715,6 @@ namespace UnityEngine.Rendering.Universal
                 if (!needTransparencyPass)
                     return;
 #endif
-                EnqueuePass(m_RenderPreRefractionForwardPass);
-                EnqueuePass(m_RenderTransparentForwardPassLow);
                 EnqueuePass(m_RenderTransparentForwardPass);
                 return;
             }
@@ -940,6 +961,7 @@ namespace UnityEngine.Rendering.Universal
                 m_RenderOpaqueForwardPass.m_IsActiveTargetBackBuffer = !intermediateRenderTexture;
                 m_RenderPreRefractionForwardPass.m_IsActiveTargetBackBuffer = !intermediateRenderTexture;
                 m_RenderTransparentForwardPassLow.m_IsActiveTargetBackBuffer = !intermediateRenderTexture;
+                m_RenderTransparentForwardPassHigh.m_IsActiveTargetBackBuffer = !intermediateRenderTexture;
                 m_RenderTransparentForwardPass.m_IsActiveTargetBackBuffer = !intermediateRenderTexture;
                 m_DrawSkyboxPass.m_IsActiveTargetBackBuffer = !intermediateRenderTexture;
 #if ENABLE_VR && ENABLE_XR_MODULE
@@ -1317,6 +1339,7 @@ namespace UnityEngine.Rendering.Universal
             {
                 if (transparentsNeedSettingsPass)
                 {
+                    m_TransparentSettingsPass.renderPassEvent = ResolveTransparentSettingsPassEvent(m_PreRefractionRequested);
                     EnqueuePass(m_TransparentSettingsPass);
                 }
 
@@ -1334,18 +1357,24 @@ namespace UnityEngine.Rendering.Universal
                         transparentPassDepthStoreAction = RenderBufferStoreAction.Resolve;
                 }
 
-                // The pre-refraction and below-band passes are not the last transparent writers, so
-                // they must store both targets instead of resolving or discarding them.
-                m_RenderPreRefractionForwardPass.ConfigureColorStoreAction(RenderBufferStoreAction.Store);
-                m_RenderPreRefractionForwardPass.ConfigureDepthStoreAction(RenderBufferStoreAction.Store);
-                m_RenderTransparentForwardPassLow.ConfigureColorStoreAction(RenderBufferStoreAction.Store);
-                m_RenderTransparentForwardPassLow.ConfigureDepthStoreAction(RenderBufferStoreAction.Store);
-
-                m_RenderTransparentForwardPass.ConfigureColorStoreAction(transparentPassColorStoreAction);
-                m_RenderTransparentForwardPass.ConfigureDepthStoreAction(transparentPassDepthStoreAction);
-                EnqueuePass(m_RenderPreRefractionForwardPass);
-                EnqueuePass(m_RenderTransparentForwardPassLow);
-                EnqueuePass(m_RenderTransparentForwardPass);
+                if (m_PreRefractionRequested)
+                {
+                    m_RenderPreRefractionForwardPass.ConfigureColorStoreAction(RenderBufferStoreAction.Store);
+                    m_RenderPreRefractionForwardPass.ConfigureDepthStoreAction(RenderBufferStoreAction.Store);
+                    m_RenderTransparentForwardPassLow.ConfigureColorStoreAction(RenderBufferStoreAction.Store);
+                    m_RenderTransparentForwardPassLow.ConfigureDepthStoreAction(RenderBufferStoreAction.Store);
+                    m_RenderTransparentForwardPassHigh.ConfigureColorStoreAction(transparentPassColorStoreAction);
+                    m_RenderTransparentForwardPassHigh.ConfigureDepthStoreAction(transparentPassDepthStoreAction);
+                    EnqueuePass(m_RenderPreRefractionForwardPass);
+                    EnqueuePass(m_RenderTransparentForwardPassLow);
+                    EnqueuePass(m_RenderTransparentForwardPassHigh);
+                }
+                else
+                {
+                    m_RenderTransparentForwardPass.ConfigureColorStoreAction(transparentPassColorStoreAction);
+                    m_RenderTransparentForwardPass.ConfigureDepthStoreAction(transparentPassDepthStoreAction);
+                    EnqueuePass(m_RenderTransparentForwardPass);
+                }
             }
             EnqueuePass(m_OnRenderObjectCallbackPass);
 
@@ -1479,11 +1508,11 @@ namespace UnityEngine.Rendering.Universal
             ClusteredDeferredCpuProbe.End(probeStart, ref ClusteredDeferredCpuProbe.setupLights);
         }
 
-        // Pushed by the Screen Space Lighting feature before SetupLights, so core URP does not
-        // reference the plugin types. Forward+ ignores it because clustering already needs the atlas.
+        // Set by the Screen Space Lighting feature for the current camera before SetupLights.
+        // UpdateCameraRenderingMode clears the request before each camera's feature callbacks.
         internal void SetProbeAtlasPublishing(bool enabled)
         {
-            m_ForwardLights.SetProbeAtlasEnabled(enabled);
+            m_ForwardLights.SetProbeAtlasRequest(enabled);
         }
 
         internal bool publishSslProbeAtlas => m_ForwardLights.publishProbeAtlas;

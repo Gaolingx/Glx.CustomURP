@@ -88,7 +88,7 @@ namespace UnityEngine.Rendering.Universal
         internal ScreenSpaceLightingTransparentSsrPass()
         {
             renderPassEvent = k_RenderPassEvent;
-            ConfigureInput(ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Motion);
+            ConfigureInput(ScriptableRenderPassInput.None);
         }
 
         internal void Setup(

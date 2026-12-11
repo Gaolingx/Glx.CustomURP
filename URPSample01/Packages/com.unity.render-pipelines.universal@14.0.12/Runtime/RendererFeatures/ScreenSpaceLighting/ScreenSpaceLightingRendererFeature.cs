@@ -127,6 +127,8 @@ namespace UnityEngine.Rendering.Universal
         /// <inheritdoc/>
         public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
         {
+            m_SsrPass.ResetOutputState();
+            m_SsgiPass.ResetOutputState();
             renderer.EnqueuePass(m_GlobalStateResetPass);
             renderer.EnqueuePass(m_GlobalStateCleanupPass);
 
@@ -159,12 +161,44 @@ namespace UnityEngine.Rendering.Universal
             if (!ScreenSpaceCapability.EvaluateCamera(cameraData).supported)
                 return;
 
-            bool anyEffectEnabled = HasAnyEffectEnabled(stack);
+            var ssgi = stack != null ? stack.GetComponent<ScreenSpaceGlobalIllumination>() : null;
+            var refraction = stack != null ? stack.GetComponent<ScreenSpaceRefraction>() : null;
+            bool ssgiActive = ssgi != null && ssgi.enabled.value;
+            bool ssrActive = ssr != null && ssr.enabled.value;
+            bool refractionActive = refraction != null && refraction.enabled.value && refraction.intensity.value > 0f;
+            bool transparentSsrActive = ssrActive && ssr.enabledTransparent.value;
+            bool anyEffectEnabled = ssgiActive || ssrActive || refractionActive;
             // DDGIOnly runs without any volume override: the probe volume alone owns the diffuse term.
             bool probeOnly = m_Settings.rayTracingProbeFallback &&
                 m_Settings.giTracingMode == GiTracingMode.DDGIOnly;
             if (!anyEffectEnabled && !probeOnly && !m_Settings.debugEnabled)
                 return;
+
+            bool debugDepthPyramid = m_Settings.debugMode == ScreenSpaceLightingDebugMode.DepthPyramid ||
+                                     m_Settings.debugMode == ScreenSpaceLightingDebugMode.DepthPyramidUv;
+            bool debugCurrentColorPyramid = m_Settings.debugMode == ScreenSpaceLightingDebugMode.CurrentColorPyramid;
+            bool debugPreviousColor = m_Settings.debugMode == ScreenSpaceLightingDebugMode.PreviousColor ||
+                                      m_Settings.debugMode == ScreenSpaceLightingDebugMode.PreviousDepth;
+            bool debugSsgiHistory = m_Settings.debugMode == ScreenSpaceLightingDebugMode.SsgiRaw ||
+                                    m_Settings.debugMode == ScreenSpaceLightingDebugMode.SsgiDenoised ||
+                                    m_Settings.debugMode == ScreenSpaceLightingDebugMode.SsgiHistory ||
+                                    m_Settings.debugMode == ScreenSpaceLightingDebugMode.SsgiWeight;
+            bool debugSsrHistory = m_Settings.debugMode == ScreenSpaceLightingDebugMode.SsrRaw ||
+                                   m_Settings.debugMode == ScreenSpaceLightingDebugMode.SsrWeight ||
+                                   m_Settings.debugMode == ScreenSpaceLightingDebugMode.SsrPbrParams ||
+                                   m_Settings.debugMode == ScreenSpaceLightingDebugMode.SsrSpeedRejection;
+            bool debugTransparentHistory = m_Settings.debugMode == ScreenSpaceLightingDebugMode.TransparentDepth ||
+                                           m_Settings.debugMode == ScreenSpaceLightingDebugMode.SsrTransparentRaw ||
+                                           m_Settings.debugMode == ScreenSpaceLightingDebugMode.SsrTransparentWeight;
+            bool debugNeedsDepth = m_Settings.debugMode == ScreenSpaceLightingDebugMode.CameraDepth;
+            bool ssgiDispatchActive = ssgiActive && m_Settings.giTracingMode != GiTracingMode.DDGIOnly;
+            bool debugColorHistory = debugPreviousColor || ssgiDispatchActive && debugSsgiHistory ||
+                                     ssrActive && debugSsrHistory || transparentSsrActive && debugTransparentHistory;
+            bool transparentSsrPassActive = transparentSsrActive;
+            bool needsDepthPyramid = ssgiDispatchActive || ssrActive || debugDepthPyramid;
+            bool needsCurrentColorPyramid = ssgiDispatchActive || ssrActive || refractionActive ||
+                                            debugCurrentColorPyramid || debugColorHistory;
+            bool needsColorHistory = ssgiDispatchActive || ssrActive || debugColorHistory;
             m_Settings.EnsureResources();
             if (!m_Settings.resources.hasRuntimeResources)
             {
@@ -196,6 +230,8 @@ namespace UnityEngine.Rendering.Universal
                 cameraData.taaSettings.resetHistoryFrames,
                 out _);
             history.BeginFrame();
+            if (!ssgiDispatchActive)
+                history.ResetSsgiHistory();
 
             // Snapshot XR matrices once before consumers read the previous-frame view.
             if (cameraData.xr.enabled)
@@ -204,16 +240,22 @@ namespace UnityEngine.Rendering.Universal
                     history.RecordViewProj(viewIndex, ScreenSpaceLightingXr.GetViewProjection(cameraData, viewIndex), frameIndex);
             }
 
-            var depthPyramid = ScreenSpaceDepthPyramidSystem.Acquire(
-                renderer,
-                in renderingData,
-                m_Settings.resources.depthPyramidCompute,
-                m_Settings.maxUnusedFrames,
-                m_Settings.maxCachedCameras);
-            if (depthPyramid == null)
-                return;
-
+            ScreenSpaceDepthPyramid depthPyramid = null;
+            if (needsDepthPyramid)
+            {
+                depthPyramid = ScreenSpaceDepthPyramidSystem.Acquire(
+                    renderer,
+                    in renderingData,
+                    m_Settings.resources.depthPyramidCompute,
+                    m_Settings.maxUnusedFrames,
+                    m_Settings.maxCachedCameras);
+                if (depthPyramid == null)
+                    return;
+            }
             history.depthPyramidSource = depthPyramid;
+
+            if (needsCurrentColorPyramid && renderer is UniversalRenderer queueRenderer)
+                queueRenderer.RequestPreRefractionPass(in cameraData);
             if (hybrid)
             {
                 m_HybridCameras ??= new SsrRayTracingCameras(this, m_RayTracingScene);
@@ -230,17 +272,29 @@ namespace UnityEngine.Rendering.Universal
             m_SetupPass.SetProbeFallback(m_ProbeFallback, probeActive ? m_Settings.probeCoverage : 0f);
 
             m_SsgiPass.SetDdgiOnly(m_Settings.giTracingMode == GiTracingMode.DDGIOnly);
+            m_SsgiPass.ConfigureInput(ssgiDispatchActive
+                ? ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Normal | ScriptableRenderPassInput.Motion
+                : ScriptableRenderPassInput.None);
             m_SsgiPass.Setup(history, m_Settings.resources);
+            m_SsrPass.ConfigureInput(ssrActive
+                ? ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Motion
+                : ScriptableRenderPassInput.None);
             m_SsrReceiverNormalsPass.Setup(history, m_Settings.resources);
             m_SsrPass.Setup(history, m_Settings.resources, m_Settings);
             m_SsrIndirectSpecularPass.Setup(history, m_Settings.resources, m_Settings, m_SsrPass);
             m_SsrBindPass.Setup(m_SsrPass);
             m_TransparentDepthNormalsPass.Setup(history, m_Settings.resources);
+            m_TransparentSsrPass.ConfigureInput(transparentSsrPassActive
+                ? ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Motion
+                : ScriptableRenderPassInput.None);
             m_TransparentSsrPass.Setup(history, m_Settings.resources, m_TransparentDepthNormalsPass);
             m_RefractionPass.Setup(history);
             m_SetupPass.Setup(m_SsgiPass, m_SsrPass, m_SsrIndirectSpecularPass);
             m_CurrentColorPyramidPass.Setup(history, m_Settings.resources);
-            m_ColorHistoryCapturePass.Setup(history, m_Settings.resources);
+            m_ColorHistoryCapturePass.Setup(history, m_Settings.resources, ssgiDispatchActive);
+            m_DebugPass.ConfigureInput(debugNeedsDepth
+                ? ScriptableRenderPassInput.Depth
+                : ScriptableRenderPassInput.None);
             m_DebugPass.Setup(history, m_Settings, m_SsgiPass, m_SsrPass,
                 m_TransparentDepthNormalsPass, m_TransparentSsrPass);
             m_DebugPass.SetProbeFallback(m_ProbeFallback);
@@ -249,9 +303,7 @@ namespace UnityEngine.Rendering.Universal
             // SSGI and SSR both reproject previous history with camera motion. Scene View and other
             // editor-created cameras have no UniversalAdditionalCameraData, so URP leaves the motion
             // target cleared and the shared supplement has to run before SSGI (205) and SSR (206).
-            var ssgi = stack != null ? stack.GetComponent<ScreenSpaceGlobalIllumination>() : null;
-            bool needsCameraMotion =
-                (ssgi != null && ssgi.enabled.value) || (ssr != null && ssr.enabled.value);
+            bool needsCameraMotion = ssgiDispatchActive || ssrActive;
             if (needsCameraMotion &&
                 !ScreenSpaceEditorCameraMotionPass.s_EditorSuppressEditorMotionPass &&
                 m_EditorMotionPass != null &&
@@ -262,17 +314,27 @@ namespace UnityEngine.Rendering.Universal
 #endif
 
             renderer.EnqueuePass(m_SetupPass);
-            renderer.EnqueuePass(m_SsgiPass);
-            renderer.EnqueuePass(m_SsrReceiverNormalsPass);
-            renderer.EnqueuePass(m_SsrPass);
-            renderer.EnqueuePass(m_SsrBindPass);
+            if (ssgiDispatchActive)
+                renderer.EnqueuePass(m_SsgiPass);
+            if (ssrActive)
+            {
+                renderer.EnqueuePass(m_SsrReceiverNormalsPass);
+                renderer.EnqueuePass(m_SsrPass);
+                renderer.EnqueuePass(m_SsrBindPass);
+            }
             renderer.EnqueuePass(m_SsrIndirectSpecularPass);
             renderer.EnqueuePass(m_CleanupPass);
-            renderer.EnqueuePass(m_CurrentColorPyramidPass);
-            renderer.EnqueuePass(m_TransparentDepthNormalsPass);
-            renderer.EnqueuePass(m_RefractionPass);
-            renderer.EnqueuePass(m_TransparentSsrPass);
-            renderer.EnqueuePass(m_ColorHistoryCapturePass);
+            if (needsCurrentColorPyramid)
+                renderer.EnqueuePass(m_CurrentColorPyramidPass);
+            if (transparentSsrPassActive)
+            {
+                renderer.EnqueuePass(m_TransparentDepthNormalsPass);
+                renderer.EnqueuePass(m_TransparentSsrPass);
+            }
+            if (refractionActive)
+                renderer.EnqueuePass(m_RefractionPass);
+            if (needsColorHistory)
+                renderer.EnqueuePass(m_ColorHistoryCapturePass);
 
             if (m_Settings.debugEnabled && m_Settings.resources.debugShader != null)
                 renderer.EnqueuePass(m_DebugPass);

@@ -5,9 +5,9 @@ using UnityEngine.Rendering.Universal;
 
 namespace UnityEditor.Rendering.Universal.Tests
 {
-    // The Before Refraction split is a pipeline contract: the renderer draws the band in its own
-    // pass before the SSL color pyramid, and the main transparent draw covers everything else
-    // exactly once. The material preset and the refraction keyword exclusion use the same band.
+    // Cameras that request the SSL color chain draw the Before Refraction band separately before
+    // the pyramid. Other cameras draw the full transparent range once; the material preset and
+    // refraction keyword exclusion still use the same queue band.
     [TestFixture]
     class UniversalTransparentQueueTests
     {

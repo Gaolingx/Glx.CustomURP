@@ -112,11 +112,20 @@ FragmentOutput frag(PackedVaryings packedInput)
 
     Light mainLight = GetMainLight(inputData.shadowCoord, inputData.positionWS, inputData.shadowMask);
     MixRealtimeAndBakedGI(mainLight, inputData.normalWS, inputData.bakedGI, inputData.shadowMask);
-    // The full overload carries positionWS / screen UV so the GBuffer can consume screen-space GI and
-    // reflections. With both keywords off it returns exactly the probe/lightmap result.
+    // Keep indirect specular in one owner when the deferred composite is active.
     const BRDFData noClearCoat = (BRDFData)0;
-    half3 color = GlobalIllumination(brdfData, noClearCoat, 0.0, inputData.bakedGI, surfaceDescription.Occlusion,
-        inputData.positionWS, inputData.normalWS, inputData.viewDirectionWS, inputData.normalizedScreenSpaceUV);
+    half3 color;
+    if (_GlxSsrAfterGbuffer > 0.5h)
+    {
+        color = GlobalIlluminationDeferredDiffuse(brdfData, inputData.bakedGI, surfaceDescription.Occlusion,
+            inputData.positionWS, inputData.normalWS, inputData.viewDirectionWS, inputData.normalizedScreenSpaceUV);
+    }
+    else
+    {
+        // The full overload keeps the screen-space GI and reflection path when no deferred composite owns specular.
+        color = GlobalIllumination(brdfData, noClearCoat, 0.0, inputData.bakedGI, surfaceDescription.Occlusion,
+            inputData.positionWS, inputData.normalWS, inputData.viewDirectionWS, inputData.normalizedScreenSpaceUV);
+    }
 
     return BRDFDataToGbuffer(brdfData, inputData, surfaceDescription.Smoothness, surfaceDescription.Emission + color, surfaceDescription.Occlusion);
 }

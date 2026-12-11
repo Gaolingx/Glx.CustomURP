@@ -307,10 +307,23 @@ namespace UnityEngine.Rendering.Universal
         internal RTHandle outputTexture => m_ProducedOutput ? m_OutputTexture : null;
         internal RTHandle debugTexture => m_ProducedDebugOutput && m_History != null ? m_History.ssrDebugParams : null;
 
+        internal void ResetOutputState()
+        {
+            m_ProducedOutput = false;
+            m_ProducedDebugOutput = false;
+            m_OutputTexture = null;
+        }
+
+        internal void SetOutput(RTHandle output)
+        {
+            m_OutputTexture = output;
+            m_ProducedOutput = output != null;
+        }
+
         internal ScreenSpaceLightingSsrPass()
         {
             renderPassEvent = k_RenderPassEvent;
-            ConfigureInput(ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Motion);
+            ConfigureInput(ScriptableRenderPassInput.None);
         }
 
         internal void Setup(ScreenSpaceLightingHistory history, ScreenSpaceLightingResources resources, ScreenSpaceLightingSettings settings)
@@ -327,9 +340,7 @@ namespace UnityEngine.Rendering.Universal
 #endif
             WaitForCompletion(renderingData.commandBuffer);
             ranAsync = false;
-            m_ProducedOutput = false;
-            m_ProducedDebugOutput = false;
-            m_OutputTexture = null;
+            ResetOutputState();
             m_AdditionalLightCount = renderingData.lightData.additionalLightsCount;
             m_CameraPositionWS = renderingData.cameraData.camera.transform.position;
 
@@ -526,10 +537,9 @@ namespace UnityEngine.Rendering.Universal
             RTHandle pbrScreenOutput = settings.denoise.value
                 ? m_History.ssrDenoiseIntermediate1
                 : m_History.ssrPbrOriginal;
-            m_OutputTexture = pbr && !halfResolution
+            SetOutput(pbr && !halfResolution
                 ? (rayTraced ? m_History.ssrPbrOriginal : pbrScreenOutput)
-                : m_History.ssrOutput;
-            m_ProducedOutput = true;
+                : m_History.ssrOutput);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             s_LastMaterialOutputTarget = m_OutputTexture != null ? m_OutputTexture.name : string.Empty;
             if (debugParams)

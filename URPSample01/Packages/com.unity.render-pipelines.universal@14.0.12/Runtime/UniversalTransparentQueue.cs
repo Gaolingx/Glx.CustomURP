@@ -2,10 +2,9 @@ using UnityEngine.Rendering;
 
 namespace UnityEngine.Rendering.Universal
 {
-    // HDRP's Before Refraction band (2650-2850, preset 2750), shared by the renderer's transparent
-    // split, the screen-space lighting passes and the material inspector preset. A material in this
-    // band is drawn before the color pyramid is built, so it is part of the chain that refraction
-    // and next frame's SSR/SSGI read, but it cannot itself refract.
+    // HDRP's Before Refraction band (2650-2850, preset 2750), used when a camera requests the
+    // screen-space color chain. A material in this band is drawn before the chain is built, so it is
+    // included in refraction and next frame's SSR/SSGI input, but it cannot itself refract.
     internal static class UniversalTransparentQueue
     {
         internal const int k_PreRefractionFirst = 2650;
@@ -46,10 +45,8 @@ namespace UnityEngine.Rendering.Universal
         }
     }
 
-    // Events between the skybox and BeforeRenderingTransparents (450). Distinct values make the
-    // renderer's stable sort produce the HDRP order regardless of enqueue order:
-    //   transparent depth/normals -> transparent SSR -> pre-refraction draw -> color pyramid
-    //   -> refraction bindings -> main transparent draw.
+    // Events between the skybox and BeforeRenderingTransparents (450). When requested, distinct
+    // values make the stable sort produce the HDRP color-chain order regardless of enqueue order.
     internal static class UniversalTransparentPassEvents
     {
         internal const RenderPassEvent k_TransparentDepthNormals = (RenderPassEvent)((int)RenderPassEvent.BeforeRenderingTransparents - 5);

@@ -32,6 +32,11 @@ namespace UnityEngine.Rendering.Universal
             m_Resources = resources;
         }
 
+        internal static int ResolveOpaqueLayerMask(ScriptableRenderer renderer, int cameraCullingMask) =>
+            renderer is UniversalRenderer universalRenderer
+                ? universalRenderer.opaqueLayerMask
+                : cameraCullingMask;
+
         public override void Execute(ScriptableRenderContext context, ref RenderingData renderingData)
         {
             if (m_History == null)
@@ -94,7 +99,8 @@ namespace UnityEngine.Rendering.Universal
                 drawingSettings.enableDynamicBatching = renderingData.supportsDynamicBatching;
                 drawingSettings.enableInstancing = cameraData.cameraType != CameraType.Preview;
 
-                var filteringSettings = new FilteringSettings(RenderQueueRange.opaque, cameraData.camera.cullingMask);
+                int opaqueLayerMask = ResolveOpaqueLayerMask(cameraData.renderer, cameraData.camera.cullingMask);
+                var filteringSettings = new FilteringSettings(RenderQueueRange.opaque, opaqueLayerMask);
                 var renderStateBlock = new RenderStateBlock(RenderStateMask.Depth)
                 {
                     depthState = new DepthState(false, CompareFunction.LessEqual)

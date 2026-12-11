@@ -141,7 +141,8 @@ namespace UnityEngine.Rendering.Universal
                 cmd.SetComputeTextureParam(m_Compute, m_Kernel, ShaderIDs.GBuffer1, deferred.GbufferAttachments[1]);
                 cmd.SetComputeTextureParam(m_Compute, m_Kernel, ShaderIDs.GBuffer2, deferred.GbufferAttachments[2]);
                 cmd.SetComputeTextureParam(m_Compute, m_Kernel, ShaderIDs.CameraDepthTexture, depth);
-                if (m_SsrPass != null && m_SsrPass.producedOutput && m_SsrPass.outputTexture != null)
+                if (ssrSettings != null && ssrSettings.enabled.value &&
+                    m_SsrPass != null && m_SsrPass.producedOutput && m_SsrPass.outputTexture != null)
                     cmd.SetComputeTextureParam(m_Compute, m_Kernel, ShaderIDs.SsrTexture, m_SsrPass.outputTexture);
                 else
                     cmd.SetComputeTextureParam(m_Compute, m_Kernel, ShaderIDs.SsrTexture, Texture2D.blackTexture);
@@ -157,7 +158,7 @@ namespace UnityEngine.Rendering.Universal
 
             // Hand the composite to the deferred kernel (230). It binds the texture per dispatch and
             // falls back to black when no receiver was routed, so the kernel needs no variant.
-            ClusteredDeferredPass.PublishSpecularComposite(m_History.ssrIndirectSpecular);
+            deferred.PublishIndirectSpecular(m_History.ssrIndirectSpecular);
         }
 
         static void SetKeyword(ComputeShader compute, string keyword, bool enabled)

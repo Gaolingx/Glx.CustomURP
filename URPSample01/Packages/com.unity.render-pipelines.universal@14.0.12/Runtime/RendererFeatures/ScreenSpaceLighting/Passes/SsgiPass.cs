@@ -192,6 +192,14 @@ namespace UnityEngine.Rendering.Universal
         internal RTHandle accumulationTexture => m_History != null ? m_History.ssgiAccumulation : null;
         internal RTHandle rawTexture => m_History != null ? m_History.ssgiProjection : null;
 
+        internal void ResetOutputState()
+        {
+            m_ProducedOutput = false;
+            ddgiBoundThisFrame = false;
+            m_FinalTexture = null;
+            m_HistoryWritten = false;
+        }
+
         // The DDGI producer is the first miss tier, ahead of reflection probes and sky. The pass
         // binds its published snapshot itself because the SSGI dispatch (205) runs before the
         // material binding pass (207) that would otherwise publish these globals.
@@ -212,7 +220,7 @@ namespace UnityEngine.Rendering.Universal
         internal ScreenSpaceLightingSsgiPass()
         {
             renderPassEvent = k_RenderPassEvent;
-            ConfigureInput(ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Normal | ScriptableRenderPassInput.Motion);
+            ConfigureInput(ScriptableRenderPassInput.None);
         }
 
         internal void Setup(ScreenSpaceLightingHistory history, ScreenSpaceLightingResources resources)
@@ -226,10 +234,7 @@ namespace UnityEngine.Rendering.Universal
 #if UNITY_EDITOR
             s_EditorExecuteCount++;
 #endif
-            m_ProducedOutput = false;
-            ddgiBoundThisFrame = false;
-            m_FinalTexture = null;
-            m_HistoryWritten = false;
+            ResetOutputState();
 
             if (m_DdgiOnly)
                 return;

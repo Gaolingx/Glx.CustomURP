@@ -173,11 +173,19 @@ namespace UnityEngine.Rendering.Universal.Internal
 
         internal bool publishProbeAtlas => m_PublishProbeAtlas;
 
-        // Remember the feature request for cameras that fall back to Forward.
-        // An active Forward+ camera publishes independently of the request.
-        internal void SetProbeAtlasEnabled(bool enabled)
+        internal void SetProbeAtlasRequest(bool requested)
         {
-            m_PublishProbeAtlas = enabled;
+            m_PublishProbeAtlas = requested;
+        }
+
+        internal void ResetProbeAtlasRequest()
+        {
+            m_PublishProbeAtlas = false;
+        }
+
+        internal static bool ShouldPublishProbeAtlas(bool forwardPlus, bool requested)
+        {
+            return forwardPlus || requested;
         }
 
         // Use the same decision as culling and pass selection; eligibility alone does not account
@@ -442,7 +450,7 @@ namespace UnityEngine.Rendering.Universal.Internal
                 }
 
                 // Atlas updates and light-cookie rendering do not read cluster words and can overlap the build.
-                if (forwardPlus || m_PublishProbeAtlas)
+                if (ShouldPublishProbeAtlas(forwardPlus, m_PublishProbeAtlas))
                 {
                     if (!m_ReflectionProbeManager.isCreated)
                         m_ReflectionProbeManager = ReflectionProbeManager.Create();

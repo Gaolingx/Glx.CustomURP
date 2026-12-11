@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -65,6 +66,110 @@ namespace UnityEditor.Rendering.Universal.Tests
 
             Assert.IsFalse(m_Renderer.queuedPasses.Contains(m_Feature.setupPass));
             Assert.AreEqual(0, m_Feature.historyStore.entryCount);
+        }
+
+        [Test]
+        public void RefractionOnlyDoesNotRequestTraceInputsOrDepthPyramid()
+        {
+            m_Stack.GetComponent<ScreenSpaceRefraction>().enabled.Override(true);
+
+            InvokeAddRenderPasses(ScreenSpaceTestUtils.CreateCameraData(m_Camera));
+
+            Assert.Contains(m_Feature.refractionPass, m_Renderer.queuedPasses);
+            Assert.Contains(m_Feature.currentColorPyramidPass, m_Renderer.queuedPasses);
+            Assert.IsFalse(m_Renderer.queuedPasses.Contains(m_Feature.ssgiPass));
+            Assert.IsFalse(m_Renderer.queuedPasses.Contains(m_Feature.ssrPass));
+            Assert.IsFalse(m_Renderer.queuedPasses.Any(pass => pass is ScreenSpaceDepthPyramidPass));
+            Assert.AreEqual(ScriptableRenderPassInput.None, m_Feature.ssgiPass.input);
+            Assert.AreEqual(ScriptableRenderPassInput.None, m_Feature.ssrPass.input);
+            Assert.AreEqual(ScriptableRenderPassInput.None, m_Feature.transparentSsrPass.input);
+        }
+
+        [Test]
+        public void SsrOnlyDoesNotEnqueueSsgiOrRequestSsgiInputs()
+        {
+            m_Stack.GetComponent<ScreenSpaceReflection>().enabled.Override(true);
+
+            InvokeAddRenderPasses(ScreenSpaceTestUtils.CreateCameraData(m_Camera));
+
+            Assert.Contains(m_Feature.ssrPass, m_Renderer.queuedPasses);
+            Assert.Contains(m_Feature.ssrBindPass, m_Renderer.queuedPasses);
+            Assert.IsFalse(m_Renderer.queuedPasses.Contains(m_Feature.ssgiPass));
+            Assert.AreEqual(ScriptableRenderPassInput.None, m_Feature.ssgiPass.input);
+            Assert.AreEqual(ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Motion, m_Feature.ssrPass.input);
+            Assert.AreEqual(ScriptableRenderPassInput.Depth, m_Feature.colorHistoryCapturePass.input);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void DisabledSsrCameraClearsThePreviousCameraOutput(bool keepRefraction)
+        {
+            var ssr = m_Stack.GetComponent<ScreenSpaceReflection>();
+            ssr.enabled.Override(true);
+            InvokeAddRenderPasses(ScreenSpaceTestUtils.CreateCameraData(m_Camera));
+            var output = RTHandles.Alloc(4, 4,
+                colorFormat: UnityEngine.Experimental.Rendering.GraphicsFormat.R16G16B16A16_SFloat,
+                name: "SSR output state test");
+            try
+            {
+                m_Feature.ssrPass.SetOutput(output);
+                Assert.IsTrue(m_Feature.ssrPass.producedOutput);
+
+                ssr.enabled.Override(false);
+                m_Stack.GetComponent<ScreenSpaceRefraction>().enabled.Override(keepRefraction);
+                m_Renderer.queuedPasses.Clear();
+                InvokeAddRenderPasses(ScreenSpaceTestUtils.CreateCameraData(m_Camera));
+
+                Assert.IsFalse(m_Renderer.queuedPasses.Contains(m_Feature.ssrPass));
+                Assert.AreEqual(keepRefraction, m_Renderer.queuedPasses.Contains(m_Feature.ssrIndirectSpecularPass));
+                Assert.IsFalse(m_Feature.ssrPass.producedOutput);
+                Assert.IsNull(m_Feature.ssrPass.outputTexture);
+            }
+            finally
+            {
+                RTHandles.Release(output);
+            }
+        }
+
+        [Test]
+        public void NextCameraClearsThePreviousCameraSsrOutputBeforeEnqueue()
+        {
+            m_Stack.GetComponent<ScreenSpaceReflection>().enabled.Override(true);
+            InvokeAddRenderPasses(ScreenSpaceTestUtils.CreateCameraData(m_Camera));
+            var output = RTHandles.Alloc(4, 4,
+                colorFormat: UnityEngine.Experimental.Rendering.GraphicsFormat.R16G16B16A16_SFloat,
+                name: "SSR camera transition test");
+            var nextCamera = ScreenSpaceTestUtils.CreateCamera("NextSsrCamera");
+            try
+            {
+                m_Feature.ssrPass.SetOutput(output);
+                Assert.IsTrue(m_Feature.ssrPass.producedOutput);
+
+                InvokeAddRenderPasses(ScreenSpaceTestUtils.CreateCameraData(nextCamera));
+
+                Assert.IsFalse(m_Feature.ssrPass.producedOutput);
+                Assert.IsNull(m_Feature.ssrPass.outputTexture);
+            }
+            finally
+            {
+                RTHandles.Release(output);
+                ScreenSpaceTestUtils.DestroyCamera(nextCamera);
+            }
+        }
+
+        [Test]
+        public void SsgiOnlyDoesNotEnqueueSsrPasses()
+        {
+            m_Stack.GetComponent<ScreenSpaceGlobalIllumination>().enabled.Override(true);
+
+            InvokeAddRenderPasses(ScreenSpaceTestUtils.CreateCameraData(m_Camera));
+
+            Assert.Contains(m_Feature.ssgiPass, m_Renderer.queuedPasses);
+            Assert.IsFalse(m_Renderer.queuedPasses.Contains(m_Feature.ssrPass));
+            Assert.IsFalse(m_Renderer.queuedPasses.Contains(m_Feature.ssrBindPass));
+            Assert.AreEqual(ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Normal | ScriptableRenderPassInput.Motion,
+                m_Feature.ssgiPass.input);
+            Assert.AreEqual(ScriptableRenderPassInput.None, m_Feature.ssrPass.input);
         }
 
         [Test]

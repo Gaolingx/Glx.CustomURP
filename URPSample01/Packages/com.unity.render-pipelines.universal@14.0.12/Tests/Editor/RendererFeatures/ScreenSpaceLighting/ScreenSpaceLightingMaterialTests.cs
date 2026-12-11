@@ -179,6 +179,15 @@ namespace UnityEditor.Rendering.Universal.Tests
         }
 
         [Test]
+        public void ShaderGraphGbufferRoutesIndirectSpecularToDeferredComposite()
+        {
+            string gbufferPass = ReadPackageFile("Editor/ShaderGraph/Includes/PBRGBufferPass.hlsl");
+            AssertContains(gbufferPass, "if (_GlxSsrAfterGbuffer > 0.5h)", "ShaderGraph PBRGBufferPass");
+            AssertContains(gbufferPass, "GlobalIlluminationDeferredDiffuse", "ShaderGraph PBRGBufferPass");
+            AssertContains(gbufferPass, "color = GlobalIllumination(brdfData", "ShaderGraph PBRGBufferPass fallback");
+        }
+
+        [Test]
         public void UnsupportedMaterialsKeepZeroSmoothnessEncoding()
         {
             string simpleLit = ReadPackageFile("Shaders/SimpleLitDepthNormalsPass.hlsl");

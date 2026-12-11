@@ -98,6 +98,7 @@ namespace UnityEngine.Rendering.Universal
 
         ScreenSpaceLightingHistory m_History;
         ScreenSpaceLightingResources m_Resources;
+        bool m_CaptureNormals;
         readonly int[] m_SrcOffsetAndLimit = new int[4];
         readonly int[] m_DstOffset = new int[4];
 
@@ -108,13 +109,17 @@ namespace UnityEngine.Rendering.Universal
         internal ScreenSpaceLightingColorHistoryCapturePass()
         {
             renderPassEvent = k_RenderPassEvent;
-            ConfigureInput(ScriptableRenderPassInput.Depth);
+            ConfigureInput(ScriptableRenderPassInput.None);
         }
 
-        internal void Setup(ScreenSpaceLightingHistory history, ScreenSpaceLightingResources resources)
+        internal void Setup(ScreenSpaceLightingHistory history, ScreenSpaceLightingResources resources, bool captureNormals)
         {
             m_History = history;
             m_Resources = resources;
+            m_CaptureNormals = captureNormals;
+            ConfigureInput(captureNormals
+                ? ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Normal
+                : ScriptableRenderPassInput.Depth);
         }
 
         public override void Execute(ScriptableRenderContext context, ref RenderingData renderingData)
@@ -156,8 +161,10 @@ namespace UnityEngine.Rendering.Universal
                 }
 
                 // Previous normals feed the temporal filter's normal consistency rejection.
-                var previousNormals = m_History.GetPreviousNormal(m_History.writeSlot);
-                var normalTexture = ScreenSpaceLightingRenderUtils.GetNormalTexture(renderingData.cameraData.renderer);
+                var previousNormals = m_CaptureNormals ? m_History.GetPreviousNormal(m_History.writeSlot) : null;
+                var normalTexture = m_CaptureNormals
+                    ? ScreenSpaceLightingRenderUtils.GetNormalTexture(renderingData.cameraData.renderer)
+                    : null;
                 if (previousNormals != null && normalTexture != null)
                 {
                     ScreenSpaceLightingRenderUtils.CopyNormalsToPrevious(

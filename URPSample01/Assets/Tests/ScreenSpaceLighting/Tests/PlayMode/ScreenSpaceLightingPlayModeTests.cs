@@ -171,7 +171,14 @@ namespace Unity.ScreenSpaceLighting.Tests.PlayMode
                     var receiver = AddBox(m_Root, material, graphName, position, Vector3.one);
                     receiver.transform.rotation = m_Camera.transform.rotation;
                     yield return RenderFrames(2);
-                    AssertReceiverAlpha(graphName == "SslT9ComplexLit" ? 1f : 0.75f);
+                    float expectedAlpha = graphName == "SslT9ComplexLit" ? 1f : 0.75f;
+                    AssertReceiverAlpha(expectedAlpha);
+
+                    material.EnableKeyword("_WRITE_RENDERING_LAYERS");
+                    yield return RenderFrames(2);
+                    AssertReceiverAlpha(expectedAlpha);
+                    material.DisableKeyword("_WRITE_RENDERING_LAYERS");
+
                     receiver.SetActive(false);
                     Object.Destroy(receiver);
                 }

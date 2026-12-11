@@ -57,9 +57,35 @@ namespace UnityEditor.Rendering.Universal.Tests
         }
 
         [Test]
+        public void ReceiverUsesRendererOpaqueLayerMaskInsteadOfCameraMask()
+        {
+            var rendererData = ScriptableObject.CreateInstance<UniversalRendererData>();
+            rendererData.debugShaders = new ScriptableRendererData.DebugShaderResources();
+            rendererData.opaqueLayerMask = 1 << 6;
+            UniversalRenderer renderer = null;
+            try
+            {
+                ResourceReloader.ReloadAllNullIn(rendererData, UniversalRenderPipelineAsset.packagePath);
+                renderer = new UniversalRenderer(rendererData);
+
+                Assert.AreEqual(1 << 6,
+                    ScreenSpaceLightingSsrReceiverNormalsPass.ResolveOpaqueLayerMask(renderer, ~0));
+                Assert.AreEqual(~0,
+                    ScreenSpaceLightingSsrReceiverNormalsPass.ResolveOpaqueLayerMask(null, ~0));
+            }
+            finally
+            {
+                renderer?.Dispose();
+                Object.DestroyImmediate(rendererData);
+            }
+        }
+
+        [Test]
         public void SsrPassRunsAfterSsgiAndBeforeMaterialBinding()
         {
-            Assert.AreEqual((int)RenderPassEvent.AfterRenderingGbuffer + 1, (int)ScreenSpaceLightingSsrPass.k_RenderPassEvent);
+            Assert.AreEqual((int)RenderPassEvent.AfterRenderingGbuffer + 2, (int)ScreenSpaceLightingSsrPass.k_RenderPassEvent);
+            Assert.Less((int)ScreenSpaceLightingSsrReceiverNormalsPass.k_RenderPassEvent,
+                (int)ScreenSpaceLightingSsrPass.k_RenderPassEvent);
             Assert.Less((int)ScreenSpaceLightingSsgiPass.k_RenderPassEvent, (int)ScreenSpaceLightingSsrPass.k_RenderPassEvent);
             Assert.Less((int)ScreenSpaceLightingSsrPass.k_RenderPassEvent, (int)ScreenSpaceLightingSsrBindPass.k_RenderPassEvent);
             Assert.Less((int)ScreenSpaceLightingSsrBindPass.k_RenderPassEvent,

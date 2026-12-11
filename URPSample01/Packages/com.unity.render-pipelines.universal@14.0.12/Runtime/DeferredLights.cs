@@ -108,6 +108,26 @@ namespace UnityEngine.Rendering.Universal.Internal
         //
         internal RTHandle DepthCopyTexture { get; set; }
 
+        RTHandle m_IndirectSpecular;
+
+        // A complete linear-HDR indirect-specular contribution is added to baked lighting before existing AO and fog handling.
+        internal void PublishIndirectSpecular(RTHandle texture)
+        {
+            m_IndirectSpecular = texture;
+        }
+
+        internal RTHandle ConsumeIndirectSpecular()
+        {
+            var texture = m_IndirectSpecular;
+            m_IndirectSpecular = null;
+            return texture;
+        }
+
+        internal void ResetIndirectSpecular()
+        {
+            m_IndirectSpecular = null;
+        }
+
         internal GraphicsFormat[] GbufferFormats { get; set; }
         internal RTHandle DepthAttachmentHandle { get; set; }
 
@@ -318,6 +338,7 @@ namespace UnityEngine.Rendering.Universal.Internal
 
         public void OnCameraCleanup(CommandBuffer cmd)
         {
+            ResetIndirectSpecular();
             // Disable any global keywords setup in SetupLights().
             CoreUtils.SetKeyword(cmd, ShaderKeywordStrings._GBUFFER_NORMALS_OCT, false);
         }
