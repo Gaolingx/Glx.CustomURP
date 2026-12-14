@@ -6,8 +6,8 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/SampleScene.unity
-    guid: 99c9720ab356a0642a771bea13969a05
+    path: Assets/Art/ClassicSponza/Scenes/Sponza_2.unity
+    guid: f963ab203c7e2b04780f83129d3d4991
   m_configObjects:
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: e7b84d42f765a7945ac6860472a93619,
       type: 2}
