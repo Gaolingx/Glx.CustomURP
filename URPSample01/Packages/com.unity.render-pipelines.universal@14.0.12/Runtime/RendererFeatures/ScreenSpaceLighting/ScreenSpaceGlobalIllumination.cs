@@ -2,6 +2,21 @@ using System;
 
 namespace UnityEngine.Rendering.Universal
 {
+    public enum ScreenSpaceLightingQuality
+    {
+        Custom = 0,
+        Low = 1,
+        Medium = 2,
+        High = 3
+    }
+
+    [Serializable]
+    public sealed class ScreenSpaceLightingQualityParameter : VolumeParameter<ScreenSpaceLightingQuality>
+    {
+        public ScreenSpaceLightingQualityParameter(ScreenSpaceLightingQuality value, bool overrideState = false)
+            : base(value, overrideState) { }
+    }
+
     /// <summary>
     /// Order in which the fallbacks are used when a screen space global illumination ray misses.
     /// Mirrors HDRP's RayMarchingFallbackHierarchy (same flag values).
@@ -45,6 +60,9 @@ namespace UnityEngine.Rendering.Universal
         /// </summary>
         [Tooltip("Enables screen-space global illumination for this volume.")]
         public BoolParameter enabled = new BoolParameter(false, BoolParameter.DisplayType.EnumPopup);
+
+        [Tooltip("Quality preset for screen-space global illumination. Editing quality settings switches this to Custom.")]
+        public ScreenSpaceLightingQualityParameter quality = new ScreenSpaceLightingQualityParameter(ScreenSpaceLightingQuality.Custom);
 
         /// <summary>
         /// Selects the tail of the miss hierarchy. The DDGI probe volume is applied on every miss
@@ -103,7 +121,7 @@ namespace UnityEngine.Rendering.Universal
         public BoolParameter secondDenoiserPass = new BoolParameter(true);
 
         /// <summary>
-        /// Uses four denoiser samples per pixel instead of sixteen. Only meaningful when the effect runs at half resolution.
+        /// Uses four denoiser samples per pixel instead of sixteen.
         /// </summary>
         [Tooltip("Uses four denoiser samples per pixel instead of sixteen.")]
         public BoolParameter halfResolutionDenoiser = new BoolParameter(false);

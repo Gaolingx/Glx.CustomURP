@@ -45,6 +45,9 @@ namespace UnityEngine.Rendering.Universal
         [Tooltip("Enables screen-space reflections for this volume.")]
         public BoolParameter enabled = new BoolParameter(false, BoolParameter.DisplayType.EnumPopup);
 
+        [Tooltip("Quality preset for screen-space reflections. Editing quality settings switches this to Custom.")]
+        public ScreenSpaceLightingQualityParameter quality = new ScreenSpaceLightingQualityParameter(ScreenSpaceLightingQuality.Custom);
+
         /// <summary>
         /// Allows transparent materials that opt in (Receive Transparent SSR) to trace reflections.
         /// Transparent reflections always use the Approximation algorithm and the previous frame
@@ -130,24 +133,30 @@ namespace UnityEngine.Rendering.Universal
         /// <summary>
         /// Biases the GGX visible normal samples towards the normal. Only used by the PBR algorithm.
         /// </summary>
+        [AdditionalProperty]
         [Tooltip("Biases the GGX reflection samples. PBR algorithm only.")]
         public ClampedFloatParameter biasFactor = new ClampedFloatParameter(0.5f, 0.0f, 1.0f);
 
         [Tooltip("Controls the amount of PBR reflection history retained each frame.")]
         public ClampedFloatParameter accumulationFactor = new ClampedFloatParameter(0.75f, 0.0f, 1.0f);
 
+        [AdditionalProperty]
         [Tooltip("Controls how strongly moving reflecting surfaces or hit objects reject PBR reflection history.")]
         public ClampedFloatParameter speedRejectionParam = new ClampedFloatParameter(0.5f, 0.0f, 1.0f);
 
+        [AdditionalProperty]
         [Tooltip("World-space motion range used by PBR reflection history rejection.")]
         public ClampedFloatParameter speedRejectionScalerFactor = new ClampedFloatParameter(0.2f, 0.001f, 1.0f);
 
+        [AdditionalProperty]
         [Tooltip("Smoothly blend PBR reflection history rejection as motion increases instead of using a hard threshold.")]
         public BoolParameter speedSmoothReject = new BoolParameter(false);
 
+        [AdditionalProperty]
         [Tooltip("Use motion from the reflecting surface in PBR reflection history rejection.")]
         public BoolParameter speedSurfaceOnly = new BoolParameter(true);
 
+        [AdditionalProperty]
         [Tooltip("Use motion from the reflected hit object in PBR reflection history rejection.")]
         public BoolParameter speedTargetOnly = new BoolParameter(true);
 
