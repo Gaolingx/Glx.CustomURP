@@ -29,9 +29,6 @@ namespace UnityEngine.Rendering.Universal
         // pre-refraction draw (447) and the color pyramid (448); before the main transparent draws
         // (450).
         internal const RenderPassEvent k_RenderPassEvent = UniversalTransparentPassEvents.k_RefractionBind;
-        internal const string k_ProfilingSamplerName = "SSL Refraction Bindings";
-
-        static readonly ProfilingSampler s_ProfilingSampler = new ProfilingSampler(k_ProfilingSamplerName);
 
         ScreenSpaceLightingHistory m_History;
 
@@ -134,30 +131,27 @@ namespace UnityEngine.Rendering.Universal
                 width, height, bufferSize.x, bufferSize.y);
             float fadeRcpLength = 1f / Mathf.Max(0.001f, settings.screenFadeDistance.value);
 
-            using (new ProfilingScope(cmd, s_ProfilingSampler))
-            {
-                cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.RefractionColorPyramid, colorPyramid);
-                cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.RefractionDepthTexture, depthTexture);
-                cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.RefractionColorPyramidScaleAndLimit, scaleAndLimit);
-                // Upload the fixed-size arrays; the shader reads only _SslRefractionProbeCount entries.
-                cmd.SetGlobalVectorArray(ScreenSpaceLightingShaderIDs.RefractionProbeMin, m_ProbeMin);
-                cmd.SetGlobalVectorArray(ScreenSpaceLightingShaderIDs.RefractionProbeMax, m_ProbeMax);
-                cmd.SetGlobalVectorArray(ScreenSpaceLightingShaderIDs.RefractionProbeParams, m_ProbeParams);
-                cmd.SetGlobalInt(ScreenSpaceLightingShaderIDs.RefractionProbeCount, m_ProbeCount);
-                cmd.SetGlobalVector(
-                    ScreenSpaceLightingShaderIDs.RefractionParams,
-                    new Vector4(
-                        // HDRP's _ColorPyramidLodCount is the mip count; the shader derives the last
-                        // mip index from it. Passing the last index here would lose the coarsest mip.
-                        Mathf.Max(0, m_History.colorPyramidMipCount),
-                        fadeRcpLength,
-                        settings.intensity.value,
-                        0f));
-                cmd.EnableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceRefractionKeyword);
+            cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.RefractionColorPyramid, colorPyramid);
+            cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.RefractionDepthTexture, depthTexture);
+            cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.RefractionColorPyramidScaleAndLimit, scaleAndLimit);
+            // Upload the fixed-size arrays; the shader reads only _SslRefractionProbeCount entries.
+            cmd.SetGlobalVectorArray(ScreenSpaceLightingShaderIDs.RefractionProbeMin, m_ProbeMin);
+            cmd.SetGlobalVectorArray(ScreenSpaceLightingShaderIDs.RefractionProbeMax, m_ProbeMax);
+            cmd.SetGlobalVectorArray(ScreenSpaceLightingShaderIDs.RefractionProbeParams, m_ProbeParams);
+            cmd.SetGlobalInt(ScreenSpaceLightingShaderIDs.RefractionProbeCount, m_ProbeCount);
+            cmd.SetGlobalVector(
+                ScreenSpaceLightingShaderIDs.RefractionParams,
+                new Vector4(
+                    // HDRP's _ColorPyramidLodCount is the mip count; the shader derives the last
+                    // mip index from it. Passing the last index here would lose the coarsest mip.
+                    Mathf.Max(0, m_History.colorPyramidMipCount),
+                    fadeRcpLength,
+                    settings.intensity.value,
+                    0f));
+            cmd.EnableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceRefractionKeyword);
 #if UNITY_EDITOR
-                s_EditorBoundCount++;
+            s_EditorBoundCount++;
 #endif
-            }
         }
 
         public override void OnCameraCleanup(CommandBuffer cmd)

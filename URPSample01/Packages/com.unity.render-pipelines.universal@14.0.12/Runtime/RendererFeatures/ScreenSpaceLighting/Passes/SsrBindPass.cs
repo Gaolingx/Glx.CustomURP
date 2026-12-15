@@ -12,9 +12,6 @@ namespace UnityEngine.Rendering.Universal
     internal sealed class ScreenSpaceLightingSsrBindPass : ScriptableRenderPass
     {
         internal const RenderPassEvent k_RenderPassEvent = (RenderPassEvent)((int)RenderPassEvent.AfterRenderingGbuffer + 3);
-        internal const string k_ProfilingSamplerName = "SSR Material Binding";
-
-        static readonly ProfilingSampler s_ProfilingSampler = new ProfilingSampler(k_ProfilingSamplerName);
 
         ScreenSpaceLightingSsrPass m_SsrPass;
 
@@ -33,30 +30,27 @@ namespace UnityEngine.Rendering.Universal
         {
             var cmd = renderingData.commandBuffer;
             m_SsrPass?.WaitForCompletion(cmd);
-            using (new ProfilingScope(cmd, s_ProfilingSampler))
-            {
-                var stack = VolumeManager.instance != null ? VolumeManager.instance.stack : null;
-                var ssrSettings = stack != null ? stack.GetComponent<ScreenSpaceReflection>() : null;
-                bool ssrActive = ssrSettings != null && ssrSettings.enabled.value;
-                bool bindSsr = ssrActive &&
-                               m_SsrPass != null &&
-                               m_SsrPass.producedOutput &&
-                               m_SsrPass.outputTexture != null;
+            var stack = VolumeManager.instance != null ? VolumeManager.instance.stack : null;
+            var ssrSettings = stack != null ? stack.GetComponent<ScreenSpaceReflection>() : null;
+            bool ssrActive = ssrSettings != null && ssrSettings.enabled.value;
+            bool bindSsr = ssrActive &&
+                           m_SsrPass != null &&
+                           m_SsrPass.producedOutput &&
+                           m_SsrPass.outputTexture != null;
 
-                if (bindSsr)
-                {
-                    cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.ScreenSpaceReflectionTexture, m_SsrPass.outputTexture);
-                    cmd.SetGlobalVector(
-                        ScreenSpaceLightingShaderIDs.ScreenSpaceReflectionParams,
-                        new Vector4(ssrSettings.intensity.value, 0f, 0f, 0f));
-                    cmd.EnableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceReflectionKeyword);
-                }
-                else
-                {
-                    cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.ScreenSpaceReflectionTexture, Texture2D.blackTexture);
-                    cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.ScreenSpaceReflectionParams, Vector4.zero);
-                    cmd.DisableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceReflectionKeyword);
-                }
+            if (bindSsr)
+            {
+                cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.ScreenSpaceReflectionTexture, m_SsrPass.outputTexture);
+                cmd.SetGlobalVector(
+                    ScreenSpaceLightingShaderIDs.ScreenSpaceReflectionParams,
+                    new Vector4(ssrSettings.intensity.value, 0f, 0f, 0f));
+                cmd.EnableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceReflectionKeyword);
+            }
+            else
+            {
+                cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.ScreenSpaceReflectionTexture, Texture2D.blackTexture);
+                cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.ScreenSpaceReflectionParams, Vector4.zero);
+                cmd.DisableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceReflectionKeyword);
             }
         }
     }
