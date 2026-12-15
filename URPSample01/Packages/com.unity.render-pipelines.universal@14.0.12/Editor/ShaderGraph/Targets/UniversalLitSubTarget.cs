@@ -709,8 +709,7 @@ namespace UnityEditor.Rendering.Universal.ShaderGraph
                 return result;
             }
 
-            // Transparent ray-origin prepass for Screen Space Lighting. Transparent opt-in is
-            // handled by the dedicated receiver include.
+            // Transparent ray-origin prepass for Screen Space Lighting using the native material evaluation.
             public static PassDescriptor TransparentDepthNormals(UniversalTarget target, bool complexLit)
             {
                 var result = new PassDescriptor()
@@ -730,7 +729,7 @@ namespace UnityEditor.Rendering.Universal.ShaderGraph
 
                     // Port Mask
                     validVertexBlocks = CoreBlockMasks.Vertex,
-                    validPixelBlocks = LitBlockMasks.FragmentScreenSpaceLightingReceiver,
+                    validPixelBlocks = LitBlockMasks.FragmentDepthNormalsMaterial,
 
                     // Fields
                     structs = CoreStructCollections.Default,
@@ -742,7 +741,7 @@ namespace UnityEditor.Rendering.Universal.ShaderGraph
                     pragmas = CorePragmas.Instanced,
                     defines = new DefineCollection(),
                     keywords = new KeywordCollection { LitDefines.TransparentSSRReceive },
-                    includes = new IncludeCollection { LitIncludes.ScreenSpaceLightingReceiver },
+                    includes = LitIncludes.DepthNormalsMaterial,
 
                     // Custom Interpolator Support
                     customInterpolators = CoreCustomInterpDescriptors.Common
@@ -796,18 +795,6 @@ namespace UnityEditor.Rendering.Universal.ShaderGraph
             };
 
             public static readonly BlockFieldDescriptor[] FragmentDepthNormalsMaterial = new BlockFieldDescriptor[]
-            {
-                BlockFields.SurfaceDescription.NormalOS,
-                BlockFields.SurfaceDescription.NormalTS,
-                BlockFields.SurfaceDescription.NormalWS,
-                BlockFields.SurfaceDescription.Smoothness,
-                BlockFields.SurfaceDescription.CoatMask,
-                BlockFields.SurfaceDescription.CoatSmoothness,
-                BlockFields.SurfaceDescription.Alpha,
-                BlockFields.SurfaceDescription.AlphaClipThreshold,
-            };
-
-            public static readonly BlockFieldDescriptor[] FragmentScreenSpaceLightingReceiver = new BlockFieldDescriptor[]
             {
                 BlockFields.SurfaceDescription.NormalOS,
                 BlockFields.SurfaceDescription.NormalTS,
@@ -1032,7 +1019,6 @@ namespace UnityEditor.Rendering.Universal.ShaderGraph
             const string kPBRGBufferPass = "Packages/com.unity.render-pipelines.universal/Editor/ShaderGraph/Includes/PBRGBufferPass.hlsl";
             const string kLightingMetaPass = "Packages/com.unity.render-pipelines.universal/Editor/ShaderGraph/Includes/LightingMetaPass.hlsl";
             const string k2DPass = "Packages/com.unity.render-pipelines.universal/Editor/ShaderGraph/Includes/PBR2DPass.hlsl";
-            const string kScreenSpaceLightingReceiverPass = "Packages/com.unity.render-pipelines.universal/Editor/ShaderGraph/Includes/ScreenSpaceLightingReceiverPass.hlsl";
             const string kDepthNormalsMaterialPass = "Packages/com.unity.render-pipelines.universal/Editor/ShaderGraph/Includes/DepthNormalsMaterialPass.hlsl";
 
             public static readonly IncludeCollection Forward = new IncludeCollection
@@ -1088,19 +1074,6 @@ namespace UnityEditor.Rendering.Universal.ShaderGraph
                 // Post-graph
                 { CoreIncludes.CorePostgraph },
                 { k2DPass, IncludeLocation.Postgraph },
-            };
-
-            public static readonly IncludeCollection ScreenSpaceLightingReceiver = new IncludeCollection
-            {
-                // Pre-graph: mirror CoreIncludes.DepthNormalsOnly without changing its shared collection.
-                { CoreIncludes.DOTSPregraph },
-                { CoreIncludes.WriteRenderLayersPregraph },
-                { CoreIncludes.CorePregraph },
-                { CoreIncludes.ShaderGraphPregraph },
-
-                // Post-graph
-                { CoreIncludes.CorePostgraph },
-                { kScreenSpaceLightingReceiverPass, IncludeLocation.Postgraph },
             };
 
             public static readonly IncludeCollection DepthNormalsMaterial = new IncludeCollection

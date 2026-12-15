@@ -118,7 +118,6 @@ half3 UnpackNormal(half3 pn)
 FragmentOutput SurfaceDataToGbuffer(SurfaceData surfaceData, InputData inputData, half3 globalIllumination, int lightingMode, bool ssrReceiver = false)
 {
     half3 packedNormalWS = PackNormal(inputData.normalWS);
-    half encodedSmoothness = EncodeGBufferSmoothness(surfaceData.smoothness, ssrReceiver);
 
     uint materialFlags = 0;
 
@@ -135,7 +134,7 @@ FragmentOutput SurfaceDataToGbuffer(SurfaceData surfaceData, InputData inputData
     FragmentOutput output;
     output.GBuffer0 = half4(surfaceData.albedo.rgb, PackMaterialFlags(materialFlags));   // albedo          albedo          albedo          materialFlags   (sRGB rendertarget)
     output.GBuffer1 = half4(surfaceData.specular.rgb, surfaceData.occlusion);            // specular        specular        specular        occlusion
-    output.GBuffer2 = half4(packedNormalWS, encodedSmoothness);                          // encoded-normal  encoded-normal  encoded-normal  smoothness/validity
+    output.GBuffer2 = EncodeNormalSmoothness(packedNormalWS, surfaceData.smoothness, ssrReceiver); // encoded-normal  encoded-normal  encoded-normal  smoothness/validity
     output.GBuffer3 = half4(globalIllumination, 1);                                      // GI              GI              GI              unused          (lighting buffer)
     #if _RENDER_PASS_ENABLED
     output.GBuffer4 = inputData.positionCS.z;
@@ -176,7 +175,6 @@ SurfaceData SurfaceDataFromGbuffer(half4 gbuffer0, half4 gbuffer1, half4 gbuffer
 FragmentOutput BRDFDataToGbuffer(BRDFData brdfData, InputData inputData, half smoothness, half3 globalIllumination, half occlusion = 1.0, bool ssrReceiver = false)
 {
     half3 packedNormalWS = PackNormal(inputData.normalWS);
-    half encodedSmoothness = EncodeGBufferSmoothness(smoothness, ssrReceiver);
 
     uint materialFlags = 0;
 
@@ -209,7 +207,7 @@ FragmentOutput BRDFDataToGbuffer(BRDFData brdfData, InputData inputData, half sm
     FragmentOutput output;
     output.GBuffer0 = half4(brdfData.albedo.rgb, PackMaterialFlags(materialFlags));  // diffuse           diffuse         diffuse         materialFlags   (sRGB rendertarget)
     output.GBuffer1 = half4(packedSpecular, occlusion);                              // metallic/specular specular        specular        occlusion
-    output.GBuffer2 = half4(packedNormalWS, encodedSmoothness);                      // encoded-normal    encoded-normal  encoded-normal  smoothness/validity
+    output.GBuffer2 = EncodeNormalSmoothness(packedNormalWS, smoothness, ssrReceiver); // encoded-normal    encoded-normal  encoded-normal  smoothness/validity
     output.GBuffer3 = half4(globalIllumination, 1);                                  // GI                GI              GI              unused          (lighting buffer)
     #if _RENDER_PASS_ENABLED
     output.GBuffer4 = inputData.positionCS.z;

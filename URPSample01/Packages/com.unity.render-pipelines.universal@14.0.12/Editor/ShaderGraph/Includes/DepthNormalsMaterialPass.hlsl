@@ -23,6 +23,16 @@ void frag(
     Varyings unpacked = UnpackVaryings(packedInput);
     UNITY_SETUP_INSTANCE_ID(unpacked);
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(unpacked);
+
+    #if defined(URP_TRANSPARENT_DEPTH_NORMALS) && !defined(_TRANSPARENT_SSR_RECEIVE)
+        outNormalWS = half4(0.0, 0.0, 0.0, 0.0);
+        #ifdef _WRITE_RENDERING_LAYERS
+            outRenderingLayers = float4(0.0, 0.0, 0.0, 0.0);
+        #endif
+        clip(-1.0);
+        return;
+    #endif
+
     SurfaceDescription surfaceDescription = BuildSurfaceDescription(unpacked);
 
     #if defined(_ALPHATEST_ON)
@@ -38,14 +48,12 @@ void frag(
         if (saturate(surfaceDescription.CoatMask) > 0.0h)
             smoothness = 1.0h - CLEAR_COAT_SSR_PERCEPTUAL_ROUGHNESS;
     #endif
-    half encodedSmoothness = EncodeGBufferSmoothness(smoothness, true);
-
-    #if defined(_GBUFFER_NORMALS_OCT)
+    #if defined(_GBUFFER_NORMALS_OCT) && !defined(URP_TRANSPARENT_DEPTH_NORMALS)
         float3 normalWS = normalize(unpacked.normalWS);
         float2 octNormalWS = PackNormalOctQuadEncode(normalWS);           // values between [-1, +1], must use fp32 on some platforms
         float2 remappedOctNormalWS = saturate(octNormalWS * 0.5 + 0.5);   // values between [ 0,  1]
         half3 packedNormalWS = PackFloat2To888(remappedOctNormalWS);      // values between [ 0,  1]
-        outNormalWS = half4(packedNormalWS, encodedSmoothness);
+        outNormalWS = EncodeNormalSmoothness(packedNormalWS, smoothness, true);
     #else
         #if defined(_NORMALMAP)
             #if _NORMAL_DROPOFF_TS
@@ -62,7 +70,7 @@ void frag(
             float3 normalWS = unpacked.normalWS;
         #endif
 
-        outNormalWS = half4(NormalizeNormalPerPixel(normalWS), encodedSmoothness);
+        outNormalWS = EncodeNormalSmoothness(NormalizeNormalPerPixel(normalWS), smoothness, true);
     #endif
 
     #ifdef _WRITE_RENDERING_LAYERS

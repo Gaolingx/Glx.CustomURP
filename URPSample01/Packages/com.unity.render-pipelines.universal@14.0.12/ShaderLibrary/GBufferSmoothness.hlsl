@@ -19,6 +19,11 @@ half EncodeGBufferSmoothness(half smoothness, bool ssrReceiver)
         : smoothness * GBUFFER_NON_RECEIVER_SMOOTHNESS_SCALE;
 }
 
+half4 EncodeNormalSmoothness(half3 normalData, half smoothness, bool ssrReceiver)
+{
+    return half4(normalData, EncodeGBufferSmoothness(smoothness, ssrReceiver));
+}
+
 half DecodeGBufferSmoothness(half encodedSmoothness, out bool ssrReceiver)
 {
     ssrReceiver = encodedSmoothness >= GBUFFER_SSR_RECEIVER_THRESHOLD;

@@ -446,8 +446,8 @@ Shader "Universal Render Pipeline/Lit"
 
             // -------------------------------------
             // Shader Stages
-            #pragma vertex SsrReceiverVertex
-            #pragma fragment SsrReceiverFragment
+            #pragma vertex DepthNormalsVertex
+            #pragma fragment DepthNormalsFragment
 
             // -------------------------------------
             // Material Keywords
@@ -473,7 +473,7 @@ Shader "Universal Render Pipeline/Lit"
             // Includes
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #define URP_TRANSPARENT_DEPTH_NORMALS 1
-            #include "Packages/com.unity.render-pipelines.universal/Shaders/Utils/ScreenSpaceLighting/SsrReceiverPass.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitDepthNormalsPass.hlsl"
             ENDHLSL
         }
 
