@@ -16,26 +16,42 @@ namespace UnityEngine.Rendering.Universal
         {
             var cmd = renderingData.commandBuffer;
             using (new ProfilingScope(cmd, s_ProfilingSampler))
-            {
-                cmd.DisableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceGlobalIlluminationKeyword);
-                cmd.DisableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceGlobalIlluminationProbeKeyword);
-                cmd.DisableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceReflectionKeyword);
-                cmd.DisableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceTransparentReflectionKeyword);
-                cmd.DisableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceRefractionKeyword);
-                cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.ScreenSpaceGlobalIlluminationTexture, Texture2D.blackTexture);
-                cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.ScreenSpaceGlobalIlluminationParams, Vector4.zero);
-                cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.ScreenSpaceGlobalIlluminationProbeParams, Vector4.zero);
-                cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.ScreenSpaceReflectionTexture, Texture2D.blackTexture);
-                cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.ScreenSpaceReflectionParams, Vector4.zero);
-                cmd.SetGlobalFloat(ScreenSpaceLightingShaderIDs.GlxSsrAfterGbuffer, 0f);
-                cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.ScreenSpaceTransparentReflectionTexture, Texture2D.blackTexture);
-                cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.ScreenSpaceTransparentReflectionParams, Vector4.zero);
-                cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.RefractionColorPyramid, Texture2D.blackTexture);
-                cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.RefractionDepthTexture, Texture2D.blackTexture);
-                cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.RefractionColorPyramidScaleAndLimit, Vector4.zero);
-                cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.RefractionParams, Vector4.zero);
-                cmd.SetGlobalInt(ScreenSpaceLightingShaderIDs.RefractionProbeCount, 0);
-            }
+                ResetGlobalState(cmd);
+        }
+
+        // Cleanup must not be a rendered pass: a pass that does not configure a target would make
+        // URP bind m_CameraColorTarget, which the FinalPost path leaves on the swap buffer. The
+        // camera-cleanup callback emits the same commands without touching render targets, so the
+        // active target stays on CameraTarget for the editor's IMGUI pass.
+        public override void OnCameraCleanup(CommandBuffer cmd)
+        {
+            if (cmd == null)
+                return;
+
+            using (new ProfilingScope(cmd, s_ProfilingSampler))
+                ResetGlobalState(cmd);
+        }
+
+        static void ResetGlobalState(CommandBuffer cmd)
+        {
+            cmd.DisableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceGlobalIlluminationKeyword);
+            cmd.DisableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceGlobalIlluminationProbeKeyword);
+            cmd.DisableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceReflectionKeyword);
+            cmd.DisableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceTransparentReflectionKeyword);
+            cmd.DisableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceRefractionKeyword);
+            cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.ScreenSpaceGlobalIlluminationTexture, Texture2D.blackTexture);
+            cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.ScreenSpaceGlobalIlluminationParams, Vector4.zero);
+            cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.ScreenSpaceGlobalIlluminationProbeParams, Vector4.zero);
+            cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.ScreenSpaceReflectionTexture, Texture2D.blackTexture);
+            cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.ScreenSpaceReflectionParams, Vector4.zero);
+            cmd.SetGlobalFloat(ScreenSpaceLightingShaderIDs.GlxSsrAfterGbuffer, 0f);
+            cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.ScreenSpaceTransparentReflectionTexture, Texture2D.blackTexture);
+            cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.ScreenSpaceTransparentReflectionParams, Vector4.zero);
+            cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.RefractionColorPyramid, Texture2D.blackTexture);
+            cmd.SetGlobalTexture(ScreenSpaceLightingShaderIDs.RefractionDepthTexture, Texture2D.blackTexture);
+            cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.RefractionColorPyramidScaleAndLimit, Vector4.zero);
+            cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.RefractionParams, Vector4.zero);
+            cmd.SetGlobalInt(ScreenSpaceLightingShaderIDs.RefractionProbeCount, 0);
         }
     }
 

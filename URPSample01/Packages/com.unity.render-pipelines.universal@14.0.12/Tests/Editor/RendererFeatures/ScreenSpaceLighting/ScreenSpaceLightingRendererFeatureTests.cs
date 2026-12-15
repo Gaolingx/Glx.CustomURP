@@ -333,9 +333,11 @@ namespace UnityEditor.Rendering.Universal.Tests
             int earlyReturn = feature.IndexOf("if (!ScreenSpaceCapability.EvaluatePlatform().supported)", System.StringComparison.Ordinal);
             Assert.GreaterOrEqual(enqueue, 0, "SSL must enqueue its reset pass for every camera.");
             Assert.Greater(earlyReturn, enqueue, "SSL reset must be enqueued before capability early returns.");
-            StringAssert.Contains("renderer.EnqueuePass(m_GlobalStateCleanupPass);", feature);
+            StringAssert.DoesNotContain("m_GlobalStateCleanupPass", feature,
+                "Global state cleanup must run in OnCameraCleanup so no rendered pass rebinds the camera target.");
 
             var pass = File.ReadAllText(passPath);
+            StringAssert.Contains("public override void OnCameraCleanup(CommandBuffer cmd)", pass);
             StringAssert.Contains("ScreenSpaceGlobalIlluminationKeyword", pass);
             StringAssert.Contains("ScreenSpaceReflectionKeyword", pass);
             StringAssert.Contains("ScreenSpaceTransparentReflectionKeyword", pass);

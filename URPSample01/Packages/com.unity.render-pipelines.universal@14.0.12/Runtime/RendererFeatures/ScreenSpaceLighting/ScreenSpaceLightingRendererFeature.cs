@@ -14,7 +14,6 @@ namespace UnityEngine.Rendering.Universal
 
         ScreenSpaceLightingSetupPass m_SetupPass;
         ScreenSpaceLightingGlobalStatePass m_GlobalStateResetPass;
-        ScreenSpaceLightingGlobalStatePass m_GlobalStateCleanupPass;
         ScreenSpaceLightingSsgiPass m_SsgiPass;
         ScreenSpaceLightingSsrPass m_SsrPass;
         ScreenSpaceLightingSsrIndirectSpecularPass m_SsrIndirectSpecularPass;
@@ -102,8 +101,6 @@ namespace UnityEngine.Rendering.Universal
             m_CameraViews.Clear();
             m_SetupPass = new ScreenSpaceLightingSetupPass();
             m_GlobalStateResetPass = new ScreenSpaceLightingGlobalStatePass(RenderPassEvent.BeforeRendering);
-            m_GlobalStateCleanupPass = new ScreenSpaceLightingGlobalStatePass(
-                (RenderPassEvent)((int)RenderPassEvent.AfterRendering + 10));
             m_SsgiPass = new ScreenSpaceLightingSsgiPass();
             m_SsrPass = new ScreenSpaceLightingSsrPass();
             m_SsrIndirectSpecularPass = new ScreenSpaceLightingSsrIndirectSpecularPass();
@@ -127,8 +124,9 @@ namespace UnityEngine.Rendering.Universal
         {
             m_SsrPass.ResetOutputState();
             m_SsgiPass.ResetOutputState();
+            // One pass owns both ends of the camera lifecycle: Execute resets before rendering and
+            // OnCameraCleanup resets afterwards without a rendered pass rebinding the camera target.
             renderer.EnqueuePass(m_GlobalStateResetPass);
-            renderer.EnqueuePass(m_GlobalStateCleanupPass);
 
             // Core URP must not reference the plugin, so the non-Forward+ probe atlas toggle is
             // pushed here; AddRenderPasses runs before SetupLights for this camera.

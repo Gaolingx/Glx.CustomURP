@@ -98,7 +98,8 @@ namespace UnityEditor.Rendering.Universal.Tests
 
             var feature = File.ReadAllText(featurePath);
             StringAssert.Contains("renderer.EnqueuePass(m_GlobalStateResetPass);", feature);
-            StringAssert.Contains("renderer.EnqueuePass(m_GlobalStateCleanupPass);", feature);
+            StringAssert.DoesNotContain("m_GlobalStateCleanupPass", feature);
+            StringAssert.Contains("public override void OnCameraCleanup(CommandBuffer cmd)", pass);
 
             var renderer = File.ReadAllText(rendererPath);
             StringAssert.DoesNotContain("_SslRefraction", renderer);
