@@ -2,6 +2,7 @@
 #define UNIVERSAL_FORWARD_LIT_DEPTH_NORMALS_PASS_INCLUDED
 
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferSmoothness.hlsl"
 #if defined(LOD_FADE_CROSSFADE)
     #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
 #endif
@@ -19,7 +20,7 @@
 #define REQUIRES_WORLD_SPACE_TANGENT_INTERPOLATOR
 #endif
 
-#if defined(_ALPHATEST_ON) || defined(_PARALLAXMAP) || defined(_NORMALMAP) || defined(_DETAIL)
+#if defined(_ALPHATEST_ON) || defined(_PARALLAXMAP) || defined(_NORMALMAP) || defined(_DETAIL) || defined(_METALLICSPECGLOSSMAP) || defined(_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A) || defined(_CLEARCOATMAP)
 #define REQUIRES_UV_INTERPOLATOR
 #endif
 
@@ -108,12 +109,27 @@ void DepthNormalsFragment(
         LODFadeCrossFade(input.positionCS);
     #endif
 
+    float2 materialUV = 0.0;
+    #if defined(REQUIRES_UV_INTERPOLATOR)
+        materialUV = input.uv;
+    #endif
+    half albedoAlpha = 1.0h;
+    #if defined(_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A)
+        albedoAlpha = SampleAlbedoAlpha(input.uv, TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap)).a;
+    #endif
+    half smoothness = saturate(SampleMetallicSpecGloss(materialUV, albedoAlpha).a);
+    #if defined(_CLEARCOAT) || defined(_CLEARCOATMAP)
+        if (SampleClearCoat(materialUV).r > 0.0h)
+            smoothness = 1.0h - CLEAR_COAT_SSR_PERCEPTUAL_ROUGHNESS;
+    #endif
+    half encodedSmoothness = EncodeGBufferSmoothness(smoothness, true);
+
     #if defined(_GBUFFER_NORMALS_OCT)
         float3 normalWS = normalize(input.normalWS);
         float2 octNormalWS = PackNormalOctQuadEncode(normalWS);           // values between [-1, +1], must use fp32 on some platforms
         float2 remappedOctNormalWS = saturate(octNormalWS * 0.5 + 0.5);   // values between [ 0,  1]
         half3 packedNormalWS = PackFloat2To888(remappedOctNormalWS);      // values between [ 0,  1]
-        outNormalWS = half4(packedNormalWS, 0.0);
+        outNormalWS = half4(packedNormalWS, encodedSmoothness);
     #else
         #if defined(_PARALLAXMAP)
             #if defined(REQUIRES_TANGENT_SPACE_VIEW_DIR_INTERPOLATOR)
@@ -140,7 +156,7 @@ void DepthNormalsFragment(
             float3 normalWS = input.normalWS;
         #endif
 
-        outNormalWS = half4(NormalizeNormalPerPixel(normalWS), 0.0);
+        outNormalWS = half4(NormalizeNormalPerPixel(normalWS), encodedSmoothness);
     #endif
 
     #ifdef _WRITE_RENDERING_LAYERS

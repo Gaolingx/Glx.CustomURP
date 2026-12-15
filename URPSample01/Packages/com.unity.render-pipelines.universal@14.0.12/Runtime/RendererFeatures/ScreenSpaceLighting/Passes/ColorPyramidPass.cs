@@ -178,7 +178,6 @@ namespace UnityEngine.Rendering.Universal
                         m_History.dimension == TextureDimension.Tex2DArray);
                 }
 
-                m_History.SwapSsrReceiverNormals(Time.frameCount);
                 m_History.SwapBuffers();
             }
 

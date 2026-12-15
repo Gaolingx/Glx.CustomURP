@@ -119,7 +119,7 @@ namespace Unity.ScreenSpaceLighting.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator PrivateReceiverPreservesLitAndCoatMaterialData([ValueSource(nameof(Modes))] string mode)
+        public IEnumerator SsrNormalSourcePreservesLitAndCoatMaterialData([ValueSource(nameof(Modes))] string mode)
         {
             yield return SetUpRig(mode);
             try
@@ -133,25 +133,28 @@ namespace Unity.ScreenSpaceLighting.Tests.PlayMode
                     var receiver = AddBox(m_Root, material, "Private Receiver", position, Vector3.one);
                     receiver.transform.rotation = m_Camera.transform.rotation;
                     yield return RenderFrames(2);
-                    AssertReceiverAlpha(0.63f);
+                    Assert.IsTrue(TryGetHistory(m_Camera, out var history));
+                    Assert.IsNull(ReadMember(history, "ssrReceiverNormals"),
+                        mode + ": SSR must reuse the camera normals/GBuffer2 attachment instead of a private receiver target.");
+                    AssertReceiverAlpha(0.63f, mode);
 
                     if (shaderName.EndsWith("Complex Lit"))
                     {
                         material.EnableKeyword("_CLEARCOAT");
                         material.SetFloat("_ClearCoatMask", 1f);
                         yield return RenderFrames(2);
-                        AssertReceiverAlpha(1f);
+                        AssertReceiverAlpha(1f, mode);
                         material.SetFloat("_ClearCoatMask", 0f);
                         yield return RenderFrames(2);
-                        AssertReceiverAlpha(0.63f);
+                        AssertReceiverAlpha(0.63f, mode);
                     }
 
                     material.EnableKeyword("_ALPHATEST_ON");
                     material.SetFloat("_Cutoff", 0.5f);
                     material.SetColor("_BaseColor", new Color(1f, 1f, 1f, 0f));
                     yield return RenderFrames(2);
-                    Assert.IsTrue(TryGetHistory(m_Camera, out var history));
-                    var data = (RTHandle)ReadMember(history, "ssrReceiverNormals");
+                    Assert.IsTrue(TryGetHistory(m_Camera, out history));
+                    var data = GetSsrNormalData(mode);
                     var clipped = ReadReceiverCenter(data);
                     receiver.SetActive(false);
                     yield return RenderFrames(2);
@@ -167,16 +170,15 @@ namespace Unity.ScreenSpaceLighting.Tests.PlayMode
                 {
                     var material = Track(LoadMaterial(MaterialRoot + "/" + graphName + "T14.mat"));
                     Assert.IsTrue(material.shader.isSupported, graphName + ": shader is not supported.");
-                    Assert.GreaterOrEqual(material.FindPass("ScreenSpaceLightingReceiver"), 0);
                     var receiver = AddBox(m_Root, material, graphName, position, Vector3.one);
                     receiver.transform.rotation = m_Camera.transform.rotation;
                     yield return RenderFrames(2);
                     float expectedAlpha = graphName == "SslT9ComplexLit" ? 1f : 0.75f;
-                    AssertReceiverAlpha(expectedAlpha);
+                    AssertReceiverAlpha(expectedAlpha, mode);
 
                     material.EnableKeyword("_WRITE_RENDERING_LAYERS");
                     yield return RenderFrames(2);
-                    AssertReceiverAlpha(expectedAlpha);
+                    AssertReceiverAlpha(expectedAlpha, mode);
                     material.DisableKeyword("_WRITE_RENDERING_LAYERS");
 
                     receiver.SetActive(false);
@@ -189,22 +191,43 @@ namespace Unity.ScreenSpaceLighting.Tests.PlayMode
             }
         }
 
-        void AssertReceiverAlpha(float expected)
+        RTHandle GetSsrNormalData(string mode)
         {
-            Assert.IsTrue(TryGetHistory(m_Camera, out var history));
-            var data = (RTHandle)ReadMember(history, "ssrReceiverNormals");
+            var renderer = m_CameraData.scriptableRenderer;
+            Assert.IsNotNull(renderer);
+            return renderer.GetType().GetProperty("cameraNormalsTextureHandle", InstanceFlags)?.GetValue(renderer) as RTHandle;
+        }
+
+        void AssertReceiverAlpha(float expected, string mode)
+        {
+            var data = GetSsrNormalData(mode);
             Assert.IsNotNull(data);
             var sample = ReadReceiverCenter(data);
-            Assert.AreEqual(expected, sample.a, 0.002f, "Private receiver smoothness encoding.");
+            Assert.AreEqual(expected, sample.a, 0.005f, mode + ": SSR normal smoothness encoding.");
             Assert.AreEqual(1f, new Vector3(sample.r, sample.g, sample.b).magnitude, 0.01f);
         }
 
         static Color ReadReceiverCenter(RTHandle data)
         {
-            var request = AsyncGPUReadback.Request(data.rt, 0, TextureFormat.RGBAFloat);
-            request.WaitForCompletion();
-            Assert.IsFalse(request.hasError, "Private receiver readback failed.");
-            return request.GetData<Color>()[data.rt.height / 2 * data.rt.width + data.rt.width / 2];
+            var source = data.rt;
+            var temp = RenderTexture.GetTemporary(source.width, source.height, 0,
+                RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
+            try
+            {
+                var cmd = CommandBufferPool.Get("Read Ssr Normals");
+                cmd.Blit(source, temp);
+                Graphics.ExecuteCommandBuffer(cmd);
+                CommandBufferPool.Release(cmd);
+
+                var request = AsyncGPUReadback.Request(temp, 0, TextureFormat.RGBAFloat);
+                request.WaitForCompletion();
+                Assert.IsFalse(request.hasError, "SSR normals readback failed.");
+                return request.GetData<Color>()[temp.height / 2 * temp.width + temp.width / 2];
+            }
+            finally
+            {
+                RenderTexture.ReleaseTemporary(temp);
+            }
         }
 
         [UnityTest]

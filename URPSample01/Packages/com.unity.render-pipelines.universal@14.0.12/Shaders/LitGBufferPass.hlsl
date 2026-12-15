@@ -208,6 +208,12 @@ FragmentOutput LitGBufferPassFragment(Varyings input)
     ApplyDecalToSurfaceData(input.positionCS, surfaceData, inputData);
 #endif
 
+    half gbufferSmoothness = surfaceData.smoothness;
+#if defined(_CLEARCOAT) || defined(_CLEARCOATMAP)
+    if (surfaceData.clearCoatMask > 0.0h)
+        gbufferSmoothness = 1.0h - CLEAR_COAT_SSR_PERCEPTUAL_ROUGHNESS;
+#endif
+
     // Stripped down version of UniversalFragmentPBR().
 
     // in LitForwardPass GlobalIllumination (and temporarily LightingPhysicallyBased) are called inside UniversalFragmentPBR
@@ -236,7 +242,7 @@ FragmentOutput LitGBufferPassFragment(Varyings input)
             inputData.positionWS, inputData.normalWS, inputData.viewDirectionWS, inputData.normalizedScreenSpaceUV);
     }
 
-    return BRDFDataToGbuffer(brdfData, inputData, surfaceData.smoothness, surfaceData.emission + color, surfaceData.occlusion);
+    return BRDFDataToGbuffer(brdfData, inputData, gbufferSmoothness, surfaceData.emission + color, surfaceData.occlusion, true);
 }
 
 #endif

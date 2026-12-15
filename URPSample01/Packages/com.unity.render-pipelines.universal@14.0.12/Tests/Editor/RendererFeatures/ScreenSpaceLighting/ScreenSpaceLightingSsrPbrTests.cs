@@ -157,7 +157,6 @@ namespace UnityEditor.Rendering.Universal.Tests
                 shader.DisableKeyword("SSR_HALF_RES");
                 shader.DisableKeyword("SSR_NORMALS_OCT");
                 shader.SetInt("_SsrSkipInvalidPixels", 0);
-                shader.SetInt("_SsrGbufferSmoothness", 0);
                 shader.SetVector("_SsrScreenSize", new Vector4(size, size, 1f / size, 1f / size));
                 shader.SetVector("_SsrTraceSize", new Vector4(size, size, 1f / size, 1f / size));
                 shader.SetVector("_SsrMotionScale", Vector4.one);

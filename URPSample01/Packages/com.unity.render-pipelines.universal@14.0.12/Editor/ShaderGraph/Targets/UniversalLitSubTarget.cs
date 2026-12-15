@@ -355,7 +355,7 @@ namespace UnityEditor.Rendering.Universal.ShaderGraph
                     result.passes.Add(LitPasses.Forward(target, workflowMode, blendModePreserveSpecular, CorePragmas.Forward, LitKeywords.Forward));
 
                 // ForwardOnly ComplexLit fills GBuffer too for potential custom usage of the GBuffer.
-                result.passes.Add(LitPasses.GBuffer(target, workflowMode, blendModePreserveSpecular));
+                result.passes.Add(LitPasses.GBuffer(target, workflowMode, blendModePreserveSpecular, complexLit));
 
                 // cull the shadowcaster pass if we know it will never be used
                 if (target.castShadows || target.allowMaterialOverride)
@@ -365,11 +365,10 @@ namespace UnityEditor.Rendering.Universal.ShaderGraph
                     result.passes.Add(PassVariant(CorePasses.DepthOnly(target), CorePragmas.Instanced));
 
                 if (complexLit)
-                    result.passes.Add(PassVariant(LitPasses.DepthNormalOnly(target), CorePragmas.Instanced));
+                    result.passes.Add(PassVariant(LitPasses.DepthNormalOnly(target, complexLit), CorePragmas.Instanced));
                 else
                     result.passes.Add(PassVariant(LitPasses.DepthNormal(target), CorePragmas.Instanced));
 
-                result.passes.Add(PassVariant(LitPasses.ScreenSpaceLightingReceiver(target, complexLit), CorePragmas.Instanced));
                 result.passes.Add(PassVariant(LitPasses.TransparentDepthNormals(target, complexLit), CorePragmas.Instanced));
 
                 result.passes.Add(PassVariant(LitPasses.Meta(target), CorePragmas.Default));
@@ -507,7 +506,7 @@ namespace UnityEditor.Rendering.Universal.ShaderGraph
             }
 
             // Deferred only in SM4.5, MRT not supported in GLES2
-            public static PassDescriptor GBuffer(UniversalTarget target, WorkflowMode workflowMode, bool blendModePreserveSpecular)
+            public static PassDescriptor GBuffer(UniversalTarget target, WorkflowMode workflowMode, bool blendModePreserveSpecular, bool complexLit = false)
             {
                 var result = new PassDescriptor
                 {
@@ -523,7 +522,7 @@ namespace UnityEditor.Rendering.Universal.ShaderGraph
 
                     // Port Mask
                     validVertexBlocks = CoreBlockMasks.Vertex,
-                    validPixelBlocks = LitBlockMasks.FragmentLit,
+                    validPixelBlocks = complexLit ? LitBlockMasks.FragmentComplexLit : LitBlockMasks.FragmentLit,
 
                     // Fields
                     structs = CoreStructCollections.Default,
@@ -540,6 +539,9 @@ namespace UnityEditor.Rendering.Universal.ShaderGraph
                     // Custom Interpolator Support
                     customInterpolators = CoreCustomInterpDescriptors.Common
                 };
+
+                if (complexLit)
+                    result.defines.Add(LitDefines.ClearCoat, 1);
 
                 CorePasses.AddTargetSurfaceControlsToPass(ref result, target, blendModePreserveSpecular);
                 AddWorkflowModeControlToPass(ref result, target, workflowMode);
@@ -640,7 +642,7 @@ namespace UnityEditor.Rendering.Universal.ShaderGraph
 
                     // Port Mask
                     validVertexBlocks = CoreBlockMasks.Vertex,
-                    validPixelBlocks = CoreBlockMasks.FragmentDepthNormals,
+                    validPixelBlocks = LitBlockMasks.FragmentDepthNormalsMaterial,
 
                     // Fields
                     structs = CoreStructCollections.Default,
@@ -652,7 +654,7 @@ namespace UnityEditor.Rendering.Universal.ShaderGraph
                     pragmas = CorePragmas.Instanced,
                     defines = new DefineCollection(),
                     keywords = new KeywordCollection(),
-                    includes = new IncludeCollection { CoreIncludes.DepthNormalsOnly },
+                    includes = LitIncludes.DepthNormalsMaterial,
 
                     // Custom Interpolator Support
                     customInterpolators = CoreCustomInterpDescriptors.Common
@@ -664,7 +666,7 @@ namespace UnityEditor.Rendering.Universal.ShaderGraph
                 return result;
             }
 
-            public static PassDescriptor DepthNormalOnly(UniversalTarget target)
+            public static PassDescriptor DepthNormalOnly(UniversalTarget target, bool complexLit = false)
             {
                 var result = new PassDescriptor()
                 {
@@ -680,7 +682,7 @@ namespace UnityEditor.Rendering.Universal.ShaderGraph
 
                     // Port Mask
                     validVertexBlocks = CoreBlockMasks.Vertex,
-                    validPixelBlocks = CoreBlockMasks.FragmentDepthNormals,
+                    validPixelBlocks = LitBlockMasks.FragmentDepthNormalsMaterial,
 
                     // Fields
                     structs = CoreStructCollections.Default,
@@ -692,47 +694,7 @@ namespace UnityEditor.Rendering.Universal.ShaderGraph
                     pragmas = CorePragmas.Instanced,
                     defines = new DefineCollection(),
                     keywords = new KeywordCollection(),
-                    includes = new IncludeCollection { CoreIncludes.DepthNormalsOnly },
-
-                    // Custom Interpolator Support
-                    customInterpolators = CoreCustomInterpDescriptors.Common
-                };
-
-                CorePasses.AddAlphaClipControlToPass(ref result, target);
-                CorePasses.AddLODCrossFadeControlToPass(ref result, target);
-
-                return result;
-            }
-
-            public static PassDescriptor ScreenSpaceLightingReceiver(UniversalTarget target, bool complexLit)
-            {
-                var result = new PassDescriptor()
-                {
-                    // Definition
-                    displayName = "ScreenSpaceLightingReceiver",
-                    referenceName = "SHADERPASS_DEPTHNORMALSONLY",
-                    lightMode = "ScreenSpaceLightingReceiver",
-                    useInPreview = false,
-
-                    // Template
-                    passTemplatePath = UniversalTarget.kUberTemplatePath,
-                    sharedTemplateDirectories = UniversalTarget.kSharedTemplateDirectories,
-
-                    // Port Mask
-                    validVertexBlocks = CoreBlockMasks.Vertex,
-                    validPixelBlocks = LitBlockMasks.FragmentScreenSpaceLightingReceiver,
-
-                    // Fields
-                    structs = CoreStructCollections.Default,
-                    requiredFields = CoreRequiredFields.DepthNormals,
-                    fieldDependencies = CoreFieldDependencies.Default,
-
-                    // Conditional State
-                    renderStates = CoreRenderStates.DepthNormalsOnly(target),
-                    pragmas = CorePragmas.Instanced,
-                    defines = new DefineCollection(),
-                    keywords = new KeywordCollection(),
-                    includes = new IncludeCollection { LitIncludes.ScreenSpaceLightingReceiver },
+                    includes = LitIncludes.DepthNormalsMaterial,
 
                     // Custom Interpolator Support
                     customInterpolators = CoreCustomInterpDescriptors.Common
@@ -831,6 +793,18 @@ namespace UnityEditor.Rendering.Universal.ShaderGraph
                 BlockFields.SurfaceDescription.AlphaClipThreshold,
                 BlockFields.SurfaceDescription.CoatMask,
                 BlockFields.SurfaceDescription.CoatSmoothness,
+            };
+
+            public static readonly BlockFieldDescriptor[] FragmentDepthNormalsMaterial = new BlockFieldDescriptor[]
+            {
+                BlockFields.SurfaceDescription.NormalOS,
+                BlockFields.SurfaceDescription.NormalTS,
+                BlockFields.SurfaceDescription.NormalWS,
+                BlockFields.SurfaceDescription.Smoothness,
+                BlockFields.SurfaceDescription.CoatMask,
+                BlockFields.SurfaceDescription.CoatSmoothness,
+                BlockFields.SurfaceDescription.Alpha,
+                BlockFields.SurfaceDescription.AlphaClipThreshold,
             };
 
             public static readonly BlockFieldDescriptor[] FragmentScreenSpaceLightingReceiver = new BlockFieldDescriptor[]
@@ -1059,6 +1033,7 @@ namespace UnityEditor.Rendering.Universal.ShaderGraph
             const string kLightingMetaPass = "Packages/com.unity.render-pipelines.universal/Editor/ShaderGraph/Includes/LightingMetaPass.hlsl";
             const string k2DPass = "Packages/com.unity.render-pipelines.universal/Editor/ShaderGraph/Includes/PBR2DPass.hlsl";
             const string kScreenSpaceLightingReceiverPass = "Packages/com.unity.render-pipelines.universal/Editor/ShaderGraph/Includes/ScreenSpaceLightingReceiverPass.hlsl";
+            const string kDepthNormalsMaterialPass = "Packages/com.unity.render-pipelines.universal/Editor/ShaderGraph/Includes/DepthNormalsMaterialPass.hlsl";
 
             public static readonly IncludeCollection Forward = new IncludeCollection
             {
@@ -1126,6 +1101,18 @@ namespace UnityEditor.Rendering.Universal.ShaderGraph
                 // Post-graph
                 { CoreIncludes.CorePostgraph },
                 { kScreenSpaceLightingReceiverPass, IncludeLocation.Postgraph },
+            };
+
+            public static readonly IncludeCollection DepthNormalsMaterial = new IncludeCollection
+            {
+                { CoreIncludes.DOTSPregraph },
+                { CoreIncludes.WriteRenderLayersPregraph },
+                { CoreIncludes.CorePregraph },
+                { CoreIncludes.ShaderGraphPregraph },
+
+                // Post-graph
+                { CoreIncludes.CorePostgraph },
+                { kDepthNormalsMaterialPass, IncludeLocation.Postgraph },
             };
         }
         #endregion

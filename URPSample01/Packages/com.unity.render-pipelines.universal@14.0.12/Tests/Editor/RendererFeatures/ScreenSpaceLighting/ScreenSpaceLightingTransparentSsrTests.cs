@@ -186,7 +186,6 @@ namespace UnityEditor.Rendering.Universal.Tests
                 compute.SetVector("_SsrTraceSize", new Vector4(17, 9, 1f / 17, 1f / 9));
                 compute.SetVector("_SsrScreenSize", new Vector4(17, 9, 1f / 17, 1f / 9));
                 compute.SetVector("_SsrRoughnessFadeParams", new Vector4(0, 1, 0.1f, 10));
-                compute.SetInt("_SsrGbufferSmoothness", 0);
                 var normalPixels = new Color[17 * 9];
                 normalPixels[2 * 17 + 3] = new Color(0, 0, 1, 1);
                 normalPixels[8 * 17 + 16] = new Color(0, 0, 1, 1);

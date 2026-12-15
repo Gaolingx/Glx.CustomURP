@@ -7,6 +7,7 @@
 // reject background pixels with the far-plane depth and a zero normal instead.
 
 #include "Packages/com.unity.render-pipelines.universal/Shaders/Utils/Denoising/DenoisingUtils.hlsl"
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferSmoothness.hlsl"
 
 struct SsgiBilateralData
 {
@@ -14,16 +15,11 @@ struct SsgiBilateralData
     float z01;   // Linear 0..1 depth
     float zNF;   // Linear eye depth (matches the clip w of a projected tap)
     float3 normal;
-    // The normal buffer alpha carries the material smoothness: 0.5 + 0.5 * smoothness from the
-    // depth-normals prepass, raw smoothness from the deferred GBuffer2. SSGI ignores this field; the
-    // reflection denoiser uses it for the roughness based filter radius and the min-smoothness tap
-    // rejection, so the opaque SSR pass selects the source with _SsrGbufferSmoothness.
+    // The normal buffer alpha uses the shared GBufferSmoothness contract. SSGI ignores this field;
+    // the reflection denoiser uses it for the roughness based filter radius and the min-smoothness
+    // tap rejection. Non-receivers decode to roughness 1.
     float roughness;
 };
-
-// 0: depth-normals prepass encoding, 1: raw GBuffer2 smoothness. Declared here because both the
-// SSGI and the reflection denoisers include this header; SSGI never reads the roughness field.
-uint _SsrGbufferSmoothness;
 
 SsgiBilateralData SsgiTapBilateralData(
     SSGI_TEXTURE_TYPE_FLOAT depthTexture,
@@ -37,9 +33,9 @@ SsgiBilateralData SsgiTapBilateralData(
     key.zNF = LinearEyeDepth(deviceDepth, _SsgiZBufferParams);
     key.position = SsgiReconstructPositionWS((float2)coordSS, deviceDepth);
     key.normal = SsgiDecodeNormalSS(normalSample);
-    key.roughness = _SsrGbufferSmoothness != 0
-        ? 1.0 - saturate(normalSample.a)
-        : 1.0 - saturate(normalSample.a * 2.0 - 1.0);
+    bool ssrReceiver;
+    float smoothness = DecodeGBufferSmoothness(normalSample.a, ssrReceiver);
+    key.roughness = ssrReceiver ? 1.0 - smoothness : 1.0;
     return key;
 }
 

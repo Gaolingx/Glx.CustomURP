@@ -96,8 +96,8 @@ namespace UnityEditor.Rendering.Universal.Tests
             Assert.Contains(m_Feature.ssrBindPass, m_Renderer.queuedPasses);
             Assert.IsFalse(m_Renderer.queuedPasses.Contains(m_Feature.ssgiPass));
             Assert.AreEqual(ScriptableRenderPassInput.None, m_Feature.ssgiPass.input);
-            Assert.AreEqual(ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Motion, m_Feature.ssrPass.input);
-            Assert.AreEqual(ScriptableRenderPassInput.Depth, m_Feature.colorHistoryCapturePass.input);
+            Assert.AreEqual(ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Normal | ScriptableRenderPassInput.Motion, m_Feature.ssrPass.input);
+            Assert.AreEqual(ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Normal, m_Feature.colorHistoryCapturePass.input);
         }
 
         [TestCase(false)]

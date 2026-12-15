@@ -105,6 +105,12 @@ FragmentOutput frag(PackedVaryings packedInput)
         surfaceDescription.Smoothness);
 #endif
 
+    half gbufferSmoothness = surfaceDescription.Smoothness;
+#if defined(_CLEARCOAT)
+    if (saturate(surfaceDescription.CoatMask) > 0.0h)
+        gbufferSmoothness = 1.0h - CLEAR_COAT_SSR_PERCEPTUAL_ROUGHNESS;
+#endif
+
     // in LitForwardPass GlobalIllumination (and temporarily LightingPhysicallyBased) are called inside UniversalFragmentPBR
     // in Deferred rendering we store the sum of these values (and of emission as well) in the GBuffer
     BRDFData brdfData;
@@ -127,5 +133,5 @@ FragmentOutput frag(PackedVaryings packedInput)
             inputData.positionWS, inputData.normalWS, inputData.viewDirectionWS, inputData.normalizedScreenSpaceUV);
     }
 
-    return BRDFDataToGbuffer(brdfData, inputData, surfaceDescription.Smoothness, surfaceDescription.Emission + color, surfaceDescription.Occlusion);
+    return BRDFDataToGbuffer(brdfData, inputData, gbufferSmoothness, surfaceDescription.Emission + color, surfaceDescription.Occlusion, true);
 }

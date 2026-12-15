@@ -98,47 +98,46 @@ namespace UnityEditor.Rendering.Universal.Tests
         }
 
         [Test]
-        public void ReflectionRoughnessDecodersHonorTheDeferredGbufferSmoothness()
+        public void ReflectionRoughnessDecodersUseTheSharedSmoothnessContract()
         {
-            // The opaque SSR runs after the GBuffer pass and reads GBuffer2, whose alpha is the raw
-            // smoothness, not the depth-normals prepass 0.5 + 0.5 * smoothness. Decoding the raw value
-            // as the prepass encoding inflates every roughness by up to 2x, which pushes materials at
-            // the volume's minSmoothness cut out of the reflection window (and silently skips the
-            // reflection bilateral filter). Every decoder and the pass that uploads the flag must
-            // keep the _SsrGbufferSmoothness branch.
-            AssertSmoothnessSourceDecoder(
-                "Shaders/Utils/ScreenSpaceLighting/ScreenSpaceReflections.compute");
-            AssertSmoothnessSourceDecoder(
-                "Shaders/Utils/ScreenSpaceLighting/RayTracingSsr.raytrace");
-            AssertSmoothnessSourceDecoder(
-                "Shaders/Utils/Denoising/BilateralFilter.hlsl");
-            AssertSmoothnessSourceDecoder(
-                "Shaders/Utils/Denoising/ReflectionDenoiser.compute");
-            AssertSmoothnessFlagUpload(
-                "Runtime/RendererFeatures/ScreenSpaceLighting/Passes/SsrPass.cs",
-                "Runtime/RendererFeatures/ScreenSpaceLighting/ScreenSpaceLightingShaderIDs.cs");
+            // The depth-normals prepass, deferred GBuffer2 and forward-only geometry share one
+            // GBufferSmoothness encoding, so no decoder may branch on a per-source flag.
+            AssertSmoothnessContractDecoder(
+                "Shaders/Utils/ScreenSpaceLighting/ScreenSpaceReflections.compute",
+                "DecodeGBufferSmoothness");
+            AssertSmoothnessContractDecoder(
+                "Shaders/Utils/ScreenSpaceLighting/RayTracingSsr.raytrace",
+                "encodedSmoothness >= 0.5");
+            AssertSmoothnessContractDecoder(
+                "Shaders/Utils/Denoising/BilateralFilter.hlsl",
+                "DecodeGBufferSmoothness");
+            AssertSmoothnessContractDecoder(
+                "Shaders/Utils/Denoising/ReflectionDenoiser.compute",
+                "DecodeGBufferSmoothness");
+
+            foreach (var passPath in new[]
+                     {
+                         "Runtime/RendererFeatures/ScreenSpaceLighting/Passes/SsrPass.cs",
+                         "Runtime/RendererFeatures/ScreenSpaceLighting/Passes/TransparentSsrPass.cs",
+                         "Runtime/RendererFeatures/ScreenSpaceLighting/ScreenSpaceLightingShaderIDs.cs",
+                     })
+            {
+                string passSource = File.ReadAllText(Path.Combine(PackageRoot, passPath));
+                Assert.IsFalse(passSource.Contains("SsrGbufferSmoothness"),
+                    $"{passPath} must not upload the removed smoothness source flag.");
+            }
         }
 
-        static void AssertSmoothnessSourceDecoder(string relativePath)
+        static void AssertSmoothnessContractDecoder(string relativePath, string expectedToken)
         {
             string path = Path.Combine(PackageRoot, relativePath);
             Assert.IsTrue(File.Exists(path), $"Expected package file at {path}.");
 
             string source = File.ReadAllText(path);
-            Assert.IsTrue(source.Contains("_SsrGbufferSmoothness"),
-                $"{relativePath} must select the smoothness encoding from _SsrGbufferSmoothness.");
-        }
-
-        // The C# pass cannot spell the shader property; it uploads the flag through the shader ID table.
-        static void AssertSmoothnessFlagUpload(string passPath, string shaderIdsPath)
-        {
-            string passSource = File.ReadAllText(Path.Combine(PackageRoot, passPath));
-            Assert.IsTrue(passSource.Contains("SsrGbufferSmoothnessFlag"),
-                $"{passPath} must upload the smoothness encoding through SsrGbufferSmoothnessFlag.");
-
-            string idSource = File.ReadAllText(Path.Combine(PackageRoot, shaderIdsPath));
-            Assert.IsTrue(idSource.Contains("SsrGbufferSmoothnessFlag = Shader.PropertyToID(\"_SsrGbufferSmoothness\")"),
-                $"{shaderIdsPath} must map SsrGbufferSmoothnessFlag to _SsrGbufferSmoothness.");
+            Assert.IsFalse(source.Contains("_SsrGbufferSmoothness"),
+                $"{relativePath} must use the unified GBufferSmoothness decode.");
+            Assert.IsTrue(source.Contains(expectedToken),
+                $"{relativePath} must decode through the shared smoothness contract ({expectedToken}).");
         }
 
         static string Relative(string absolutePath)

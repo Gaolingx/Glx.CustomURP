@@ -16,7 +16,6 @@ namespace UnityEngine.Rendering.Universal
         ScreenSpaceLightingGlobalStatePass m_GlobalStateResetPass;
         ScreenSpaceLightingGlobalStatePass m_GlobalStateCleanupPass;
         ScreenSpaceLightingSsgiPass m_SsgiPass;
-        ScreenSpaceLightingSsrReceiverNormalsPass m_SsrReceiverNormalsPass;
         ScreenSpaceLightingSsrPass m_SsrPass;
         ScreenSpaceLightingSsrIndirectSpecularPass m_SsrIndirectSpecularPass;
         ScreenSpaceLightingSsrBindPass m_SsrBindPass;
@@ -106,7 +105,6 @@ namespace UnityEngine.Rendering.Universal
             m_GlobalStateCleanupPass = new ScreenSpaceLightingGlobalStatePass(
                 (RenderPassEvent)((int)RenderPassEvent.AfterRendering + 10));
             m_SsgiPass = new ScreenSpaceLightingSsgiPass();
-            m_SsrReceiverNormalsPass = new ScreenSpaceLightingSsrReceiverNormalsPass();
             m_SsrPass = new ScreenSpaceLightingSsrPass();
             m_SsrIndirectSpecularPass = new ScreenSpaceLightingSsrIndirectSpecularPass();
             m_SsrBindPass = new ScreenSpaceLightingSsrBindPass();
@@ -277,9 +275,8 @@ namespace UnityEngine.Rendering.Universal
                 : ScriptableRenderPassInput.None);
             m_SsgiPass.Setup(history, m_Settings.resources);
             m_SsrPass.ConfigureInput(ssrActive
-                ? ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Motion
+                ? ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Normal | ScriptableRenderPassInput.Motion
                 : ScriptableRenderPassInput.None);
-            m_SsrReceiverNormalsPass.Setup(history, m_Settings.resources);
             m_SsrPass.Setup(history, m_Settings.resources, m_Settings);
             m_SsrIndirectSpecularPass.Setup(history, m_Settings.resources, m_Settings, m_SsrPass);
             m_SsrBindPass.Setup(m_SsrPass);
@@ -291,7 +288,7 @@ namespace UnityEngine.Rendering.Universal
             m_RefractionPass.Setup(history);
             m_SetupPass.Setup(m_SsgiPass, m_SsrPass, m_SsrIndirectSpecularPass);
             m_CurrentColorPyramidPass.Setup(history, m_Settings.resources);
-            m_ColorHistoryCapturePass.Setup(history, m_Settings.resources, ssgiDispatchActive);
+            m_ColorHistoryCapturePass.Setup(history, m_Settings.resources, ssgiDispatchActive || ssrActive);
             m_DebugPass.ConfigureInput(debugNeedsDepth
                 ? ScriptableRenderPassInput.Depth
                 : ScriptableRenderPassInput.None);
@@ -318,7 +315,6 @@ namespace UnityEngine.Rendering.Universal
                 renderer.EnqueuePass(m_SsgiPass);
             if (ssrActive)
             {
-                renderer.EnqueuePass(m_SsrReceiverNormalsPass);
                 renderer.EnqueuePass(m_SsrPass);
                 renderer.EnqueuePass(m_SsrBindPass);
             }

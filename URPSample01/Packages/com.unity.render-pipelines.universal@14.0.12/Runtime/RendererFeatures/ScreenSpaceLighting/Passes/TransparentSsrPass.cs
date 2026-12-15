@@ -168,11 +168,9 @@ namespace UnityEngine.Rendering.Universal
                 CoreUtils.SetRenderTarget(cmd, m_History.ssrTransparentOutput, ClearFlag.Color, Color.clear);
                 cmd.SetComputeIntParam(compute, ScreenSpaceLightingShaderIDs.SsrSkipInvalidPixels, 1);
                 SetKeyword(compute, ScreenSpaceShaderIDs.XrArrayKeyword, useTextureArray);
-                // The private normal target uses the forward DepthNormals encoding, never the
-                // deferred octahedral GBuffer layout.
+                // The private normal target uses the shared GBufferSmoothness encoding and regular
+                // world normals, never the deferred octahedral GBuffer layout.
                 SetKeyword(compute, ScreenSpaceLightingShaderIDs.SsrNormalsOctKeyword, false);
-                // The material smoothness in that alpha also uses the prepass 0.5 + 0.5 * s encoding.
-                cmd.SetComputeIntParam(compute, ScreenSpaceLightingShaderIDs.SsrGbufferSmoothnessFlag, 0);
                 SetKeyword(compute, ScreenSpaceLightingShaderIDs.SsrApproxKeyword, true);
                 // This pass traces at full resolution and binds its own blue-noise LUTs, so it must
                 // not inherit the half resolution / LUT state the opaque pass left on the shader.

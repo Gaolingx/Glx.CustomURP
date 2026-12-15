@@ -49,6 +49,7 @@
 #pragma multi_compile _ SSGI_BLUE_NOISE
 
 #include "Packages/com.unity.render-pipelines.universal/Shaders/Utils/ScreenSpaceLighting/ScreenSpaceLightingCommon.hlsl"
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferSmoothness.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/Shaders/Utils/ScreenSpaceLighting/Sampling.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/Shaders/Utils/ScreenSpaceLighting/RayMarching.hlsl"
 #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/CommonLighting.hlsl"
@@ -69,8 +70,6 @@ SSGI_TEXTURE2D_FLOAT4(_SsrNormalTexture);
 SSGI_TEXTURE2D_FLOAT2(_SsrMotionTexture);
 float4 _SsrMotionScale;
 
-// 0: depth-normals prepass smoothness encoding, 1: raw GBuffer2 smoothness (see SsrDecodeMaterial).
-uint _SsrGbufferSmoothness;
 int _SsrSkipInvalidPixels;
 #if defined(SSR_TILE_CLASSIFY)
 RWStructuredBuffer<uint> _SsrTransparentTilesRW;
@@ -161,25 +160,17 @@ float3 SsrDecodeNormalSS(float4 normalBuffer)
 #endif
 }
 
-// Returns false for materials that do not provide a valid normal/smoothness pair. The normal buffer
-// alpha carries the material smoothness, but the two sources encode it differently: the depth-normals
-// prepass stores 0.5 + 0.5 * smoothness (0 is reserved for materials without SSR data) while the
-// deferred GBuffer2 stores the raw smoothness. From the GBuffer pass onward the opaque SSR reads
-// GBuffer2, so the source flag selects the decode instead of assuming the prepass convention.
-// Zero marks an unwritten pixel in either case (Unlit, SimpleLit, custom shaders).
+// Returns false for materials that do not provide a valid normal/smoothness pair. The shared
+// encoding reserves [0.5, 1] for SSR receivers and keeps non-receivers (Unlit, SimpleLit, particles,
+// terrain, custom shaders) below the threshold, so the depth-normals prepass, deferred GBuffer2 and
+// forward-only geometry all decode through the same contract.
 bool SsrDecodeMaterial(float4 normalSample, out float3 normalWS, out float perceptualRoughness)
 {
     normalWS = SsrDecodeNormalSS(normalSample);
-    float encodedSmoothness = normalSample.a;
-    if (encodedSmoothness <= 0.0)
-    {
-        perceptualRoughness = 1.0;
-        return false;
-    }
-
-    float smoothness = _SsrGbufferSmoothness != 0 ? encodedSmoothness : saturate(encodedSmoothness * 2.0 - 1.0);
+    bool ssrReceiver;
+    float smoothness = DecodeGBufferSmoothness(normalSample.a, ssrReceiver);
     perceptualRoughness = 1.0 - smoothness;
-    return dot(normalWS, normalWS) > 0.5;
+    return ssrReceiver && dot(normalWS, normalWS) > 0.5;
 }
 
 float SsrLambdaGGX(float roughness, float cosTheta)

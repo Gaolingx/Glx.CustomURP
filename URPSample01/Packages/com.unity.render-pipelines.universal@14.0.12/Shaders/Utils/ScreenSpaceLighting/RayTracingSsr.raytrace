@@ -66,9 +66,6 @@ float4 _SsrCameraPositionWS;
 // tracing shader has no built-in camera constants, so the pass binds it explicitly.
 float4x4 _SsrInvViewProj;
 uint _SsrNormalsOct;
-// 0: depth-normals prepass smoothness encoding, 1: raw GBuffer2 smoothness (the deferred receiver
-// the raygen reads). Mirrors SsrDecodeMaterial in ScreenSpaceReflections.compute.
-uint _SsrGbufferSmoothness;
 uint _SsrBlueNoiseValid;
 uint _SsrHitLightCount;
 
@@ -207,11 +204,12 @@ bool SsrDecodeRaygenMaterial(float4 normalSample, out float3 normalWS, out float
         normalWS = lenSq > 1e-8 ? normalWS * rsqrt(lenSq) : 0.0;
     }
 
+    // Mirrors GBufferSmoothness.hlsl / SsrDecodeMaterial in ScreenSpaceReflections.compute.
     float encodedSmoothness = normalSample.a;
-    bool materialValid = encodedSmoothness > 0.0 && dot(normalWS, normalWS) > 0.5;
-    float smoothness = _SsrGbufferSmoothness != 0
-        ? saturate(encodedSmoothness)
-        : saturate(encodedSmoothness * 2.0 - 1.0);
+    bool materialValid = encodedSmoothness >= 0.5 && dot(normalWS, normalWS) > 0.5;
+    float smoothness = materialValid
+        ? saturate((encodedSmoothness - 0.5) * 2.0)
+        : saturate(encodedSmoothness / 0.49);
     perceptualRoughness = materialValid ? 1.0 - smoothness : 1.0;
     return materialValid;
 }

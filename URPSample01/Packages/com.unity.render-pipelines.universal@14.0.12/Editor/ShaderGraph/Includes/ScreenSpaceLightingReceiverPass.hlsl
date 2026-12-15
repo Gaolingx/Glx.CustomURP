@@ -1,6 +1,8 @@
 #ifndef SG_SCREEN_SPACE_LIGHTING_RECEIVER_PASS_INCLUDED
 #define SG_SCREEN_SPACE_LIGHTING_RECEIVER_PASS_INCLUDED
 
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferSmoothness.hlsl"
+
 PackedVaryings vert(Attributes input)
 {
     Varyings output = (Varyings)0;
@@ -67,7 +69,7 @@ void frag(
         if (saturate(surfaceDescription.CoatMask) > 0.0h)
             smoothness = 1.0h;
     #endif
-    half encodedSmoothness = 0.5h + 0.5h * smoothness;
+    half encodedSmoothness = EncodeGBufferSmoothness(smoothness, true);
     outNormalWS = half4(NormalizeNormalPerPixel(normalWS), encodedSmoothness);
 
     #ifdef _WRITE_RENDERING_LAYERS

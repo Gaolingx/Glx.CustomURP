@@ -275,13 +275,16 @@ public static class ScreenSpaceLightingT9Verification
         result.weight = DescribeWeightView(weightView);
         WriteImage(imageTarget, outputDirectory, "T9_" + modeName + "_SsrWeight.png");
         CheckMissKeepsProbe(reference, hits, weightView, result);
+        // Deferred GBuffer2 carries the compressed non-receiver smoothness below the 0.5 validity
+        // threshold, while the forward depth-normals prepass keeps unsupported materials at zero.
+        float nonReceiverAlpha = modeName == "Deferred" ? 0.49f : 0f;
         RecordObjectWeight(result, camera, weightView, normals, rigParts.smoothCoat, "CoatSmoothBase", expectCovered: true, expectedNormalsAlpha: 1.0f);
         RecordObjectWeight(result, camera, weightView, normals, rigParts.roughCoat, "CoatRoughBase", expectCovered: true, expectedNormalsAlpha: 1.0f);
         RecordObjectWeight(result, camera, weightView, normals, rigParts.roughCoatRoughness, "CoatRoughCoat", expectCovered: true, expectedNormalsAlpha: 1.0f);
         RecordObjectWeight(result, camera, weightView, normals, rigParts.maskOffCoat, "CoatMaskOff", expectCovered: false, expectedNormalsAlpha: 0.65f);
-        RecordObjectWeight(result, camera, weightView, normals, rigParts.simpleLit, "SimpleLitUnsupported", expectCovered: false, expectedNormalsAlpha: 0f);
-        RecordObjectWeight(result, camera, weightView, normals, rigParts.particles, "ParticlesUnsupported", expectCovered: false, expectedNormalsAlpha: 0f);
-        RecordObjectWeight(result, camera, weightView, normals, rigParts.terrain, "TerrainUnsupported", expectCovered: false, expectedNormalsAlpha: 0f);
+        RecordObjectWeight(result, camera, weightView, normals, rigParts.simpleLit, "SimpleLitUnsupported", expectCovered: false, expectedNormalsAlpha: nonReceiverAlpha * 0.9f);
+        RecordObjectWeight(result, camera, weightView, normals, rigParts.particles, "ParticlesUnsupported", expectCovered: false, expectedNormalsAlpha: nonReceiverAlpha * 0.9f);
+        RecordObjectWeight(result, camera, weightView, normals, rigParts.terrain, "TerrainUnsupported", expectCovered: false, expectedNormalsAlpha: nonReceiverAlpha * 0.95f);
         RecordObjectWeight(result, camera, weightView, normals, rigParts.shaderGraphLit, "ShaderGraphLit", expectCovered: true, expectedNormalsAlpha: 0.75f);
         RecordObjectWeight(result, camera, weightView, normals, rigParts.shaderGraphCoat, "ShaderGraphCoat", expectCovered: true, expectedNormalsAlpha: 1.0f);
         RecordObjectWeight(result, camera, weightView, normals, rigParts.lod0, "Lod0", expectCovered: true, expectedNormalsAlpha: -1f);
@@ -918,7 +921,7 @@ public static class ScreenSpaceLightingT9Verification
         Vector3 position)
     {
         // The Particles/Lit shader is exercised through a regular mesh: it keeps the particle shader
-        // path (depth normals alpha 0) without depending on the particle simulation timing.
+        // path (non-receiver smoothness encoding) without depending on the particle simulation timing.
         var material = new Material(shader) { name = "T9 Opaque Particles" };
         material.SetColor("_BaseColor", new Color(0.7f, 0.6f, 0.2f));
         material.SetColor("_Color", new Color(0.7f, 0.6f, 0.2f));
@@ -940,9 +943,9 @@ public static class ScreenSpaceLightingT9Verification
         List<Material> materials,
         Vector3 position)
     {
-        // Terrain Lit is exercised through its shader on a plane. The depth normals pass writes
-        // alpha 0 with no terrain dependency, which is exactly the material contract SSR consumes;
-        // a runtime Terrain object is not drawn by this manual camera harness.
+        // Terrain Lit is exercised through its shader on a plane. Its smoothness stays below the SSR
+        // receiver validity threshold, which is exactly the material contract SSR consumes; a runtime
+        // Terrain object is not drawn by this manual camera harness.
         var shader = Shader.Find("Universal Render Pipeline/Terrain/Lit");
         if (shader == null)
             throw new InvalidOperationException("The URP Terrain Lit shader is missing.");

@@ -3,6 +3,7 @@
 
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferSmoothness.hlsl"
 
 #if defined(_DETAIL_MULX2) || defined(_DETAIL_SCALED)
 #define SSR_RECEIVER_DETAIL
@@ -127,7 +128,7 @@ void SsrReceiverFragment(SsrReceiverVaryings input, out half4 receiverData : SV_
     float3 normalWS = input.normalWS;
 #endif
 
-    receiverData = half4(NormalizeNormalPerPixel(normalWS), 0.5h + 0.5h * smoothness);
+    receiverData = half4(NormalizeNormalPerPixel(normalWS), EncodeGBufferSmoothness(smoothness, true));
 }
 
 #endif

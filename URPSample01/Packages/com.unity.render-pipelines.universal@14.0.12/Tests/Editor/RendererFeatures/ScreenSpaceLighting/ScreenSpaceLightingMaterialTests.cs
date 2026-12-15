@@ -5,6 +5,8 @@ using System.IO;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace UnityEditor.Rendering.Universal.Tests
 {
@@ -52,13 +54,25 @@ namespace UnityEditor.Rendering.Universal.Tests
         }
 
         [Test]
-        public void ComplexLitSsrReceiverPassTracesTheCoatRoughness()
+        public void ComplexLitGbufferAndTransparentPathsTraceTheCoatRoughness()
         {
             string complexLit = ReadPackageFile("Shaders/ComplexLit.shader");
-            int receiver = complexLit.IndexOf("Name \"ScreenSpaceLightingReceiver\"");
-            Assert.Greater(receiver, -1, "ComplexLit must provide its dedicated SSR receiver pass.");
-            string receiverBlock = complexLit.Substring(receiver);
-            AssertContains(receiverBlock, "_CLEARCOAT", "ComplexLit SSR receiver");
+            int gbuffer = complexLit.IndexOf("Name \"GBuffer\"");
+            Assert.Greater(gbuffer, -1, "ComplexLit must keep its GBuffer pass for deferred normal/smoothness data.");
+            int depthOnly = complexLit.IndexOf("Name \"DepthOnly\"", gbuffer);
+            string gbufferBlock = complexLit.Substring(gbuffer, depthOnly - gbuffer);
+            AssertContains(gbufferBlock, "_ _CLEARCOAT _CLEARCOATMAP", "ComplexLit GBuffer clearcoat keywords");
+
+            string litGbuffer = ReadPackageFile("Shaders/LitGBufferPass.hlsl");
+            AssertContains(litGbuffer, "#if defined(_CLEARCOAT) || defined(_CLEARCOATMAP)", "Lit GBuffer pass");
+            AssertContains(litGbuffer, "CLEAR_COAT_SSR_PERCEPTUAL_ROUGHNESS", "Lit GBuffer pass");
+            AssertContains(litGbuffer, "BRDFDataToGbuffer(brdfData, inputData, gbufferSmoothness", "Lit GBuffer pass");
+            AssertContains(litGbuffer, "surfaceData.occlusion, true)", "Lit GBuffer pass receiver encoding");
+
+            string pbrGbuffer = ReadPackageFile("Editor/ShaderGraph/Includes/PBRGBufferPass.hlsl");
+            AssertContains(pbrGbuffer, "#if defined(_CLEARCOAT)", "ShaderGraph GBuffer pass");
+            AssertContains(pbrGbuffer, "CLEAR_COAT_SSR_PERCEPTUAL_ROUGHNESS", "ShaderGraph GBuffer pass");
+            AssertContains(pbrGbuffer, "surfaceDescription.Occlusion, true)", "ShaderGraph GBuffer pass receiver encoding");
 
             string receiverPass = ReadPackageFile("Shaders/Utils/ScreenSpaceLighting/SsrReceiverPass.hlsl");
             AssertContains(receiverPass, "#if defined(_CLEARCOAT) || defined(_CLEARCOATMAP)", "SSR receiver pass");
@@ -93,47 +107,118 @@ namespace UnityEditor.Rendering.Universal.Tests
             Assert.IsTrue(lightModes.Contains("UniversalGBuffer"));
             CollectionAssert.Contains(lightModes, complexLit ? "UniversalForwardOnly" : "UniversalForward");
             CollectionAssert.Contains(lightModes, complexLit ? "DepthNormalsOnly" : "DepthNormals");
-            CollectionAssert.Contains(lightModes, "ScreenSpaceLightingReceiver");
+            CollectionAssert.DoesNotContain(lightModes, "ScreenSpaceLightingReceiver");
             CollectionAssert.Contains(lightModes, "UniversalTransparentDepthNormals");
         }
 
         [TestCase("Shaders/LitDepthNormalsPass.hlsl")]
-        [TestCase("Editor/ShaderGraph/Includes/DepthNormalsOnlyPass.hlsl")]
-        public void NativeDepthNormalsKeepZeroAlpha(string path)
+        [TestCase("Editor/ShaderGraph/Includes/DepthNormalsMaterialPass.hlsl")]
+        public void NativeDepthNormalsEncodeMaterialSmoothness(string path)
         {
             string pass = ReadPackageFile(path);
-            AssertContains(pass, "half4(packedNormalWS, 0.0)", "native oct normals alpha");
-            AssertContains(pass, "half4(NormalizeNormalPerPixel(normalWS), 0.0)", "native world normals alpha");
+            AssertContains(pass, "EncodeGBufferSmoothness(smoothness, true)", "depth normals smoothness encoding");
+            AssertContains(pass, "CLEAR_COAT_SSR_PERCEPTUAL_ROUGHNESS", "depth normals coat roughness");
+            AssertContains(pass, "encodedSmoothness", "depth normals alpha output");
+        }
+
+        [Test]
+        public void SharedDepthNormalsOnlyIncludeStaysMaterialNeutral()
+        {
+            string pass = ReadPackageFile("Editor/ShaderGraph/Includes/DepthNormalsOnlyPass.hlsl");
+            AssertContains(pass, "half4(packedNormalWS, 0.0)", "shared oct normals alpha");
+            AssertContains(pass, "half4(NormalizeNormalPerPixel(normalWS), 0.0)", "shared world normals alpha");
             StringAssert.DoesNotContain("encodedSmoothness", pass);
-            StringAssert.DoesNotContain("CLEAR_COAT_SSR_PERCEPTUAL_ROUGHNESS", pass);
         }
 
         [TestCase("Shaders/Lit.shader")]
         [TestCase("Shaders/ComplexLit.shader")]
-        public void BuiltinLitShadersExposeDedicatedSsrReceiverPass(string path)
+        public void BuiltinLitShadersKeepOnlyTheTransparentSsrReceiverPass(string path)
         {
             string shader = ReadPackageFile(path);
-            int receiver = shader.IndexOf("Name \"ScreenSpaceLightingReceiver\"");
-            Assert.Greater(receiver, -1, path + " must expose the dedicated receiver pass.");
-            StringAssert.Contains("LightMode\" = \"ScreenSpaceLightingReceiver", shader.Substring(receiver));
+            StringAssert.DoesNotContain("Name \"ScreenSpaceLightingReceiver\"", shader,
+                path + " must not keep the removed opaque receiver pass.");
+            AssertContains(shader, "Name \"TransparentDepthNormals\"", path + " transparent receiver pass");
         }
 
         [Test]
-        public void SsrUsesPrivateReceiverNormalsInsteadOfCoreGbufferEncoding()
+        public void SharedEncodingCarriesSmoothnessAndReceiverValidity()
         {
-            string pass = ReadPackageFile("Runtime/RendererFeatures/ScreenSpaceLighting/Passes/SsrReceiverNormalsPass.cs");
-            AssertContains(pass, "EnsureSsrReceiverResources", "private receiver allocation");
-            AssertContains(pass, "m_History.ssrReceiverDepth", "private depth occlusion target");
-            AssertContains(pass, "RenderQueueRange.opaque", "opaque receiver filtering");
-            AssertContains(pass, "ScreenSpaceLightingReceiver", "dedicated material receiver pass");
-            StringAssert.DoesNotContain("new ShaderTagId(\"DepthNormals", pass);
+            string helper = ReadPackageFile("ShaderLibrary/GBufferSmoothness.hlsl");
+            AssertContains(helper, "GBUFFER_SSR_RECEIVER_THRESHOLD 0.5h", "shared encoding");
+            AssertContains(helper, "GBUFFER_NON_RECEIVER_SMOOTHNESS_SCALE 0.49h", "shared encoding");
+            AssertContains(helper, "half EncodeGBufferSmoothness(half smoothness, bool ssrReceiver)", "shared encoding");
+            AssertContains(helper, "half DecodeGBufferSmoothness(half encodedSmoothness, out bool ssrReceiver)", "shared encoding");
+
+            string gbuffer = ReadPackageFile("ShaderLibrary/UnityGBuffer.hlsl");
+            AssertContains(gbuffer, "#include \"Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferSmoothness.hlsl\"", "UnityGBuffer encoding include");
+            AssertContains(gbuffer, "EncodeGBufferSmoothness(surfaceData.smoothness, ssrReceiver)", "SurfaceData GBuffer encoding");
+            AssertContains(gbuffer, "EncodeGBufferSmoothness(smoothness, ssrReceiver)", "BRDF GBuffer encoding");
+            AssertContains(gbuffer, "DecodeGBufferSmoothness(gbuffer2.a)", "GBuffer decode");
+            StringAssert.Contains("int lightingMode, bool ssrReceiver = false", gbuffer);
+            StringAssert.Contains("half occlusion = 1.0, bool ssrReceiver = false", gbuffer);
+
+            // Non-receiver writers keep the default false branch instead of opting into SSR.
+            string simpleLit = ReadPackageFile("Shaders/SimpleLitGBufferPass.hlsl");
+            StringAssert.Contains("SurfaceDataToGbuffer(surfaceData, inputData, color.rgb, kLightingSimpleLit)", simpleLit);
+
+            string clustered = ReadPackageFile("ShaderLibrary/ClusteredDeferred.hlsl");
+            AssertContains(clustered, "GBufferSmoothness.hlsl", "ClusteredDeferred encoding include");
+            AssertContains(clustered, "DecodeGBufferSmoothness(gbuffer2.a)", "ClusteredDeferred decode");
+
+            string indirect = ReadPackageFile("Shaders/Utils/ScreenSpaceLighting/SsrIndirectSpecular.compute");
+            AssertContains(indirect, "DecodeGBufferSmoothness(gbuffer2.a)", "SsrIndirectSpecular decode");
+        }
+
+        [Test]
+        public void DecalGbufferSyncHappensBeforeSsrReceiverEncodingAndTrace()
+        {
+            string litGbuffer = ReadPackageFile("Shaders/LitGBufferPass.hlsl");
+            int litDecal = litGbuffer.IndexOf("ApplyDecalToSurfaceData", StringComparison.Ordinal);
+            int litEncode = litGbuffer.IndexOf("BRDFDataToGbuffer", StringComparison.Ordinal);
+            Assert.GreaterOrEqual(litDecal, 0, "Lit GBuffer must apply DBuffer decals.");
+            Assert.Greater(litEncode, litDecal, "Lit GBuffer must encode smoothness/validity after decal modification.");
+
+            string pbrGbuffer = ReadPackageFile("Editor/ShaderGraph/Includes/PBRGBufferPass.hlsl");
+            int pbrDecal = pbrGbuffer.IndexOf("ApplyDecal", StringComparison.Ordinal);
+            int pbrEncode = pbrGbuffer.IndexOf("BRDFDataToGbuffer", StringComparison.Ordinal);
+            Assert.GreaterOrEqual(pbrDecal, 0, "ShaderGraph GBuffer must apply DBuffer decals.");
+            Assert.Greater(pbrEncode, pbrDecal, "ShaderGraph GBuffer must encode smoothness/validity after decal modification.");
+            AssertContains(pbrGbuffer, "surfaceDescription.Smoothness", "ShaderGraph GBuffer decal smoothness");
+
+            string decalSubTarget = ReadPackageFile("Editor/ShaderGraph/Targets/UniversalDecalSubTarget.cs");
+            AssertContains(decalSubTarget, "ColorMask RGB 2", "Decal GBuffer normal target must preserve GBuffer2 alpha.");
+            AssertContains(decalSubTarget, "CoreKeywordDescriptors.GBufferNormalsOct", "Decal GBuffer normal must share oct encoding.");
+
+            string decalPass = ReadPackageFile("Runtime/Decal/ScreenSpace/DecalGBufferRenderPass.cs");
+            AssertContains(decalPass, "renderPassEvent = RenderPassEvent.AfterRenderingGbuffer;", "Decal GBuffer pass ordering");
+            Assert.AreEqual((int)RenderPassEvent.AfterRenderingGbuffer + 2, (int)ScreenSpaceLightingSsrPass.k_RenderPassEvent,
+                "SSR runs after the decal GBuffer pass mutates GBuffer2.");
+        }
+
+        [Test]
+        public void SsrReusesCameraNormalsAndGbufferForEveryRenderer()
+        {
+            Assert.IsFalse(File.Exists(Path.Combine(PackageRoot,
+                "Runtime/RendererFeatures/ScreenSpaceLighting/Passes/SsrReceiverNormalsPass.cs")),
+                "The private SslSsrReceiverNormals pass must stay removed.");
+            StringAssert.DoesNotContain("SsrReceiverNormalsPass", ReadPackageFile("Runtime/RendererFeatures/ScreenSpaceLighting/ScreenSpaceLightingRendererFeature.cs"));
 
             string history = ReadPackageFile("Runtime/RendererFeatures/ScreenSpaceLighting/ScreenSpaceLightingHistory.cs");
-            AssertContains(history, "SslSsrReceiverNormals", "private receiver texture");
+            StringAssert.DoesNotContain("SslSsrReceiverNormals", history);
+            StringAssert.DoesNotContain("ssrReceiverDepth", history);
 
             string ssr = ReadPackageFile("Runtime/RendererFeatures/ScreenSpaceLighting/Passes/SsrPass.cs");
-            AssertContains(ssr, "m_History.ssrReceiverNormals", "SSR receiver binding");
-            AssertContains(ssr, "internal const RenderPassEvent k_RenderPassEvent = (RenderPassEvent)((int)RenderPassEvent.AfterRenderingGbuffer + 2);", "receiver pass ordering");
+            StringAssert.DoesNotContain("UsesCameraNormals", ssr);
+            StringAssert.DoesNotContain("ssrReceiverNormals", ssr);
+            AssertContains(ssr, "ScreenSpaceLightingRenderUtils.GetNormalTexture", "camera normals/GBuffer2 binding");
+            AssertContains(ssr, "m_History.readPreviousNormals", "normal history binding");
+            AssertContains(ssr, "internal const RenderPassEvent k_RenderPassEvent = (RenderPassEvent)((int)RenderPassEvent.AfterRenderingGbuffer + 2);", "SSR pass ordering");
+
+            string feature = ReadPackageFile("Runtime/RendererFeatures/ScreenSpaceLighting/ScreenSpaceLightingRendererFeature.cs");
+            StringAssert.DoesNotContain("ssrUsesCameraNormals", feature);
+            StringAssert.DoesNotContain("m_SsrReceiverNormalsPass", feature);
+            AssertContains(feature, "ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Normal | ScriptableRenderPassInput.Motion", "SSR input includes Normal for deferred GBuffer");
+            AssertContains(feature, "m_ColorHistoryCapturePass.Setup(history, m_Settings.resources, ssgiDispatchActive || ssrActive)", "normal history capture for every SSR renderer");
         }
 
         [Test]
@@ -169,9 +254,11 @@ namespace UnityEditor.Rendering.Universal.Tests
             string gbufferPass = ReadPackageFile("Editor/ShaderGraph/Includes/PBRGBufferPass.hlsl");
             AssertContains(gbufferPass, "inputData.normalizedScreenSpaceUV", "ShaderGraph PBRGBufferPass");
 
-            string depthNormalsPass = ReadPackageFile("Editor/ShaderGraph/Includes/DepthNormalsOnlyPass.hlsl");
-            AssertContains(depthNormalsPass, "half4(NormalizeNormalPerPixel(normalWS), 0.0)", "ShaderGraph native DepthNormalsOnlyPass");
-            StringAssert.DoesNotContain("encodedSmoothness", depthNormalsPass);
+            string depthNormalsPass = ReadPackageFile("Editor/ShaderGraph/Includes/DepthNormalsMaterialPass.hlsl");
+            AssertContains(depthNormalsPass, "encodedSmoothness", "ShaderGraph Lit DepthNormals material pass");
+            AssertContains(depthNormalsPass, "surfaceDescription.Smoothness", "ShaderGraph Lit DepthNormals material pass");
+            AssertContains(litSubTarget, "LitIncludes.DepthNormalsMaterial", "ShaderGraph Lit DepthNormals include");
+            AssertContains(litSubTarget, "FragmentDepthNormalsMaterial", "ShaderGraph Lit DepthNormals blocks");
 
             string receiverPass = ReadPackageFile("Editor/ShaderGraph/Includes/ScreenSpaceLightingReceiverPass.hlsl");
             AssertContains(receiverPass, "encodedSmoothness", "ShaderGraph SSR receiver pass");

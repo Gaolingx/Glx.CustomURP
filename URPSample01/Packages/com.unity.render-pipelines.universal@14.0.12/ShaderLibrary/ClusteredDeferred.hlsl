@@ -20,6 +20,7 @@
 #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/GlobalSamplers.hlsl"
 #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Shadow/ShadowSamplingTent.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/BRDF.hlsl"
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferSmoothness.hlsl"
 
 // Must match Input.hlsl / UniversalRenderPipeline.maxVisibleAdditionalLights.
 #if defined(SHADER_API_MOBILE) && (defined(SHADER_API_GLES) || defined(SHADER_API_GLES30))
@@ -756,7 +757,7 @@ BRDFData CdBRDFDataFromGbuffer(half4 gbuffer0, half4 gbuffer1, half4 gbuffer2)
     half3 albedo = gbuffer0.rgb;
     half3 specular = gbuffer1.rgb;
     uint materialFlags = CdUnpackMaterialFlags(gbuffer0.a);
-    half smoothness = gbuffer2.a;
+    half smoothness = DecodeGBufferSmoothness(gbuffer2.a);
 
     BRDFData brdfData = (BRDFData)0;
     half alpha = half(1.0);
@@ -919,7 +920,7 @@ half3 CdShade(uint materialType, half4 gbuffer0, half4 gbuffer1, half4 gbuffer2,
     {
         half3 albedo = gbuffer0.rgb;
         half3 specular = gbuffer1.rgb;
-        half smoothness = gbuffer2.a;
+        half smoothness = DecodeGBufferSmoothness(gbuffer2.a);
 
         half3 attenuatedLightColor = light.color * (light.distanceAttenuation * light.shadowAttenuation);
         half3 diffuseColor = CdLightingLambert(attenuatedLightColor, light.direction, inputData.normalWS);
