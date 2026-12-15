@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using Ray = UnityEditor.Rendering.Universal.Tests.ProbeMathReference.Ray;
 using static UnityEditor.Rendering.Universal.Tests.ProbeMathReference;
 
@@ -275,6 +277,77 @@ namespace UnityEditor.Rendering.Universal.Tests
             Near(VolumeWeight(new Vector3(3.5f, 2, 0), center, extents, spacing, rotation), 0);
             Near(VolumeWeight(new Vector3(3.5f, 2, 0), center, extents, spacing, Quaternion.identity), 1);
             Near(VolumeWeight(new Vector3(0, 0f, 0), center, extents, spacing, rotation), .5); // below the grid is unchanged
+        }
+
+        [Test]
+        public void ScrollQuantizesTranslationBySpacing()
+        {
+            var cells = RayTracingProbeScrollMath.CellDelta(new Vector3(2.2f, -0.3f, -3.1f), new Vector3(1f, 2f, 1.5f));
+            Assert.AreEqual(new Vector3Int(2, 0, -2), cells);
+            Assert.AreEqual(Vector3Int.zero, RayTracingProbeScrollMath.CellDelta(new Vector3(.3f, -.4f, .2f), Vector3.one));
+        }
+
+        [Test]
+        public void ScrollMappingIsBijectiveWithNegativeOffsets()
+        {
+            var counts = new Vector3Int(8, 4, 8);
+            var scroll = new Vector3Int(-1, 2, 7);
+            var seen = new HashSet<int>();
+            for (int y = 0; y < counts.y; ++y)
+            for (int z = 0; z < counts.z; ++z)
+            for (int x = 0; x < counts.x; ++x)
+            {
+                var logical = new Vector3Int(x, y, z);
+                var physical = new Vector3Int(
+                    RayTracingProbeScrollMath.PositiveMod(logical.x + scroll.x, counts.x),
+                    RayTracingProbeScrollMath.PositiveMod(logical.y + scroll.y, counts.y),
+                    RayTracingProbeScrollMath.PositiveMod(logical.z + scroll.z, counts.z));
+                Assert.AreEqual(logical, RayTracingProbeScrollMath.PhysicalToLogical(physical, counts, scroll));
+                Assert.IsTrue(seen.Add(physical.x + counts.x * (physical.z + counts.z * physical.y)));
+            }
+        }
+
+        [Test]
+        public void ScrollClearsOnlyNewlyExposedPlanes()
+        {
+            var counts = new Vector3Int(8, 4, 8);
+            var scroll = new Vector3Int(1, 0, 0);
+            var delta = new Vector3Int(1, 0, 0);
+            var exposed = new List<uint>();
+            RayTracingProbeScrollMath.CollectExposedSlots(counts, scroll, delta, exposed);
+            Assert.AreEqual(counts.y * counts.z, exposed.Count);
+            foreach (uint probe in exposed)
+            {
+                int p = (int)probe;
+                var physical = new Vector3Int(p % counts.x, p / (counts.x * counts.z), (p / counts.x) % counts.z);
+                Assert.AreEqual(counts.x - 1, RayTracingProbeScrollMath.PhysicalToLogical(physical, counts, scroll).x);
+            }
+
+            var all = new List<uint>();
+            RayTracingProbeScrollMath.CollectExposedSlots(counts, Vector3Int.zero, new Vector3Int(8, 0, 0), all);
+            Assert.AreEqual(counts.x * counts.y * counts.z, all.Count);
+        }
+
+        [Test]
+        public void UniformQuaternionRotationsHaveIsotropicMoments()
+        {
+            const int samples = 65536;
+            Vector3 sum = Vector3.zero;
+            float w2 = 0f;
+            for (uint seed = 0; seed < samples; ++seed)
+            {
+                Vector4 q = ProbeMathReference.UniformQuaternion(seed);
+                Assert.That(Vector4.Dot(q, q), Is.EqualTo(1f).Within(1e-4f));
+                Vector3 d = ProbeMathReference.Rotate(Vector3.right, q);
+                Assert.That(d.magnitude, Is.EqualTo(1f).Within(1e-4f));
+                sum += d;
+                w2 += q.w * q.w;
+            }
+            Assert.That(sum.x / samples, Is.EqualTo(0f).Within(.015f));
+            Assert.That(sum.y / samples, Is.EqualTo(0f).Within(.015f));
+            Assert.That(sum.z / samples, Is.EqualTo(0f).Within(.015f));
+            // Cube-normalized axis plus uniform angle gives E[w^2] = 1/2; uniform SO(3) gives 1/4.
+            Assert.That(w2 / samples, Is.EqualTo(.25f).Within(.015f));
         }
 
         [Test]

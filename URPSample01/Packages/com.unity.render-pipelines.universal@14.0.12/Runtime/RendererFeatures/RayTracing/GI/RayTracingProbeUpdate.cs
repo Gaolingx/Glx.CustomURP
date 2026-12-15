@@ -1,9 +1,9 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine.Experimental.Rendering;
 
 namespace UnityEngine.Rendering.Universal
 {
-    // Frozen by B0 (validation/B0/Freeze.json); the volume-facing knobs arrive with G3 wiring.
     internal struct RayTracingProbeConfig
     {
         // Unrotated corner of probe (0,0,0). The grid rotates about its own centre.
@@ -26,7 +26,12 @@ namespace UnityEngine.Rendering.Universal
         // The producer captures the config at construction, so a settings change has to replace it.
         internal bool Matches(in RayTracingProbeConfig other)
         {
-            return origin == other.origin && spacing == other.spacing && rotation == other.rotation &&
+            return origin == other.origin && MatchesScrollable(other);
+        }
+
+        internal bool MatchesScrollable(in RayTracingProbeConfig other)
+        {
+            return spacing == other.spacing && rotation == other.rotation &&
                 countX == other.countX && countY == other.countY && countZ == other.countZ &&
                 budget == other.budget && raysPerProbe == other.raysPerProbe &&
                 feedback == other.feedback && relocation == other.relocation &&
@@ -49,6 +54,52 @@ namespace UnityEngine.Rendering.Universal
         };
     }
 
+    internal static class RayTracingProbeScrollMath
+    {
+        internal static int PositiveMod(int value, int count)
+        {
+            int result = value % count;
+            return result < 0 ? result + count : result;
+        }
+
+        internal static Vector3Int CellDelta(Vector3 localDelta, Vector3 spacing)
+        {
+            return new Vector3Int(
+                Mathf.RoundToInt(localDelta.x / spacing.x),
+                Mathf.RoundToInt(localDelta.y / spacing.y),
+                Mathf.RoundToInt(localDelta.z / spacing.z));
+        }
+
+        internal static Vector3Int PhysicalToLogical(Vector3Int physical, Vector3Int counts, Vector3Int scroll)
+        {
+            return new Vector3Int(
+                PositiveMod(physical.x - scroll.x, counts.x),
+                PositiveMod(physical.y - scroll.y, counts.y),
+                PositiveMod(physical.z - scroll.z, counts.z));
+        }
+
+        internal static bool IsNewSlot(Vector3Int logical, Vector3Int counts, Vector3Int delta)
+        {
+            return delta.x > 0 && logical.x >= counts.x - delta.x ||
+                   delta.x < 0 && logical.x < -delta.x ||
+                   delta.y > 0 && logical.y >= counts.y - delta.y ||
+                   delta.y < 0 && logical.y < -delta.y ||
+                   delta.z > 0 && logical.z >= counts.z - delta.z ||
+                   delta.z < 0 && logical.z < -delta.z;
+        }
+
+        internal static void CollectExposedSlots(Vector3Int counts, Vector3Int scroll, Vector3Int delta, List<uint> destination)
+        {
+            int count = counts.x * counts.y * counts.z;
+            for (int probe = 0; probe < count; ++probe)
+            {
+                var physical = new Vector3Int(probe % counts.x, probe / (counts.x * counts.z), (probe / counts.x) % counts.z);
+                if (IsNewSlot(PhysicalToLogical(physical, counts, scroll), counts, delta))
+                    destination.Add((uint)probe);
+            }
+        }
+    }
+
     // Scene-owned probe producer for the GI probe cache. One batch (B probes x R rays) per
     // scene frame. Relocation/classification reserve a fixed 32-ray maintenance prefix, and that
     // prefix alone never enters the irradiance/distance convolution. Publication is double
@@ -66,8 +117,6 @@ namespace UnityEngine.Rendering.Universal
         const int MaxDispatchGroups = 65535;
         static readonly ProfilingSampler s_BatchSampler = new ProfilingSampler("G2 Probe Batch");
 
-        struct ProbeMeta { public uint published, state; }
-
         static readonly int s_Rays = Shader.PropertyToID("_GlxProbeRays");
         static readonly int s_Results = Shader.PropertyToID("_GlxProbeResults");
         static readonly int s_Counters = Shader.PropertyToID("_GlxProbeCounters");
@@ -81,10 +130,6 @@ namespace UnityEngine.Rendering.Universal
         static readonly int s_IrrPrev = Shader.PropertyToID("_GlxProbeIrrPrev");
         static readonly int s_DistWrite = Shader.PropertyToID("_GlxProbeDistWrite");
         static readonly int s_DistPrev = Shader.PropertyToID("_GlxProbeDistPrev");
-        static readonly int s_ReadbackIrr = Shader.PropertyToID("_GlxProbeReadbackIrr");
-        static readonly int s_ReadbackDist = Shader.PropertyToID("_GlxProbeReadbackDist");
-        static readonly int s_ReadbackMeta = Shader.PropertyToID("_GlxProbeReadbackMeta");
-        static readonly int s_ReadbackProbe = Shader.PropertyToID("_GlxProbeReadbackProbe");
         static readonly int s_Scene = Shader.PropertyToID("_GlxScene");
         static readonly int s_SkyCube = Shader.PropertyToID("_GlxProbeSkyCube");
         static readonly int s_SkyCubeHDR = Shader.PropertyToID("_GlxProbeSkyCubeHDR");
@@ -108,6 +153,9 @@ namespace UnityEngine.Rendering.Universal
         static readonly int s_Rotation = Shader.PropertyToID("_GlxProbeRotation");
         internal static readonly int s_SnapshotValid = Shader.PropertyToID("_GlxProbeSnapshotValid");
         // Query biases, bound as globals so changing them never rebuilds the atlas.
+        static readonly int s_ScrollX = Shader.PropertyToID("_GlxProbeScrollX");
+        static readonly int s_ScrollY = Shader.PropertyToID("_GlxProbeScrollY");
+        static readonly int s_ScrollZ = Shader.PropertyToID("_GlxProbeScrollZ");
         internal static readonly int s_NormalBias = Shader.PropertyToID("_GlxProbeNormalBias");
         internal static readonly int s_ViewBias = Shader.PropertyToID("_GlxProbeViewBias");
         static readonly int s_FeedbackEnabled = Shader.PropertyToID("_GlxProbeFeedbackEnabled");
@@ -120,15 +168,17 @@ namespace UnityEngine.Rendering.Universal
         readonly uint[] m_ZeroProbes;
         readonly Vector4[] m_InitialData;
         readonly uint[] m_BatchIndices;
-        readonly int m_ProbeCount;
 
         RenderTexture[] m_Irr, m_Dist;
         ComputeBuffer[] m_Data, m_Published;
         ComputeBuffer m_Updated, m_Batch, m_Rays, m_Results, m_Counters;
-        ComputeBuffer m_ReadbackIrr, m_ReadbackDist, m_ReadbackMeta;
         RayTracingSceneResources m_Scene;
         RayTracingAccelerationStructure m_Snapshot;
         int m_Publish, m_Rotation, m_BatchVersion, m_UpdateCount, m_LastFrame = int.MinValue;
+        Vector3 m_AnchorOrigin;
+        Vector3Int m_Scroll, m_ScrollDelta;
+        readonly Queue<uint> m_PriorityQueue = new Queue<uint>();
+        readonly HashSet<uint> m_PrioritySet = new HashSet<uint>();
         float m_NormalBias, m_ViewBias;
         bool m_Allocated, m_Disposed;
 
@@ -140,24 +190,39 @@ namespace UnityEngine.Rendering.Universal
             m_Config.countY = Mathf.Clamp(m_Config.countY, 2, MaxProbesPerAxis);
             m_Config.countZ = Mathf.Clamp(m_Config.countZ, 2, MaxProbesPerAxis);
             m_Config.budget = Mathf.Clamp(m_Config.budget, 1, m_Config.count);
-            m_Config.raysPerProbe = Mathf.Max(m_Config.raysPerProbe, fixedRays);
+            int reservedRays = m_Config.relocation || m_Config.classification ? FixedRays + 1 : 0;
+            m_Config.raysPerProbe = Mathf.Max(m_Config.raysPerProbe, reservedRays);
             m_Trace = trace;
             m_Update = update;
             m_ZeroProbes = new uint[m_Config.count];
             m_InitialData = new Vector4[m_Config.count];
             for (int i = 0; i < m_InitialData.Length; ++i) m_InitialData[i] = new Vector4(0, 0, 0, 1);
             m_BatchIndices = new uint[m_Config.budget];
-            m_ProbeCount = m_Config.count;
+            m_AnchorOrigin = m_Config.origin;
         }
 
-        internal int updateCount => m_UpdateCount;
-        internal int generation => m_BatchVersion;
-        internal int lastUpdateFrame => m_LastFrame;
-        internal bool allocated => m_Allocated;
-        internal ComputeBuffer counters => m_Counters;
-        internal static ProfilingSampler batchSampler => s_BatchSampler;
-        // I2 timing hooks: the batch split into trace/resolve and the relocation/classification
-        // maintenance pair, each recorded only when the sampler is enabled.
+        // Pure translation of an unchanged volume moves the grid in whole cells. Overlapping
+        // probes stay in their physical slots; scrolling wraps the logical-to-physical mapping.
+        internal void SyncOrigin(Vector3 requestedOrigin)
+        {
+            Vector3 local = Quaternion.Inverse(m_Config.rotation) * (requestedOrigin - m_AnchorOrigin);
+            var cells = RayTracingProbeScrollMath.CellDelta(local, m_Config.spacing);
+            if (cells.x == 0 && cells.y == 0 && cells.z == 0) return;
+            m_AnchorOrigin += m_Config.rotation * Vector3.Scale((Vector3)cells, m_Config.spacing);
+            var counts = new Vector3Int(m_Config.countX, m_Config.countY, m_Config.countZ);
+            m_Scroll = new Vector3Int(
+                RayTracingProbeScrollMath.PositiveMod(m_Scroll.x + cells.x, counts.x),
+                RayTracingProbeScrollMath.PositiveMod(m_Scroll.y + cells.y, counts.y),
+                RayTracingProbeScrollMath.PositiveMod(m_Scroll.z + cells.z, counts.z));
+            m_ScrollDelta += cells;
+            var exposed = new List<uint>();
+            RayTracingProbeScrollMath.CollectExposedSlots(counts, m_Scroll, cells, exposed);
+            foreach (uint probe in exposed)
+                if (m_PrioritySet.Add(probe)) m_PriorityQueue.Enqueue(probe);
+        }
+
+        // The batch split into trace/resolve and the relocation/classification maintenance pair,
+        // each recorded only when the sampler is enabled.
         static readonly ProfilingSampler s_TraceUpdateSampler = new ProfilingSampler("G2 Probe Trace And Update");
         static readonly ProfilingSampler s_MaintainSampler = new ProfilingSampler("G2 Relocate Classify");
         static readonly ProfilingSampler s_CopyStateSampler = new ProfilingSampler("G2 Probe Copy State");
@@ -167,16 +232,10 @@ namespace UnityEngine.Rendering.Universal
         static readonly ProfilingSampler s_TraceSampler = new ProfilingSampler("G2 Probe Trace");
         static readonly ProfilingSampler s_IrradianceSampler = new ProfilingSampler("G2 Probe Irradiance");
         static readonly ProfilingSampler s_DistanceSampler = new ProfilingSampler("G2 Probe Distance");
-        internal static ProfilingSampler traceUpdateSampler => s_TraceUpdateSampler;
-        internal static ProfilingSampler maintainSampler => s_MaintainSampler;
-        internal long residentBytes { get; private set; }
-        internal int probeCount => m_ProbeCount;
         // The maintenance prefix only exists for the passes that consume it. Without relocation
         // and classification every traced ray contributes to the irradiance/distance convolution.
         int fixedRays => m_Config.relocation || m_Config.classification ? FixedRays : 0;
         internal int sliceCount => m_Config.countY;
-        internal uint[] lastBatch => m_BatchIndices;
-        internal bool directionsFrozen => m_Config.freezeDirections;
         internal bool ready => m_Allocated && m_BatchVersion > 0;
 
         // Debug views read the published generation, never the batch write target.
@@ -193,29 +252,44 @@ namespace UnityEngine.Rendering.Universal
 
         // One batch per scene frame. A second eligible camera in the same frame reuses the
         // published generation and must not dispatch again.
-        internal bool TryUpdate(int frame, in CameraData camera, RayTracingSceneResources scene, Material witness,
+        internal bool TryUpdate(CommandBuffer cmd, int frame, in CameraData camera, RayTracingSceneResources scene, Material witness,
             int revision, int layers, System.Collections.Generic.IReadOnlyList<RayTracingMember> members,
             out RayTracingAccelerationStructure snapshot)
         {
             snapshot = null;
-            if (m_Disposed) return false;
+            if (m_Disposed || cmd == null) return false;
             if (m_UpdateCount > 0 && frame == m_LastFrame) return false;
-            if (!scene.TryBuild(camera, true, m_Trace, witness, revision, layers, RayTracingRequests.GI,
+            if (!scene.TryBuild(cmd, camera, true, m_Trace, witness, revision, layers, RayTracingRequests.GI,
                     members, out snapshot) || snapshot == null) return false;
             m_Scene = scene;
             m_Snapshot = snapshot;
             EnsureResources();
             m_LastFrame = frame;
-            var cmd = CommandBufferPool.Get("G2 probe batch");
-            try
-            {
-                Record(cmd);
-                Graphics.ExecuteCommandBuffer(cmd);
-            }
-            finally { CommandBufferPool.Release(cmd); }
+            Record(cmd);
             ++m_UpdateCount;
             ++m_BatchVersion;
             return true;
+        }
+
+        void BuildBatch()
+        {
+            var chosen = new HashSet<uint>();
+            int count = 0;
+            while (count < m_BatchIndices.Length && m_PriorityQueue.Count > 0)
+            {
+                uint probe = m_PriorityQueue.Dequeue();
+                if (!m_PrioritySet.Remove(probe) || !chosen.Add(probe)) continue;
+                m_BatchIndices[count++] = probe;
+            }
+            int lastNormal = -1;
+            for (int step = 0; count < m_BatchIndices.Length && step < m_Config.count; ++step)
+            {
+                int probe = (m_Rotation + step) % m_Config.count;
+                if (!chosen.Add((uint)probe)) continue;
+                m_BatchIndices[count++] = (uint)probe;
+                lastNormal = probe;
+            }
+            if (lastNormal >= 0) m_Rotation = (lastNormal + 1) % m_Config.count;
         }
 
         void Record(CommandBuffer cmd)
@@ -223,20 +297,35 @@ namespace UnityEngine.Rendering.Universal
             using (new ProfilingScope(cmd, s_BatchSampler))
             {
             int publish = m_Publish, write = publish ^ 1;
+            Configure();
+            var cs = m_Update;
+            bool scrollDelta = m_ScrollDelta != Vector3Int.zero;
+            if (m_BatchVersion == 0)
+            {
+                var clearIrr = cs.FindKernel("ProbeClearIrr");
+                cmd.SetComputeTextureParam(cs, clearIrr, s_IrrWrite, m_Irr[publish]);
+                cmd.DispatchCompute(cs, clearIrr, m_Config.countX, m_Config.countZ, m_Config.countY);
+                var clearDist = cs.FindKernel("ProbeClearDist");
+                cmd.SetComputeTextureParam(cs, clearDist, s_DistWrite, m_Dist[publish]);
+                cmd.DispatchCompute(cs, clearDist, m_Config.countX, m_Config.countZ, m_Config.countY);
+            }
+            else if (scrollDelta)
+            {
+                var clearIrr = cs.FindKernel("ProbeScrollClearIrr");
+                cmd.SetComputeTextureParam(cs, clearIrr, s_IrrWrite, m_Irr[publish]);
+                cmd.DispatchCompute(cs, clearIrr, m_Config.countX, m_Config.countZ, m_Config.countY);
+                var clearDist = cs.FindKernel("ProbeScrollClearDist");
+                cmd.SetComputeTextureParam(cs, clearDist, s_DistWrite, m_Dist[publish]);
+                cmd.DispatchCompute(cs, clearDist, m_Config.countX, m_Config.countZ, m_Config.countY);
+            }
             cmd.CopyTexture(m_Irr[publish], m_Irr[write]);
             cmd.CopyTexture(m_Dist[publish], m_Dist[write]);
 
-            int last = (m_Rotation + m_Config.budget - 1) % m_Config.count;
-            for (int i = 0; i < m_BatchIndices.Length; ++i)
-                m_BatchIndices[i] = (uint)((m_Rotation + i) % m_Config.count);
+            BuildBatch();
             m_Batch.SetData(m_BatchIndices);
-            m_Rotation = (last + 1) % m_Config.count;
 
             cmd.SetBufferData(m_Counters, m_ZeroCounters);
             cmd.SetBufferData(m_Updated, m_ZeroProbes);
-
-            Configure();
-            var cs = m_Update;
 
             using (new ProfilingScope(cmd, s_TraceUpdateSampler))
             {
@@ -288,6 +377,7 @@ namespace UnityEngine.Rendering.Universal
             // read that same generation for one 8-neighbour feedback query (never this batch's
             // write targets). First batch has no published generation.
             BindSnapshotGlobals(cmd, publish);
+            if (scrollDelta) cmd.SetGlobalInt(s_SnapshotValid, 0);
             using (new ProfilingScope(cmd, s_TraceSampler))
                 cmd.DispatchRays(m_Trace, "TraceProbeRays", (uint)rayCount, 1, 1, null);
 
@@ -325,6 +415,7 @@ namespace UnityEngine.Rendering.Universal
             }
 
             m_Publish = write;
+            m_ScrollDelta = Vector3Int.zero;
             }
         }
 
@@ -376,7 +467,10 @@ namespace UnityEngine.Rendering.Universal
             cmd.SetGlobalInt(s_CountX, m_Config.countX);
             cmd.SetGlobalInt(s_CountY, m_Config.countY);
             cmd.SetGlobalInt(s_CountZ, m_Config.countZ);
-            cmd.SetGlobalVector(s_Origin, m_Config.origin);
+            cmd.SetGlobalVector(s_Origin, m_AnchorOrigin);
+            cmd.SetGlobalInt(s_ScrollX, m_Scroll.x);
+            cmd.SetGlobalInt(s_ScrollY, m_Scroll.y);
+            cmd.SetGlobalInt(s_ScrollZ, m_Scroll.z);
             cmd.SetGlobalVector(s_Spacing, m_Config.spacing);
             var rotation = m_Config.rotation;
             cmd.SetGlobalVector(s_Rotation, new Vector4(rotation.x, rotation.y, rotation.z, rotation.w));
@@ -448,14 +542,6 @@ namespace UnityEngine.Rendering.Universal
             m_Rays = new ComputeBuffer(m_Config.budget * m_Config.raysPerProbe, 48);
             m_Results = new ComputeBuffer(m_Config.budget * m_Config.raysPerProbe, 24);
             m_Counters = new ComputeBuffer(CounterCount, sizeof(uint));
-            m_ReadbackIrr = new ComputeBuffer(IrrTile * IrrTile, 16);
-            m_ReadbackDist = new ComputeBuffer(DistTile * DistTile, 16);
-            m_ReadbackMeta = new ComputeBuffer(1, 8);
-            residentBytes = 2L * m_Config.countX * IrrTile * m_Config.countZ * IrrTile * m_Config.countY * 8 +
-                2L * m_Config.countX * DistTile * m_Config.countZ * DistTile * m_Config.countY * 4 +
-                (2L * 16 + 2L * 4 + 4) * m_Config.count +
-                (4L + 48 * m_Config.raysPerProbe + 24 * m_Config.raysPerProbe) * m_Config.budget +
-                CounterCount * 4 + IrrTile * IrrTile * 16 + DistTile * DistTile * 16 + 8;
         }
 
         ComputeBuffer NewData()
@@ -504,8 +590,14 @@ namespace UnityEngine.Rendering.Universal
             cs.SetInt("_GlxProbeCountY", m_Config.countY);
             cs.SetInt("_GlxProbeCountZ", m_Config.countZ);
             cs.SetInt("_GlxProbeCount", m_Config.count);
-            cs.SetVector("_GlxProbeOrigin", m_Config.origin);
+            cs.SetVector("_GlxProbeOrigin", m_AnchorOrigin);
             cs.SetVector("_GlxProbeSpacing", m_Config.spacing);
+            cs.SetInt("_GlxProbeScrollX", m_Scroll.x);
+            cs.SetInt("_GlxProbeScrollY", m_Scroll.y);
+            cs.SetInt("_GlxProbeScrollZ", m_Scroll.z);
+            cs.SetInt("_GlxProbeScrollDeltaX", m_ScrollDelta.x);
+            cs.SetInt("_GlxProbeScrollDeltaY", m_ScrollDelta.y);
+            cs.SetInt("_GlxProbeScrollDeltaZ", m_ScrollDelta.z);
             var q = m_Config.rotation;
             cs.SetVector("_GlxProbeRotation", new Vector4(q.x, q.y, q.z, q.w));
             cs.SetFloat("_GlxProbeTMin", m_Config.tMin);
@@ -526,110 +618,6 @@ namespace UnityEngine.Rendering.Universal
             cs.SetInt("_GlxProbeClassify", m_Config.classification ? 1 : 0);
         }
 
-        internal void ReadCounters(uint[] destination)
-        {
-            if (!m_Allocated) { Array.Clear(destination, 0, destination.Length); return; }
-            m_Counters.GetData(destination, 0, 0, Mathf.Min(destination.Length, CounterCount));
-        }
-
-        // Synchronous readback for validation only (not part of the render path). Irradiance texels
-        // come back in the stored gamma-5 domain; decode with pow(value, 2.5) before comparing to E.
-        internal void ReadProbe(int probe, Vector4[] irradiance, Vector4[] distance, out uint published, out uint state)
-        {
-            published = 0;
-            state = 0;
-            if (!m_Allocated || probe < 0 || probe >= m_Config.count) return;
-            var cs = m_Update;
-            var cmd = CommandBufferPool.Get("G2 probe readback");
-            try
-            {
-                cs.SetInt(s_ReadbackProbe, probe);
-                int irr = cs.FindKernel("ProbeReadbackIrr");
-                cmd.SetComputeBufferParam(cs, irr, s_ReadbackIrr, m_ReadbackIrr);
-                cmd.SetComputeTextureParam(cs, irr, s_IrrPrev, m_Irr[m_Publish]);
-                cmd.DispatchCompute(cs, irr, 1, 1, 1);
-                int dist = cs.FindKernel("ProbeReadbackDist");
-                cmd.SetComputeBufferParam(cs, dist, s_ReadbackDist, m_ReadbackDist);
-                cmd.SetComputeTextureParam(cs, dist, s_DistPrev, m_Dist[m_Publish]);
-                cmd.DispatchCompute(cs, dist, 1, 1, 1);
-                int meta = cs.FindKernel("ProbeReadbackMeta");
-                cmd.SetComputeBufferParam(cs, meta, s_ReadbackMeta, m_ReadbackMeta);
-                cmd.SetComputeBufferParam(cs, meta, s_Published, m_Published[m_Publish]);
-                cmd.SetComputeBufferParam(cs, meta, s_Data, m_Data[m_Publish]);
-                cmd.DispatchCompute(cs, meta, 1, 1, 1);
-                Graphics.ExecuteCommandBuffer(cmd);
-                m_ReadbackIrr.GetData(irradiance, 0, 0, irradiance.Length);
-                m_ReadbackDist.GetData(distance, 0, 0, distance.Length);
-                var metaData = new ProbeMeta[1];
-                m_ReadbackMeta.GetData(metaData);
-                published = metaData[0].published;
-                state = metaData[0].state;
-            }
-            finally { CommandBufferPool.Release(cmd); }
-        }
-
-        internal Vector4[] ReadProbeData()
-        {
-            if (!m_Allocated) return Array.Empty<Vector4>();
-            var data = new Vector4[m_Config.count];
-            m_Data[m_Publish].GetData(data);
-            return data;
-        }
-
-        internal uint[] ReadPublishedMask()
-        {
-            if (!m_Allocated) return Array.Empty<uint>();
-            var data = new uint[m_Config.count];
-            m_Published[m_Publish].GetData(data);
-            return data;
-        }
-
-        // Validation only (not part of the render path). Writes every slice back to back, so the
-        // file holds countY planes of width*height texels in the atlas format; irradiance bytes are
-        // the stored gamma-5 values.
-        internal void SaveAtlas(string irrPath, string distPath)
-        {
-            if (!m_Allocated) return;
-            if (irrPath != null) SaveSlices(m_Irr[m_Publish], irrPath, TextureFormat.RGBAHalf);
-            if (distPath != null) SaveSlices(m_Dist[m_Publish], distPath, TextureFormat.RG16);
-        }
-
-        static void SaveSlices(RenderTexture array, string path, TextureFormat format)
-        {
-            var descriptor = array.descriptor;
-            descriptor.dimension = TextureDimension.Tex2D;
-            descriptor.volumeDepth = 1;
-            descriptor.enableRandomWrite = false;
-            var slice = new RenderTexture(descriptor) { name = "G2 probe atlas slice" };
-            slice.Create();
-            var read = new Texture2D(array.width, array.height, format, false, true);
-            try
-            {
-                var bytes = new byte[array.width * array.height * array.volumeDepth *
-                    (format == TextureFormat.RG16 ? 4 : 8)];
-                int offset = 0;
-                for (int i = 0; i < array.volumeDepth; ++i)
-                {
-                    Graphics.CopyTexture(array, i, 0, slice, 0, 0);
-                    var previous = RenderTexture.active;
-                    RenderTexture.active = slice;
-                    read.ReadPixels(new Rect(0, 0, slice.width, slice.height), 0, 0);
-                    read.Apply();
-                    RenderTexture.active = previous;
-                    var data = read.GetRawTextureData();
-                    System.Buffer.BlockCopy(data, 0, bytes, offset, data.Length);
-                    offset += data.Length;
-                }
-                System.IO.File.WriteAllBytes(path, bytes);
-            }
-            finally
-            {
-                CoreUtils.Destroy(read);
-                slice.Release();
-                CoreUtils.Destroy(slice);
-            }
-        }
-
         public void Dispose()
         {
             if (m_Disposed) return;
@@ -643,12 +631,8 @@ namespace UnityEngine.Rendering.Universal
             m_Rays?.Release();
             m_Results?.Release();
             m_Counters?.Release();
-            m_ReadbackIrr?.Release();
-            m_ReadbackDist?.Release();
-            m_ReadbackMeta?.Release();
             m_Irr = null; m_Dist = null; m_Data = null; m_Published = null;
             m_Updated = m_Batch = m_Rays = m_Results = m_Counters = null;
-            m_ReadbackIrr = m_ReadbackDist = m_ReadbackMeta = null;
         }
     }
 }

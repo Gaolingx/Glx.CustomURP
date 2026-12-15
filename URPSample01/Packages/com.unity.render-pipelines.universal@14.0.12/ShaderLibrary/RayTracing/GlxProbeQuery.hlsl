@@ -32,6 +32,7 @@ float4 _GlxProbeOrigin;     // unrotated corner of probe (0,0,0)
 float4 _GlxProbeSpacing;    // xyz per-axis spacing
 float4 _GlxProbeRotation;   // quaternion, volume space -> world, about the volume centre
 uint _GlxProbeSnapshotValid;
+int _GlxProbeScrollX, _GlxProbeScrollY, _GlxProbeScrollZ;
 // Query biases in world units (RTXGI's defaults are 0.1 each). They only move the lookup point,
 // so they stay globals instead of producer config fields (a config change would rebuild the atlas).
 float _GlxProbeNormalBias;
@@ -73,6 +74,16 @@ float3 GlxProbeWorldPosition(int3 coord)
 int GlxProbeIndex(int3 coord)
 {
     return coord.x + (int)_GlxProbeCountX * (coord.z + (int)_GlxProbeCountZ * coord.y);
+}
+
+int3 GlxProbePhysicalCoord(int3 logical)
+{
+    int3 counts = int3((int)_GlxProbeCountX, (int)_GlxProbeCountY, (int)_GlxProbeCountZ);
+    int3 coord = (logical + int3(_GlxProbeScrollX, _GlxProbeScrollY, _GlxProbeScrollZ)) % counts;
+    if (coord.x < 0) coord.x += counts.x;
+    if (coord.y < 0) coord.y += counts.y;
+    if (coord.z < 0) coord.z += counts.z;
+    return coord;
 }
 
 // Texel coordinate inside the probe tile (border included) plus the slice that owns the probe.
@@ -155,7 +166,7 @@ bool GlxProbeQuery(float3 position, float3 normal, float3 viewDirection, out flo
     {
         int3 step = int3(corner & 1u, (corner >> 1u) & 1u, (corner >> 2u) & 1u);
         int3 coord = clamp(cell + step, int3(0, 0, 0), maxCoord);
-        int probe = GlxProbeIndex(coord);
+        int probe = GlxProbeIndex(GlxProbePhysicalCoord(coord));
         float4 data = _GlxProbeStateSnapshot[probe];
         if (data.w <= 0.5 || _GlxProbePublishedSnapshot[probe] == 0) continue;
         float3 probePosition = GlxProbeWorldPosition(coord) + data.xyz;

@@ -60,6 +60,29 @@ namespace UnityEditor.Rendering.Universal.Tests
         }
 
         [Test]
+        public void RayTracingPassUsesCameraQueueAndRunsBeforeConsumers()
+        {
+            Assert.AreEqual(204, (int)ScreenSpaceLightingRayTracingPass.k_RenderPassEvent);
+            Assert.Less((int)m_Feature.rayTracingPass.renderPassEvent,
+                (int)ScreenSpaceLightingSsgiPass.k_RenderPassEvent);
+            var projectRoot = Path.GetDirectoryName(Application.dataPath);
+            var root = Path.Combine(projectRoot, "Packages", "com.unity.render-pipelines.universal@14.0.12",
+                "Runtime", "RendererFeatures");
+            var rtPass = File.ReadAllText(Path.Combine(root, "ScreenSpaceLighting", "Passes",
+                "ScreenSpaceLightingRayTracingPass.cs"));
+            StringAssert.Contains("RecordBuild(cmd", rtPass);
+            StringAssert.Contains("Record(cmd", rtPass);
+            StringAssert.DoesNotContain("ExecuteCommandBuffer", rtPass);
+            var fallback = File.ReadAllText(Path.Combine(root, "RayTracing", "GI", "RayTracingProbeFallback.cs"));
+            StringAssert.Contains("m_Producer.TryUpdate(cmd, m_PendingFrame", fallback);
+            StringAssert.Contains("internal void Record(CommandBuffer cmd", fallback);
+            var cleanup = File.ReadAllText(Path.Combine(root, "ScreenSpaceLighting", "Passes",
+                "ScreenSpaceLightingSetupPass.cs"));
+            StringAssert.Contains("SetProbeFallback(RayTracingProbeFallback probe", cleanup);
+            StringAssert.Contains("m_ProbeFallback.BindPublishedGlobals(cmd)", cleanup);
+        }
+
+        [Test]
         public void PassIsNotEnqueuedWhileEveryVolumeComponentIsDisabled()
         {
             InvokeAddRenderPasses(ScreenSpaceTestUtils.CreateCameraData(m_Camera));

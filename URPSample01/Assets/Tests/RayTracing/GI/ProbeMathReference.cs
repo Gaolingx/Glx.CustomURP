@@ -206,6 +206,35 @@ namespace UnityEditor.Rendering.Universal.Tests
             return true;
         }
 
+        internal static uint Hash(uint x)
+        {
+            x ^= x >> 16; x *= 0x7feb352du;
+            x ^= x >> 15; x *= 0x846ca68bu;
+            x ^= x >> 16;
+            return x;
+        }
+
+        internal static float Hash01(uint x) => (float)(Hash(x) >> 8) * (1f / 16777216f);
+
+        internal static Vector4 UniformQuaternion(uint seed)
+        {
+            uint baseSeed = seed * 4u;
+            float u1 = Mathf.Clamp01(Hash01(baseSeed));
+            float u2 = Hash01(baseSeed + 1u);
+            float u3 = Hash01(baseSeed + 2u);
+            float a = Mathf.Sqrt(1f - u1), b = Mathf.Sqrt(u1);
+            float s2 = Mathf.Sin(2f * Mathf.PI * u2), c2 = Mathf.Cos(2f * Mathf.PI * u2);
+            float s3 = Mathf.Sin(2f * Mathf.PI * u3), c3 = Mathf.Cos(2f * Mathf.PI * u3);
+            return new Vector4(a * s2, a * c2, b * s3, b * c3);
+        }
+
+        internal static Vector3 Rotate(Vector3 v, Vector4 q)
+        {
+            Vector3 u = new Vector3(q.x, q.y, q.z);
+            Vector3 t = 2f * Vector3.Cross(u, v);
+            return v + q.w * t + Vector3.Cross(u, t);
+        }
+
         internal static Vector3 Feedback(Vector3 albedo, Vector3 previousE) =>
             Vector3.Scale(Vector3.Min(albedo, Vector3.one * .9f), previousE) / Mathf.PI;
 

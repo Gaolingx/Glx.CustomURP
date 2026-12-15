@@ -13,6 +13,7 @@ namespace UnityEngine.Rendering.Universal
         [SerializeField] ScreenSpaceLightingSettings m_Settings = new ScreenSpaceLightingSettings();
 
         ScreenSpaceLightingSetupPass m_SetupPass;
+        ScreenSpaceLightingRayTracingPass m_RayTracingPass;
         ScreenSpaceLightingGlobalStatePass m_GlobalStateResetPass;
         ScreenSpaceLightingSsgiPass m_SsgiPass;
         ScreenSpaceLightingSsrPass m_SsrPass;
@@ -45,9 +46,9 @@ namespace UnityEngine.Rendering.Universal
         public void UnregisterRayTracingLight(Light light) => m_HybridCameras?.UnregisterLight(light);
 
         internal ScreenSpaceLightingSettings settings => m_Settings;
-        internal RayTracingProbeFallback probeFallback => m_ProbeFallback;
         internal RayTracingSceneResources rayTracingScene => m_RayTracingScene;
         internal ScreenSpaceLightingSetupPass setupPass => m_SetupPass;
+        internal ScreenSpaceLightingRayTracingPass rayTracingPass => m_RayTracingPass;
         internal ScreenSpaceLightingSsgiPass ssgiPass => m_SsgiPass;
         internal ScreenSpaceLightingSsrPass ssrPass => m_SsrPass;
         internal ScreenSpaceLightingSsrIndirectSpecularPass ssrIndirectSpecularPass => m_SsrIndirectSpecularPass;
@@ -100,6 +101,7 @@ namespace UnityEngine.Rendering.Universal
             m_HistoryStore = new CameraHistoryStore<ScreenSpaceLightingHistory>();
             m_CameraViews.Clear();
             m_SetupPass = new ScreenSpaceLightingSetupPass();
+            m_RayTracingPass = new ScreenSpaceLightingRayTracingPass();
             m_GlobalStateResetPass = new ScreenSpaceLightingGlobalStatePass(RenderPassEvent.BeforeRendering);
             m_SsgiPass = new ScreenSpaceLightingSsgiPass();
             m_SsrPass = new ScreenSpaceLightingSsrPass();
@@ -266,6 +268,9 @@ namespace UnityEngine.Rendering.Universal
                 m_Settings.rayTracingProbeFallback && probeActive ? m_ProbeFallback : null,
                 probeActive ? m_Settings.probeCoverage : 0f);
             m_SetupPass.SetProbeFallback(m_ProbeFallback, probeActive ? m_Settings.probeCoverage : 0f);
+            m_CleanupPass.SetProbeFallback(probeActive ? m_ProbeFallback : null,
+                probeActive ? m_Settings.probeCoverage : 0f);
+            m_RayTracingPass.Setup(hybrid ? m_HybridCameras : null, probeActive ? m_ProbeFallback : null);
 
             m_SsgiPass.SetDdgiOnly(m_Settings.giTracingMode == GiTracingMode.DDGIOnly);
             m_SsgiPass.ConfigureInput(ssgiDispatchActive
@@ -308,6 +313,8 @@ namespace UnityEngine.Rendering.Universal
             }
 #endif
 
+            if ((hybrid && m_HybridCameras.pending) || probeActive)
+                renderer.EnqueuePass(m_RayTracingPass);
             renderer.EnqueuePass(m_SetupPass);
             if (ssgiDispatchActive)
                 renderer.EnqueuePass(m_SsgiPass);

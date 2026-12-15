@@ -31,9 +31,17 @@ namespace T2Validation
                 service.SetRequests(RayTracingRequests.GI | RayTracingRequests.Reflections);
                 RayTracingAccelerationStructure snapshot = null;
                 int rev = 1;
-                bool Build(CameraData camera, RayTracingRequests demand) => service.TryBuild(camera, true, shader, mat, rev, int.MinValue, demand, list, out snapshot);
+                bool Build(CameraData camera, RayTracingRequests demand, bool enabled = true)
+                {
+                    using (var cmd = new CommandBuffer())
+                    {
+                        bool result = service.TryBuild(cmd, camera, enabled, shader, mat, rev, int.MinValue, demand, list, out snapshot);
+                        Graphics.ExecuteCommandBuffer(cmd);
+                        return result;
+                    }
+                }
                 log($"api={SystemInfo.graphicsDeviceType} GPU={SystemInfo.graphicsDeviceName} supportsRT={SystemInfo.supportsRayTracing}");
-                Check(!service.TryBuild(first, false, shader, mat, rev, int.MinValue, RayTracingRequests.GI, list, out snapshot)
+                Check(!Build(first, RayTracingRequests.GI, false)
                     && snapshot == null && service.liveResources == 0 && service.buildCount == 0, "disabled control");
                 log("opt-in off: zero builds/resources");
                 if (!requireDxr) {

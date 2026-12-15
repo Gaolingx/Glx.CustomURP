@@ -17,7 +17,8 @@ namespace UnityEngine.Rendering.Universal
         RayTracingProbeUpdate m_Producer;
         RayTracingProbeConfig m_Config;
         ComputeBuffer m_DummyState, m_DummyPublished;
-        int m_SceneHandle;
+        Material m_PendingWitness;
+        int m_SceneHandle, m_PendingFrame, m_PendingRevision;
         bool m_Requested, m_Active, m_Disposed;
 
         internal RayTracingProbeFallback(ScreenSpaceLightingSettings settings, RayTracingSceneResources scene)
@@ -26,12 +27,6 @@ namespace UnityEngine.Rendering.Universal
             m_Scene = scene ?? throw new ArgumentNullException(nameof(scene));
         }
 
-        internal bool ready => m_Producer != null && m_Producer.ready;
-        internal int updateCount => m_Producer != null ? m_Producer.updateCount : 0;
-        internal int generation => m_Producer != null ? m_Producer.generation : 0;
-        internal bool producerAllocated => m_Producer != null && m_Producer.allocated;
-        internal long producerBytes => m_Producer != null ? m_Producer.residentBytes : 0;
-        internal RayTracingProbeConfig config => m_Config;
         internal int publishedSliceCount => m_Producer != null ? m_Producer.sliceCount : 0;
 
         // Debug views of the last generation the producer published. Gated on ready rather than on
@@ -40,18 +35,6 @@ namespace UnityEngine.Rendering.Universal
             m_Producer != null && m_Producer.ready ? m_Producer.publishedIrradiance : null;
         internal RenderTexture publishedDistance =>
             m_Producer != null && m_Producer.ready ? m_Producer.publishedDistance : null;
-
-        // Validation hooks: read the published probe data of the integrated producer (not a fixture
-        // copy) so an image check can be tied to the exact state the material sampled.
-        internal Vector4[] ReadProbeData() =>
-            m_Producer != null ? m_Producer.ReadProbeData() : System.Array.Empty<Vector4>();
-
-        internal void ReadProbe(int probe, Vector4[] irradiance, Vector4[] distance, out uint published,
-            out uint state)
-        {
-            if (m_Producer != null) m_Producer.ReadProbe(probe, irradiance, distance, out published, out state);
-            else { published = 0; state = 0; }
-        }
 
         internal static bool Eligible(in CameraData camera, ScreenSpaceLightingSettings settings,
             ScreenSpaceGlobalIllumination ssgi)
@@ -123,12 +106,17 @@ namespace UnityEngine.Rendering.Universal
                     m_Settings.resources.giProbeUpdateCompute);
             else if (!m_Config.Matches(requested))
             {
-                // An explicit toggle change must reach the producer: it captured relocation,
-                // classification and feedback at construction, so a changed config is a cold restart
-                // of the atlas rather than a silently ignored switch.
-                ReleaseProducer();
-                m_Producer = new RayTracingProbeUpdate(requested, m_Settings.resources.rayTracingGi,
-                    m_Settings.resources.giProbeUpdateCompute);
+                if (m_Config.MatchesScrollable(requested))
+                    m_Producer.SyncOrigin(requested.origin);
+                else
+                {
+                    // An explicit toggle change must reach the producer: it captured relocation,
+                    // classification and feedback at construction, so a changed config is a cold restart
+                    // of the atlas rather than a silently ignored switch.
+                    ReleaseProducer();
+                    m_Producer = new RayTracingProbeUpdate(requested, m_Settings.resources.rayTracingGi,
+                        m_Settings.resources.giProbeUpdateCompute);
+                }
             }
             m_Config = requested;
             // Biases are query-side only: applying them here keeps the hit-shader feedback lookup and
@@ -136,9 +124,18 @@ namespace UnityEngine.Rendering.Universal
             m_Producer.SetQueryBias(m_Settings.probeNormalBias, m_Settings.probeViewBias);
 
             Request(true);
-            m_Producer.TryUpdate(Time.frameCount, camera, m_Scene, witness, revision, ~0, m_Members, out _);
-            m_Active = m_Producer.ready;
+            m_PendingWitness = witness;
+            m_PendingFrame = Time.frameCount;
+            m_PendingRevision = revision;
+            m_Active = true;
             return m_Active;
+        }
+
+        internal void Record(CommandBuffer cmd, in CameraData camera)
+        {
+            if (!m_Active || m_Producer == null || m_PendingWitness == null) return;
+            m_Producer.TryUpdate(cmd, m_PendingFrame, camera, m_Scene, m_PendingWitness,
+                m_PendingRevision, ~0, m_Members, out _);
         }
 
         internal bool BindPublishedGlobals(CommandBuffer cmd)
@@ -183,6 +180,8 @@ namespace UnityEngine.Rendering.Universal
         {
             m_Producer?.Dispose();
             m_Producer = null;
+            m_Active = false;
+            m_PendingWitness = null;
         }
 
         // Full reset: feature switch off, teardown, or scene unload. Releases the atlas and the

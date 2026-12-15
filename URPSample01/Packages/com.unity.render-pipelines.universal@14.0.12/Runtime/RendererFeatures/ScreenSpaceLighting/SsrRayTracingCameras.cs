@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine.Experimental.Rendering;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 namespace UnityEngine.Rendering.Universal
@@ -18,6 +20,11 @@ namespace UnityEngine.Rendering.Universal
         readonly List<RayTracingMember> m_Members = new List<RayTracingMember>();
         readonly HashSet<uint> m_Ids = new HashSet<uint>();
         readonly RayTracingSceneResources m_Scene;
+        RayTracingShader m_Trace;
+        Material m_Witness;
+        ScreenSpaceLightingSsrPass m_Pass;
+        int m_PendingRevision;
+        bool m_Pending;
         bool m_Subscribed;
         internal void RegisterLight(Light light) => m_Scene.RegisterLight(light);
         internal void UnregisterLight(Light light) => m_Scene.UnregisterLight(light);
@@ -40,19 +47,26 @@ namespace UnityEngine.Rendering.Universal
                 SystemInfo.supportsRayTracing;
         }
 
+        internal bool pending => m_Pending;
         internal void Prepare(in CameraData camera, ScreenSpaceLightingSettings settings, ScreenSpaceLightingSsrPass pass)
         {
+            m_Pending = false;
             var witness = SsrRayTracingGeometry.Collect(camera.camera.gameObject.scene, m_Members, m_Ids, out int revision);
             if (witness)
             {
                 m_Scene.AddRequests(RayTracingRequests.Reflections);
-                if (m_Scene.TryBuild(camera, true, settings.resources.rayTracingSsr, witness, revision, ~0,
-                    RayTracingRequests.Reflections, m_Members, out var snapshot) && m_Scene.instanceCount > 0)
+                if (m_Scene.Prepare(camera, true, settings.resources.rayTracingSsr, witness, revision, ~0,
+                    RayTracingRequests.Reflections) == RayTracingDecision.Accepted)
                 {
                     if (!m_Cameras.TryGetValue(camera.camera, out var entry))
                         m_Cameras[camera.camera] = entry = new Entry();
                     entry.frame = Time.frameCount;
-                    pass.SetRayTracing(m_Scene, snapshot);
+                    m_Trace = settings.resources.rayTracingSsr;
+                    m_Witness = witness;
+                    m_Pass = pass;
+                    m_PendingRevision = revision;
+                    m_Pending = true;
+                    pass.SetRayTracing(null, null);
                     if (!m_Subscribed)
                     {
                         RenderPipelineManager.endContextRendering += EndContext;
@@ -68,6 +82,20 @@ namespace UnityEngine.Rendering.Universal
                 }
             }
             Forget(camera.camera);
+        }
+
+        internal void RecordBuild(CommandBuffer cmd, in CameraData camera)
+        {
+            if (!m_Pending || m_Trace == null || m_Pass == null || m_Witness == null) return;
+            m_Pending = false;
+            if (m_Scene.TryBuild(cmd, camera, true, m_Trace, m_Witness, m_PendingRevision, ~0,
+                RayTracingRequests.Reflections, m_Members, out var snapshot) && m_Scene.instanceCount > 0)
+                m_Pass.SetRayTracing(m_Scene, snapshot);
+            else
+            {
+                m_Pass.SetRayTracing(null, null);
+                Forget(camera.camera);
+            }
         }
 
         internal void Forget(Camera camera)
@@ -111,6 +139,8 @@ namespace UnityEngine.Rendering.Universal
 #endif
                 m_Subscribed = false;
             }
+            m_Pending = false;
+            m_Pass = null;
             m_Cameras.Clear();
             m_Members.Clear();
             // The scene is shared with the GI probe producer; drop only this consumer's bit.

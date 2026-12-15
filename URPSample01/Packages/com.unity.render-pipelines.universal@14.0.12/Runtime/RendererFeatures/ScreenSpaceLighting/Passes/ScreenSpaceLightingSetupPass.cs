@@ -184,9 +184,9 @@ namespace UnityEngine.Rendering.Universal
         }
     }
 
-    // SSGI and opaque SSR only feed opaque materials. Transparent forward objects run in the same
-    // material shader, so the keywords are disabled right after the opaques event to keep the baked
-    // GI and reflection probes on transparents and to avoid leaking the textures into a later camera.
+    // SSGI and opaque SSR only feed opaque materials, so their keywords are disabled right after
+    // the opaque event. DDGI irradiance is still valid for transparent forward materials, so the
+    // cleanup re-binds the published probe globals for the transparent phase when one exists.
     internal sealed class ScreenSpaceLightingCleanupPass : ScriptableRenderPass
     {
         internal const RenderPassEvent k_RenderPassEvent = RenderPassEvent.AfterRenderingOpaques;
@@ -194,11 +194,19 @@ namespace UnityEngine.Rendering.Universal
 #if UNITY_EDITOR
         internal static int s_EditorExecuteCount;
 #endif
+        RayTracingProbeFallback m_ProbeFallback;
+        float m_ProbeCoverage;
 
         internal ScreenSpaceLightingCleanupPass()
         {
             renderPassEvent = k_RenderPassEvent;
             ConfigureInput(ScriptableRenderPassInput.None);
+        }
+
+        internal void SetProbeFallback(RayTracingProbeFallback probe, float coverage)
+        {
+            m_ProbeFallback = probe;
+            m_ProbeCoverage = Mathf.Clamp01(coverage);
         }
 
         public override void Execute(ScriptableRenderContext context, ref RenderingData renderingData)
@@ -209,11 +217,22 @@ namespace UnityEngine.Rendering.Universal
             var cmd = renderingData.commandBuffer;
             cmd.DisableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceGlobalIlluminationKeyword);
             cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.ScreenSpaceGlobalIlluminationParams, Vector4.zero);
-            cmd.DisableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceGlobalIlluminationProbeKeyword);
-            cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.ScreenSpaceGlobalIlluminationProbeParams, Vector4.zero);
             cmd.DisableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceReflectionKeyword);
             cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.ScreenSpaceReflectionParams, Vector4.zero);
             cmd.SetGlobalFloat(ScreenSpaceLightingShaderIDs.GlxSsrAfterGbuffer, 0f);
+            bool probeReady = m_ProbeFallback != null && m_ProbeFallback.BindPublishedGlobals(cmd);
+            bool transparentProbe = probeReady && m_ProbeCoverage > 0f;
+            if (transparentProbe)
+            {
+                cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.ScreenSpaceGlobalIlluminationProbeParams,
+                    new Vector4(m_ProbeCoverage, 0f, 0f, 0f));
+                cmd.EnableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceGlobalIlluminationProbeKeyword);
+            }
+            else
+            {
+                cmd.DisableShaderKeyword(ScreenSpaceLightingShaderIDs.ScreenSpaceGlobalIlluminationProbeKeyword);
+                cmd.SetGlobalVector(ScreenSpaceLightingShaderIDs.ScreenSpaceGlobalIlluminationProbeParams, Vector4.zero);
+            }
         }
 
         public override void OnCameraCleanup(CommandBuffer cmd)

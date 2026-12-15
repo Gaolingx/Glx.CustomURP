@@ -1,7 +1,6 @@
-// G2 probe producer: GPU ray preparation from the published probe state, irradiance and
-// distance-moment convolution with hysteresis, relocation/classification from the fixed
-// maintenance prefix (present only while either pass is on), and a readback kernel used by the
-// validation player.
+// Probe producer: GPU ray preparation from the published probe state, irradiance and
+// distance-moment convolution with hysteresis, and relocation/classification from the fixed
+// maintenance prefix (present only while either pass is on).
 //
 // Irradiance tiles store pow(E_est, 1/5), RTXGI style, where E_est is the half cosine mean
 // sum(w L) / (2 sum w). GlxProbeQuery decodes to sqrt(E_est), averages in that space, squares
@@ -17,9 +16,10 @@
 #pragma kernel ProbeDistance
 #pragma kernel ProbeMaintain
 #pragma kernel ProbePublishMask
-#pragma kernel ProbeReadbackIrr
-#pragma kernel ProbeReadbackDist
-#pragma kernel ProbeReadbackMeta
+#pragma kernel ProbeClearIrr
+#pragma kernel ProbeClearDist
+#pragma kernel ProbeScrollClearIrr
+#pragma kernel ProbeScrollClearDist
 
 #include "GlxProbeRanges.hlsl"
 
@@ -56,6 +56,8 @@ float4 _GlxProbeRotation;
 float _GlxProbeTMin, _GlxProbeTMax;
 float _GlxProbePreviousWeight, _GlxProbeRelocationLimit, _GlxProbeMinFront, _GlxProbeInsideBackface, _GlxProbeMomentCap;
 uint _GlxProbeRelocate, _GlxProbeClassify;
+int _GlxProbeScrollX, _GlxProbeScrollY, _GlxProbeScrollZ;
+int _GlxProbeScrollDeltaX, _GlxProbeScrollDeltaY, _GlxProbeScrollDeltaZ;
 
 RWStructuredBuffer<GlxProbeRay> _GlxProbeRays;
 StructuredBuffer<GlxProbePayload> _GlxProbeResults;
@@ -71,11 +73,6 @@ RWTexture2DArray<float4> _GlxProbeIrrWrite;
 Texture2DArray<float4> _GlxProbeIrrPrev;
 RWTexture2DArray<float2> _GlxProbeDistWrite;
 Texture2DArray<float2> _GlxProbeDistPrev;
-
-RWStructuredBuffer<float4> _GlxProbeReadbackIrr;
-RWStructuredBuffer<float4> _GlxProbeReadbackDist;
-RWStructuredBuffer<uint2> _GlxProbeReadbackMeta;
-uint _GlxProbeReadbackProbe;
 
 float3 GlxFibonacci(uint i, uint n)
 {
@@ -98,20 +95,29 @@ uint GlxHash(uint x)
 
 float GlxHash01(uint x) { return (float)(GlxHash(x) >> 8) * (1.0 / 16777216.0); }
 
-float3 GlxRotateAboutAxis(float3 v, float3 axis, float angle)
+// Shoemake uniform unit quaternion on S3 (xyzw). Cube-sampled axis + uniform angle is both
+// biased along cube diagonals and non-uniform on SO(3).
+float4 GlxSampleUniformQuaternion(uint seed)
 {
-    float c = cos(angle), s = sin(angle);
-    return v * c + cross(axis, v) * s + axis * dot(axis, v) * (1.0 - c);
+    uint baseSeed = seed * 4u;
+    float u1 = saturate(GlxHash01(baseSeed));
+    float u2 = GlxHash01(baseSeed + 1u);
+    float u3 = GlxHash01(baseSeed + 2u);
+    float a = sqrt(1.0 - u1);
+    float b = sqrt(u1);
+    float s2, c2, s3, c3;
+    sincos(6.283185307179586 * u2, s2, c2);
+    sincos(6.283185307179586 * u3, s3, c3);
+    return float4(a * s2, a * c2, b * s3, b * c3);
 }
 
 // One rotation per batch, shared by every probe of the batch, so the fixed maintenance rays stay
 // the only temporally stable directions.
 float3 GlxRandomizeDirection(float3 direction, uint seed)
 {
-    float3 axis = float3(GlxHash01(seed * 4u), GlxHash01(seed * 4u + 1u), GlxHash01(seed * 4u + 2u)) * 2.0 - 1.0;
-    float lengthSq = dot(axis, axis);
-    if (lengthSq < 1e-6) return direction;
-    return normalize(GlxRotateAboutAxis(direction, axis * rsqrt(lengthSq), 6.283185307179586 * GlxHash01(seed * 4u + 3u)));
+    float4 q = GlxSampleUniformQuaternion(seed);
+    float3 t = 2.0 * cross(q.xyz, direction);
+    return normalize(direction + q.w * t + cross(q.xyz, t));
 }
 
 float GlxLuminance(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
@@ -171,14 +177,57 @@ float3 GlxProbeExtents()
     return (float3(_GlxProbeCountX, _GlxProbeCountY, _GlxProbeCountZ) - 1.0) * _GlxProbeSpacing * 0.5;
 }
 
-// Y-up linear index: slices are Y planes, probes inside a slice are X-major. The volume rotates
-// about its centre, so the unrotated corner plus the rotated offset is the world position.
-float3 GlxGridPosition(uint probe)
+// Y-up linear index: slices are Y planes, probes inside a slice are X-major. Physical slots stay
+// fixed in the atlas; the integer scroll maps a slot to its current logical grid coordinate.
+int3 GlxPhysicalCoord(uint probe)
 {
     uint perPlane = _GlxProbeCountX * _GlxProbeCountZ;
     uint slice = probe / perPlane;
     uint inPlane = probe - slice * perPlane;
-    float3 coord = float3(inPlane % _GlxProbeCountX, slice, inPlane / _GlxProbeCountX);
+    return int3(inPlane % _GlxProbeCountX, slice, inPlane / _GlxProbeCountX);
+}
+
+int3 GlxModCounts(int3 value)
+{
+    int3 counts = int3((int)_GlxProbeCountX, (int)_GlxProbeCountY, (int)_GlxProbeCountZ);
+    int3 result = value % counts;
+    if (result.x < 0) result.x += counts.x;
+    if (result.y < 0) result.y += counts.y;
+    if (result.z < 0) result.z += counts.z;
+    return result;
+}
+
+int3 GlxProbeScroll() { return int3(_GlxProbeScrollX, _GlxProbeScrollY, _GlxProbeScrollZ); }
+
+int3 GlxLogicalCoord(uint probe)
+{
+    return GlxModCounts(GlxPhysicalCoord(probe) - GlxProbeScroll());
+}
+
+bool GlxIsNewSlot(uint probe)
+{
+    int3 coord = GlxLogicalCoord(probe);
+    int3 counts = int3((int)_GlxProbeCountX, (int)_GlxProbeCountY, (int)_GlxProbeCountZ);
+    int3 delta = int3(_GlxProbeScrollDeltaX, _GlxProbeScrollDeltaY, _GlxProbeScrollDeltaZ);
+    if (delta.x > 0 && coord.x >= counts.x - delta.x) return true;
+    if (delta.x < 0 && coord.x < -delta.x) return true;
+    if (delta.y > 0 && coord.y >= counts.y - delta.y) return true;
+    if (delta.y < 0 && coord.y < -delta.y) return true;
+    if (delta.z > 0 && coord.z >= counts.z - delta.z) return true;
+    if (delta.z < 0 && coord.z < -delta.z) return true;
+    return false;
+}
+
+uint GlxGroupProbe(uint3 group)
+{
+    return group.x + _GlxProbeCountX * (group.y + _GlxProbeCountZ * group.z);
+}
+
+// The volume rotates about its centre, so the unrotated corner plus the rotated offset is the
+// world position of the current logical coordinate.
+float3 GlxGridPosition(uint probe)
+{
+    float3 coord = float3(GlxLogicalCoord(probe));
     float3 extents = GlxProbeExtents();
     return _GlxProbeOrigin + extents + GlxRotate(coord * _GlxProbeSpacing - extents, _GlxProbeRotation);
 }
@@ -199,6 +248,12 @@ void ProbeCopyState(uint3 id : SV_DispatchThreadID)
 {
     uint probe = id.x;
     if (probe >= _GlxProbeCount) return;
+    if (GlxIsNewSlot(probe))
+    {
+        _GlxProbeDataNext[probe] = float4(0, 0, 0, 1);
+        _GlxProbePublishedNext[probe] = 0;
+        return;
+    }
     _GlxProbeDataNext[probe] = _GlxProbeData[probe];
     _GlxProbePublishedNext[probe] = _GlxProbePublished[probe];
 }
@@ -212,8 +267,9 @@ void ProbePrepare(uint3 group : SV_GroupID, uint lane : SV_GroupIndex)
     uint slot = index / _GlxProbeRaysPerProbe;
     uint rayIndex = index % _GlxProbeRaysPerProbe;
     uint probe = _GlxProbeBatch[slot];
-    float4 data = _GlxProbeData[probe];
-    bool active = data.w > 0.5;
+    bool fresh = GlxIsNewSlot(probe);
+    float4 data = fresh ? float4(0, 0, 0, 1) : _GlxProbeData[probe];
+    bool active = fresh || data.w > 0.5;
     uint fixedRays = min(_GlxProbeFixedRays, _GlxProbeRaysPerProbe);
     bool maintenance = rayIndex < fixedRays;
     bool valid = maintenance || active;
@@ -256,7 +312,8 @@ void ProbeIrradiance(uint3 id : SV_DispatchThreadID)
     // group-uniform early return may precede the barrier (FXC rejects it as varying flow).
     uint slot = id.z;
     uint probe = _GlxProbeBatch[slot];
-    bool active = _GlxProbeData[probe].w > 0.5; // inactive: keep the previous tile
+    bool fresh = GlxIsNewSlot(probe);
+    bool active = fresh || _GlxProbeData[probe].w > 0.5; // inactive: keep the previous tile
     bool interior = id.x >= 1u && id.x <= IRR_INTERIOR && id.y >= 1u && id.y <= IRR_INTERIOR;
     uint3 tileBase = GlxAtlasTexel(probe, (uint)IRR_TILE);
 
@@ -319,7 +376,7 @@ void ProbeIrradiance(uint3 id : SV_DispatchThreadID)
         float3 estimator = sum / max(2.0 * denominator, 1e-9);
         float3 currentEnc = pow(max(estimator, 0.0), 1.0 / GLX_IRRADIANCE_ENCODING_GAMMA);
         float3 value = currentEnc;
-        if (_GlxProbePublished[probe] != 0)
+        if (!fresh && _GlxProbePublished[probe] != 0)
         {
             // Previous texels are already gamma-5 encoded, so the RTXGI change detector and
             // brightness thresholds compare the same domain that is stored.
@@ -361,7 +418,8 @@ void ProbeDistance(uint3 id : SV_DispatchThreadID)
 {
     uint slot = id.z;
     uint probe = _GlxProbeBatch[slot];
-    bool active = _GlxProbeData[probe].w > 0.5;
+    bool fresh = GlxIsNewSlot(probe);
+    bool active = fresh || _GlxProbeData[probe].w > 0.5;
     bool interior = id.x >= 1u && id.x <= DIST_INTERIOR && id.y >= 1u && id.y <= DIST_INTERIOR;
     uint3 tileBase = GlxAtlasTexel(probe, (uint)DIST_TILE);
 
@@ -414,7 +472,7 @@ void ProbeDistance(uint3 id : SV_DispatchThreadID)
     {
         uint3 texel = uint3(tileBase.xy + id.xy, tileBase.z);
         float2 current = float2(sum, sumSq) / denominator;
-        bool published = _GlxProbePublished[probe] != 0;
+        bool published = !fresh && _GlxProbePublished[probe] != 0;
         float2 value = current;
         if (published)
         {
@@ -457,7 +515,8 @@ void ProbeMaintain(uint3 id : SV_DispatchThreadID)
     uint slot = id.x;
     if (slot >= _GlxProbeBudget) return;
     uint probe = _GlxProbeBatch[slot];
-    float4 data = _GlxProbeData[probe];
+    bool fresh = GlxIsNewSlot(probe);
+    float4 data = fresh ? float4(0, 0, 0, 1) : _GlxProbeData[probe];
 
     uint fixedRays = min(_GlxProbeFixedRays, _GlxProbeRaysPerProbe);
     uint backfaceCount = 0u;
@@ -560,27 +619,38 @@ void ProbePublishMask(uint3 id : SV_DispatchThreadID)
     uint slot = id.x;
     if (slot >= _GlxProbeBudget) return;
     uint probe = _GlxProbeBatch[slot];
-    _GlxProbePublishedNext[probe] = _GlxProbePublished[probe] | _GlxProbeUpdated[probe];
+    uint previous = GlxIsNewSlot(probe) ? 0u : _GlxProbePublished[probe];
+    _GlxProbePublishedNext[probe] = previous | _GlxProbeUpdated[probe];
 }
 
-// Raw stored tile (gamma-5 encoded); validation decodes it with the same exponent as GlxProbeQuery.
 [numthreads(IRR_TILE, IRR_TILE, 1)]
-void ProbeReadbackIrr(uint3 id : SV_DispatchThreadID)
+void ProbeScrollClearIrr(uint3 group : SV_GroupID, uint3 id : SV_GroupThreadID)
 {
-    uint3 tileBase = GlxAtlasTexel(_GlxProbeReadbackProbe, (uint)IRR_TILE);
-    _GlxProbeReadbackIrr[id.y * IRR_TILE + id.x] = float4(_GlxProbeIrrPrev[uint3(tileBase.xy + id.xy, tileBase.z)].rgb, 1);
+    uint probe = GlxGroupProbe(group);
+    if (probe >= _GlxProbeCount || !GlxIsNewSlot(probe)) return;
+    _GlxProbeIrrWrite[uint3(group.x * IRR_TILE + id.x, group.y * IRR_TILE + id.y, group.z)] = float4(0, 0, 0, 1);
 }
 
 [numthreads(DIST_TILE, DIST_TILE, 1)]
-void ProbeReadbackDist(uint3 id : SV_DispatchThreadID)
+void ProbeScrollClearDist(uint3 group : SV_GroupID, uint3 id : SV_GroupThreadID)
 {
-    uint3 tileBase = GlxAtlasTexel(_GlxProbeReadbackProbe, (uint)DIST_TILE);
-    float2 value = _GlxProbeDistPrev[uint3(tileBase.xy + id.xy, tileBase.z)];
-    _GlxProbeReadbackDist[id.y * DIST_TILE + id.x] = float4(value, 0, 0);
+    uint probe = GlxGroupProbe(group);
+    if (probe >= _GlxProbeCount || !GlxIsNewSlot(probe)) return;
+    _GlxProbeDistWrite[uint3(group.x * DIST_TILE + id.x, group.y * DIST_TILE + id.y, group.z)] = float4(0, 0, 0, 0);
 }
 
-[numthreads(1, 1, 1)]
-void ProbeReadbackMeta(uint3 id : SV_DispatchThreadID)
+[numthreads(8, 8, 1)]
+void ProbeClearIrr(uint3 id : SV_DispatchThreadID)
 {
-    _GlxProbeReadbackMeta[0] = uint2(_GlxProbePublished[_GlxProbeReadbackProbe], _GlxProbeData[_GlxProbeReadbackProbe].w > 0.5 ? 1u : 0u);
+    uint w, h, d;
+    _GlxProbeIrrWrite.GetDimensions(w, h, d);
+    if (id.x < w && id.y < h && id.z < d) _GlxProbeIrrWrite[id] = float4(0, 0, 0, 1);
+}
+
+[numthreads(16, 16, 1)]
+void ProbeClearDist(uint3 id : SV_DispatchThreadID)
+{
+    uint w, h, d;
+    _GlxProbeDistWrite.GetDimensions(w, h, d);
+    if (id.x < w && id.y < h && id.z < d) _GlxProbeDistWrite[id] = float4(0, 0, 0, 0);
 }

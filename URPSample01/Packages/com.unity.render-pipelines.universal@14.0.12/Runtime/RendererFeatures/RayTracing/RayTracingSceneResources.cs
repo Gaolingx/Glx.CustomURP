@@ -86,16 +86,11 @@ namespace UnityEngine.Rendering.Universal
         bool m_Built;
         int m_BuiltRevision;
         internal int buildCount { get; private set; }
-        // I2 timing hooks: one GPU marker on the build command buffer and the main-thread submit
-        // wall time of the same build. Recording is opt-in (ProfilingSampler.enableRecording).
         static readonly ProfilingSampler s_BuildSampler = new ProfilingSampler("RT TLAS Build");
-        internal static ProfilingSampler buildSampler => s_BuildSampler;
-        internal double lastBuildCpuMs { get; private set; }
-        internal int lastBuildFrame { get; private set; } = int.MinValue;
 
         // The owner maintains a complete explicit registration set and advances revision for
         // geometry/membership/filter changes, not camera or lighting changes. No scene searches.
-        internal bool TryBuild(in CameraData camera, bool enabled, RayTracingShader shader,
+        internal bool TryBuild(CommandBuffer cmd, in CameraData camera, bool enabled, RayTracingShader shader,
             Material hitMaterial, int revision, int layers, RayTracingRequests demand,
             System.Collections.Generic.IReadOnlyList<RayTracingMember> members, out RayTracingAccelerationStructure snapshot)
         {
@@ -110,19 +105,9 @@ namespace UnityEngine.Rendering.Universal
                     if (m_Instances == null) m_Instances = new RayTracingSceneInstances();
                     if (m_Instances.Sync(native, m_Scene, layers, members) || !m_Built)
                     {
-                        var cmd = CommandBufferPool.Get("T2 Build scene RTAS");
-                        try
-                        {
-                            using (new ProfilingScope(cmd, s_BuildSampler))
-                                cmd.BuildRayTracingAccelerationStructure(native);
-                            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-                            Graphics.ExecuteCommandBuffer(cmd);
-                            stopwatch.Stop();
-                            lastBuildCpuMs = stopwatch.Elapsed.TotalMilliseconds;
-                            lastBuildFrame = Time.frameCount;
-                            ++buildCount;
-                        }
-                        finally { CommandBufferPool.Release(cmd); }
+                        using (new ProfilingScope(cmd, s_BuildSampler))
+                            cmd.BuildRayTracingAccelerationStructure(native);
+                        ++buildCount;
                     }
                     m_Built = true;
                     m_BuiltRevision = revision;
@@ -140,6 +125,7 @@ namespace UnityEngine.Rendering.Universal
                 return false;
             }
         }
+
         internal RayTracingDecision Prepare(in CameraData camera, bool enabled,
             RayTracingShader shader, Material hitMaterial, int revision, int layers, RayTracingRequests cameraRequests)
         {
